@@ -1,9 +1,19 @@
 --!strict
 -- Point d'entrée côté client (StarterPlayerScripts > Client).
+--   Interface   : jauge d'alarme, rôle, objectifs, notifications, résultats
+--   VisionRoles : ce que chaque rôle voit à travers les murs
+--   Commandes   : touches F / G et clavier du coffre
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Commandes = require(script.Commandes)
+local Interface = require(script.Interface)
+local VisionRoles = require(script.VisionRoles)
+
+Interface.demarrer()
+VisionRoles.demarrer()
+Commandes.demarrer()
 
 print(`[Client] {Players.LocalPlayer.Name} a rejoint {Config.GameName}`)

@@ -1,9 +1,55 @@
 --!strict
 -- Réglages partagés entre le serveur et le client (ReplicatedStorage > Shared).
+-- Tous les chiffres d'équilibrage du prototype sont ici : on peut les changer sans toucher au reste.
 
 local Config = {
-	GameName = "roblox-game-1",
-	Version = "0.1.0",
+	GameName = "Opération Minuit", -- nom de travail, pas encore définitif
+	Version = "0.2.0",
+
+	-- Équipe
+	MinJoueurs = 3,
+	MaxJoueurs = 8,
+	-- Dans Roblox Studio uniquement : autorise un casse à 1 ou 2 joueurs pour tester.
+	-- Le jeu publié reste réservé aux équipes de 3 à 8.
+	TestSoloDansStudio = true,
+
+	-- Déroulement
+	DecompteDepart = 10, -- secondes sur la zone de départ avant de partir
+	DureeResultats = 12, -- secondes d'affichage des résultats avant le retour au QG
+	DureeMaxCasse = 15 * 60, -- au-delà, la police arrive quoi qu'il arrive
+
+	-- Déplacement
+	VitesseNormale = 16,
+	SautNormal = 7.2,
+	MalusSac = 0.30, -- -30 % de vitesse avec un sac
+	MalusSacVoleur = 0.15, -- le voleur porte mieux le butin
+
+	-- Jauge d'alarme (0 à 100)
+	Alarme = {
+		SeuilSuspicion = 35,
+		SeuilAlerte = 100,
+		BaisseParSeconde = 4, -- quand personne n'est vu (sauf en Alerte, qui ne redescend pas)
+		HausseGardeParSeconde = 30, -- garde qui voit un joueur de près
+		HausseCameraParSeconde = 18,
+		BonusSac = 1.5, -- on est plus suspect avec un sac de butin
+		BruitVitrine = 10,
+		MauvaisCode = 15,
+	},
+
+	-- Vision
+	Garde = { Vitesse = 7, Portee = 30, AngleVue = 100 },
+	Camera = { Portee = 42, AngleVue = 60, Balayage = 40, VitesseBalayage = 0.35 },
+
+	-- Rôles
+	DureeCoupureCameras = 60, -- secondes de caméras coupées après un piratage
+	DureeMarquage = 12, -- secondes pendant lesquelles un garde marqué reste visible par tous
+	PorteeMarquage = 250,
+	DelaiCharge = 5, -- secondes entre la pose de la charge et l'explosion
+
+	-- Butin
+	ValeurBijoux = 2000,
+	ValeurOr = 5000,
+	BonusSilencieux = 0.25, -- +25 % si l'alarme n'a jamais atteint Alerte
 }
 
 return table.freeze(Config)
