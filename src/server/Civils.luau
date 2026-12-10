@@ -83,6 +83,7 @@ local function construire(numero: number, route: { Vector3 }, parent: Instance):
 
 	local invite = Instance.new("ProximityPrompt")
 	invite.ActionText = "Intimider"
+	invite:SetAttribute("Pose", "Menacer")
 	invite.ObjectText = "Agent d'entretien"
 	invite.HoldDuration = 0.6
 	invite.MaxActivationDistance = 10

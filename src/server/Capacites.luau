@@ -30,6 +30,7 @@ function Capacites.demarrer(terminal: BasePart, code: string)
 	invite.MaxActivationDistance = 8
 	invite.RequiresLineOfSight = false
 	invite:SetAttribute("RoleRequis", "Hacker")
+	invite:SetAttribute("Pose", "Pirater")
 	invite.Parent = terminal
 
 	invite.Triggered:Connect(function(joueur)

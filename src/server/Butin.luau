@@ -111,6 +111,17 @@ local function donnerSac(joueur: Player, valeur: number): boolean
 	partie.CanQuery = false
 	partie.Massless = true
 	partie.CFrame = torse.CFrame * CFrame.new(0, 0, 1.2)
+	local dollar = Instance.new("SurfaceGui")
+	dollar.Face = Enum.NormalId.Back
+	dollar.Parent = partie
+	local signe = Instance.new("TextLabel")
+	signe.Size = UDim2.fromScale(1, 1)
+	signe.BackgroundTransparency = 1
+	signe.Text = "$"
+	signe.TextScaled = true
+	signe.Font = Enum.Font.GothamBlack
+	signe.TextColor3 = Color3.fromRGB(255, 220, 90)
+	signe.Parent = dollar
 	local soudure = Instance.new("WeldConstraint")
 	soudure.Part0 = torse
 	soudure.Part1 = partie
@@ -150,6 +161,7 @@ poserAuSol = function(position: Vector3, valeur: number)
 	sac:AddTag("Butin")
 	sac.Parent = r.Modele
 	local p = invite(sac, "Ramasser le sac", format(valeur), 0.3)
+	p:SetAttribute("Pose", "Ramasser")
 	p.Triggered:Connect(function(joueur)
 		if sac.Parent and donnerSac(joueur, valeur) then
 			sac:Destroy()
@@ -204,6 +216,7 @@ function Butin.demarrer(r: Reglages)
 		local socle = vitrine.PrimaryPart :: BasePart
 		vitrine:AddTag("Butin")
 		local p = invite(socle, "Casser la vitrine", format(Config.ValeurBijoux), 2)
+		p:SetAttribute("Pose", "Casser")
 		p:SetAttribute("RapideRole", "Voleur")
 		p:SetAttribute("Facteur", 0.5)
 		p.Triggered:Connect(function(joueur)
@@ -237,6 +250,7 @@ function Butin.demarrer(r: Reglages)
 	-- Charge explosive : réservée à l'artificier
 	local pCharge = invite(r.PorteCoffre, "Poser une charge", "Porte du coffre", 3)
 	pCharge:SetAttribute("RoleRequis", "Artificier")
+	pCharge:SetAttribute("Pose", "Poser")
 	pCharge.Triggered:Connect(function(joueur)
 		if not Roles.aLeRole(joueur, "Artificier") or chargePosee or coffreOuvert then
 			return
@@ -277,6 +291,7 @@ function Butin.demarrer(r: Reglages)
 	for _, pile in r.PilesOr do
 		pile:AddTag("Butin")
 		local p = invite(pile, "Prendre l'or", format(Config.ValeurOr), 1.5)
+		p:SetAttribute("Pose", "Ramasser")
 		p.Enabled = false
 		p:SetAttribute("RapideRole", "Voleur")
 		p:SetAttribute("Facteur", 0.5)
@@ -289,6 +304,7 @@ function Butin.demarrer(r: Reglages)
 
 	-- Camion : déposer les sacs, puis partir
 	local pDepot = invite(r.Camion, "Déposer le sac", "Camion", 0.5)
+	pDepot:SetAttribute("Pose", "Ramasser")
 	pDepot.Triggered:Connect(function(joueur)
 		local valeur = retirerSac(joueur)
 		if valeur > 0 then

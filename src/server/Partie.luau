@@ -17,7 +17,9 @@ local Carte = require(script.Parent.Carte)
 local Civils = require(script.Parent.Civils)
 local Deplacement = require(script.Parent.Deplacement)
 local Gardes = require(script.Parent.Gardes)
+local Poses = require(script.Parent.Poses)
 local Reseau = require(script.Parent.Reseau)
+local Tenues = require(script.Parent.Tenues)
 local Vision = require(script.Parent.Vision)
 
 local Partie = {}
@@ -154,6 +156,7 @@ local function terminer(reussi: boolean, raison: string)
 		plan = nil
 	end
 	for i, j in participants do
+		Tenues.deshabiller(j)
 		j:SetAttribute("Roles", nil)
 		j:SetAttribute("NomRole", nil)
 		if j.Parent then
@@ -350,6 +353,7 @@ local function lancerCasse(equipe: { Player })
 
 	for i, j in participants do
 		teleporter(j, p.Departs[((i - 1) % #p.Departs) + 1])
+		Tenues.habiller(j)
 		Reseau.notifier(j, `Ton rôle : {j:GetAttribute("NomRole")}`, Color3.fromRGB(255, 230, 120))
 	end
 
@@ -421,10 +425,13 @@ local function nouveauJoueur(joueur: Player)
 	stats.Parent = joueur
 
 	joueur.CharacterAdded:Connect(function(perso)
+		Poses.reinitialiser(joueur)
+		Tenues.oublier(joueur)
 		-- Un membre de l'équipe qui réapparaît revient dans la rue, devant la bijouterie
 		local p = plan
 		if enCasse and p and table.find(participants, joueur) then
 			task.wait()
+			Tenues.habiller(joueur)
 			if not Aterre.reapparition(joueur) then
 				perso:PivotTo(p.Departs[1])
 			end
@@ -434,6 +441,7 @@ end
 
 function Partie.demarrer()
 	Carte.ambiance()
+	Poses.demarrer()
 	qg = Carte.construireQG()
 	Players.PlayerAdded:Connect(nouveauJoueur)
 	for _, j in Players:GetPlayers() do

@@ -211,7 +211,8 @@ function Interface.demarrer()
 				end
 			end
 		end
-		table.insert(lignes, `<font color="#aaaaaa">G : lâcher ton sac</font>`)
+		table.insert(lignes, `<font color="#aaaaaa">G : lâcher ton sac ou le corps porté</font>`)
+		table.insert(lignes, `<font color="#aaaaaa">1 Par ici · 2 Attends · 3 Garde ! · 4 Bien joué</font>`)
 		if codeConnu then
 			table.insert(lignes, `<font color="#50c8ff"><b>Code du coffre : {codeConnu}</b></font>`)
 		end

@@ -48,6 +48,16 @@ Pas de mode solo : personne ne peut réussir seul.
 | Médecin         | Relève les joueurs à terre 3 fois plus vite et les soigne entièrement.                           |
 | Tireur d'élite  | Peut aussi marquer les gardes.                                                                   |
 
+### Personnages
+
+- **Tenue de casse** : pendant la mission, chacun porte une combinaison sombre, une bande de la couleur de son rôle et un masque.
+  Chaque rôle a son accessoire : casque audio et ordinateur (hacker), bonnet et gants (voleur), jumelles et béret (guetteur),
+  casquette (chauffeur), casque et gilet orange (artificier), brassard à croix rouge (médecin). L'infiltré porte l'uniforme vert des agents d'entretien, sans masque.
+  Tes vêtements te sont rendus au retour au QG.
+- **Poses** (avatars R15) : on voit les joueurs pirater, casser, ramasser, relever un coéquipier, menacer, porter un sac lourd ou un corps.
+- **Gardes détaillés** : uniforme, casquette à visière, radio à la ceinture, lampe torche à la main, matraque, jambes qui marchent.
+- **Emotes d'équipe** : touches **1** « Par ici ! », **2** « Attends ! », **3** « Garde ! », **4** « Bien joué ! » (bulle au-dessus de la tête et geste).
+
 Touche **G** : lâcher son sac (pour le passer à un coéquipier) ou poser le garde assommé que tu portes.
 
 Le code du coffre n'est connu **que du hacker** : il doit le dire au voleur. Un mauvais code fait monter l'alarme.

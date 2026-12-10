@@ -31,7 +31,10 @@ type Garde = {
 	Tete: BasePart,
 	Bras: BasePart,
 	Matraque: BasePart,
+	JambeG: BasePart,
+	JambeD: BasePart,
 	Lampe: SpotLight,
+	Foulee: number,
 	Signe: TextLabel,
 	Invite: ProximityPrompt,
 	Route: { Vector3 },
@@ -55,6 +58,9 @@ local connexions: { RBXScriptConnection } = {}
 local dernierRenfort = -100
 
 local POSITION_BRAS = CFrame.new(1.45, 3, 0)
+local HANCHE_G = CFrame.new(-0.5, 2, 0)
+local HANCHE_D = CFrame.new(0.5, 2, 0)
+local DEMI_JAMBE = CFrame.new(0, -1, 0)
 local POSITION_MATRAQUE = CFrame.new(0, -0.9, -0.9) -- par rapport au bras
 local DUREE_COUP = 0.25
 
@@ -78,24 +84,75 @@ local function construire(numero: number, route: { Vector3 }, parent: Instance):
 	local modele = Instance.new("Model")
 	modele.Name = `Garde{numero}`
 
+	local uniforme = Color3.fromRGB(38, 55, 105)
+	local pantalon = Color3.fromRGB(28, 30, 45)
+	local noir = Color3.fromRGB(15, 15, 18)
+
 	local racine = piece(modele, "Racine", Vector3.new(1, 0.2, 1), CFrame.new(0, 0.1, 0), Color3.new())
 	racine.Transparency = 1
 	racine.CanQuery = false
-	piece(modele, "Jambes", Vector3.new(2, 2, 1), CFrame.new(0, 1, 0), Color3.fromRGB(30, 30, 45))
-	local corps = piece(modele, "Corps", Vector3.new(2.2, 2.2, 1.2), CFrame.new(0, 3.1, 0), Color3.fromRGB(40, 60, 110))
-	local tete = piece(modele, "Tete", Vector3.new(1.4, 1.4, 1.4), CFrame.new(0, 4.9, 0), Color3.fromRGB(230, 190, 150))
-	piece(modele, "Casquette", Vector3.new(1.6, 0.4, 1.6), CFrame.new(0, 5.8, 0), Color3.fromRGB(25, 35, 70))
+	-- Jambes séparées : elles se balancent quand il marche
+	local jambeG = piece(modele, "JambeG", Vector3.new(0.95, 2, 1), HANCHE_G * DEMI_JAMBE, pantalon)
+	local jambeD = piece(modele, "JambeD", Vector3.new(0.95, 2, 1), HANCHE_D * DEMI_JAMBE, pantalon)
+	local corps = piece(modele, "Corps", Vector3.new(2.2, 2.2, 1.2), CFrame.new(0, 3.1, 0), uniforme)
+	-- Ceinture, radio et antenne
+	piece(modele, "Ceinture", Vector3.new(2.3, 0.35, 1.3), CFrame.new(0, 2.15, 0), noir)
+	piece(modele, "Boucle", Vector3.new(0.4, 0.3, 0.1), CFrame.new(0, 2.15, -0.67), Color3.fromRGB(200, 180, 90))
+	piece(modele, "Radio", Vector3.new(0.45, 0.7, 0.3), CFrame.new(-0.75, 3.7, -0.75), noir)
+	piece(modele, "Antenne", Vector3.new(0.08, 0.6, 0.08), CFrame.new(-0.85, 4.3, -0.75), noir)
+	local voyant = piece(
+		modele,
+		"Voyant",
+		Vector3.new(0.12, 0.12, 0.05),
+		CFrame.new(-0.65, 3.9, -0.92),
+		Color3.fromRGB(60, 255, 90)
+	)
+	voyant.Material = Enum.Material.Neon
+	-- Cravate, épaulettes, insigne
+	piece(modele, "Cravate", Vector3.new(0.3, 1, 0.08), CFrame.new(0, 3.4, -0.63), noir)
+	for _, x in { -1.05, 1.05 } do
+		piece(modele, "Epaulette", Vector3.new(0.5, 0.15, 1.1), CFrame.new(x, 4.25, 0), noir)
+	end
 	local insigne =
 		piece(modele, "Insigne", Vector3.new(0.5, 0.5, 0.1), CFrame.new(0.5, 3.6, -0.65), Color3.fromRGB(255, 210, 60))
 	insigne.Material = Enum.Material.Neon
-	local bras = piece(modele, "Bras", Vector3.new(0.6, 2, 0.6), POSITION_BRAS, Color3.fromRGB(40, 60, 110))
-	local matraque = piece(
+	-- Tête, casquette à visière
+	local tete = piece(modele, "Tete", Vector3.new(1.4, 1.4, 1.4), CFrame.new(0, 4.9, 0), Color3.fromRGB(230, 190, 150))
+	piece(modele, "Casquette", Vector3.new(1.55, 0.45, 1.55), CFrame.new(0, 5.8, 0), uniforme)
+	piece(modele, "Visiere", Vector3.new(1.3, 0.12, 0.7), CFrame.new(0, 5.6, -0.95), noir)
+	piece(
 		modele,
-		"Matraque",
-		Vector3.new(0.3, 0.3, 2.2),
-		POSITION_BRAS * POSITION_MATRAQUE,
-		Color3.fromRGB(15, 15, 15)
+		"InsigneCasquette",
+		Vector3.new(0.35, 0.3, 0.05),
+		CFrame.new(0, 5.85, -0.8),
+		Color3.fromRGB(255, 210, 60)
 	)
+	-- Bras gauche tendu avec la lampe torche
+	local brasG = piece(
+		modele,
+		"BrasG",
+		Vector3.new(0.6, 2, 0.6),
+		CFrame.new(-1.45, 3.9, 0) * CFrame.Angles(math.rad(70), 0, 0) * CFrame.new(0, -0.9, 0),
+		uniforme
+	)
+	local torche = piece(
+		modele,
+		"Torche",
+		Vector3.new(0.35, 0.35, 1.2),
+		brasG.CFrame * CFrame.new(0, -1.1, -0.3) * CFrame.Angles(math.rad(-70), 0, 0),
+		noir
+	)
+	local verre = piece(
+		modele,
+		"VerreTorche",
+		Vector3.new(0.4, 0.4, 0.1),
+		torche.CFrame * CFrame.new(0, 0, -0.62),
+		Color3.fromRGB(255, 250, 210)
+	)
+	verre.Material = Enum.Material.Neon
+	-- Bras droit et matraque (le bras se lève à chaque coup)
+	local bras = piece(modele, "Bras", Vector3.new(0.6, 2, 0.6), POSITION_BRAS, uniforme)
+	local matraque = piece(modele, "Matraque", Vector3.new(0.3, 0.3, 2.2), POSITION_BRAS * POSITION_MATRAQUE, noir)
 
 	local lampe = Instance.new("SpotLight")
 	lampe.Face = Enum.NormalId.Front
@@ -104,7 +161,7 @@ local function construire(numero: number, route: { Vector3 }, parent: Instance):
 	lampe.Brightness = 4
 	lampe.Color = Color3.fromRGB(255, 245, 200)
 	lampe.Shadows = true
-	lampe.Parent = tete
+	lampe.Parent = verre
 
 	local panneau = Instance.new("BillboardGui")
 	panneau.Size = UDim2.fromOffset(60, 60)
@@ -123,6 +180,7 @@ local function construire(numero: number, route: { Vector3 }, parent: Instance):
 
 	local invite = Instance.new("ProximityPrompt")
 	invite.ActionText = "Assommer (par derrière)"
+	invite:SetAttribute("Pose", "Frapper")
 	invite.ObjectText = "Garde"
 	invite.HoldDuration = 0.8
 	invite.MaxActivationDistance = 6
@@ -142,7 +200,10 @@ local function construire(numero: number, route: { Vector3 }, parent: Instance):
 		Tete = tete,
 		Bras = bras,
 		Matraque = matraque,
+		JambeG = jambeG,
+		JambeD = jambeD,
 		Lampe = lampe,
+		Foulee = 0,
 		Signe = signe,
 		Invite = invite,
 		Route = route,
@@ -211,6 +272,7 @@ local function assommer(g: Garde, joueur: Player)
 	g.Invite.ActionText = "Porter le corps"
 	g.Invite.ObjectText = "Garde assommé"
 	g.Invite.HoldDuration = 0.5
+	g.Invite:SetAttribute("Pose", "Ramasser")
 	Reseau.notifierTous(
 		`{joueur.DisplayName} a assommé un garde. Cachez le corps (porter : E, poser : G) !`,
 		Color3.fromRGB(180, 180, 255)
@@ -581,8 +643,15 @@ function Gardes.mettreAJour(dt: number, cibles: { Vision.Cible })
 		end
 
 		-- 5. Placement du modèle, bras levé juste après un coup
+		local avant = g.Modele:GetPivot().Position
 		local pivot = CFrame.lookAt(a.Position, a.Position + a.Regard)
 		g.Modele:PivotTo(pivot)
+		-- Marche : les jambes se balancent selon la distance parcourue
+		local parcouru = distancePlate(avant, a.Position)
+		g.Foulee = if parcouru > 0.001 then g.Foulee + parcouru * 0.9 else g.Foulee * 0.85
+		local balancement = math.sin(g.Foulee) * math.min(1, parcouru / (dt * 4 + 1e-3)) * math.rad(35)
+		g.JambeG.CFrame = pivot * HANCHE_G * CFrame.Angles(balancement, 0, 0) * DEMI_JAMBE
+		g.JambeD.CFrame = pivot * HANCHE_D * CFrame.Angles(-balancement, 0, 0) * DEMI_JAMBE
 		local bras = pivot * POSITION_BRAS
 		if horloge - g.DernierCoup < DUREE_COUP then
 			bras *= CFrame.new(0, 0.6, 0) * CFrame.Angles(math.rad(-80), 0, 0)

@@ -112,6 +112,7 @@ local function mettreATerre(joueur: Player)
 	invite:SetAttribute("RapideRole", "Medecin")
 	invite:SetAttribute("Facteur", 1 / 3)
 	invite:SetAttribute("Proprietaire", joueur.UserId)
+	invite:SetAttribute("Pose", "Relever")
 	invite.Parent = racine
 
 	local panneau = Instance.new("BillboardGui")
@@ -192,6 +193,7 @@ function Aterre.demarrer(r: Reglages)
 	reglages = r
 	local invite = Instance.new("ProximityPrompt")
 	invite.ActionText = "Libérer les prisonniers"
+	invite:SetAttribute("Pose", "Crocheter")
 	invite.ObjectText = "Cage du fourgon"
 	invite.HoldDuration = 2.5
 	invite.MaxActivationDistance = 9

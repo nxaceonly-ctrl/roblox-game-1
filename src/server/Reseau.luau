@@ -42,6 +42,7 @@ Reseau.OuvrirClavier = evenement("OuvrirClavier") -- serveur -> voleur
 Reseau.EntrerCode = evenement("EntrerCode") -- voleur -> serveur : (code)
 Reseau.MarquerGarde = evenement("MarquerGarde") -- guetteur -> serveur : (modèle du garde)
 Reseau.LacherSac = evenement("LacherSac") -- joueur -> serveur
+Reseau.Emote = evenement("Emote") -- joueur -> serveur : (nom de l'emote)
 
 function Reseau.definir(nom: string, valeur: any)
 	etat:SetAttribute(nom, valeur)

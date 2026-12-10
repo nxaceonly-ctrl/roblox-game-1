@@ -68,12 +68,35 @@ local function lacher(_nom: string, etatEntree: Enum.UserInputState): Enum.Conte
 	return Enum.ContextActionResult.Sink
 end
 
+-- Emotes d'équipe : touches 1 à 4
+local EMOTES = {
+	{ Nom = "ParIci", Titre = "Ici", Touche = Enum.KeyCode.One },
+	{ Nom = "Stop", Titre = "Stop", Touche = Enum.KeyCode.Two },
+	{ Nom = "Danger", Titre = "Garde", Touche = Enum.KeyCode.Three },
+	{ Nom = "Bravo", Titre = "Bravo", Touche = Enum.KeyCode.Four },
+}
+
+local function emote(nom: string, etatEntree: Enum.UserInputState): Enum.ContextActionResult
+	if etatEntree ~= Enum.UserInputState.Begin then
+		return Enum.ContextActionResult.Pass
+	end
+	(remotes:WaitForChild("Emote") :: RemoteEvent):FireServer(string.sub(nom, 6))
+	return Enum.ContextActionResult.Sink
+end
+
 local function majActions()
 	local enCasse = etat:GetAttribute("Phase") == "Casse"
 	ContextActionService:UnbindAction("MarquerGarde")
 	ContextActionService:UnbindAction("LacherSac")
+	for _, e in EMOTES do
+		ContextActionService:UnbindAction("Emote" .. e.Nom)
+	end
 	if not enCasse then
 		return
+	end
+	for _, e in EMOTES do
+		ContextActionService:BindAction("Emote" .. e.Nom, emote, true, e.Touche)
+		ContextActionService:SetTitle("Emote" .. e.Nom, e.Titre)
 	end
 	if Roles.aLeRole(joueur, "Guetteur") or Roles.aLeRole(joueur, "TireurElite") then
 		ContextActionService:BindAction("MarquerGarde", marquer, true, Enum.KeyCode.F, Enum.KeyCode.ButtonX)
