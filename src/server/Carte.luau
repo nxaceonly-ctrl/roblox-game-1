@@ -4,6 +4,7 @@
 -- Plus tard, on pourra remplacer ces blocs par de vrais modèles faits à la main.
 
 local Lighting = game:GetService("Lighting")
+local Decor = require(script.Parent.Decor)
 local Workspace = game:GetService("Workspace")
 
 local Carte = {}
@@ -31,6 +32,11 @@ export type Plan = {
 	estSurLaRoute: (position: Vector3) -> boolean,
 	Departs: { CFrame },
 	Lumieres: { PointLight },
+	AlarmesMurales: { BasePart },
+	Trappe: BasePart,
+	Grille: BasePart,
+	SortieTrappe: CFrame,
+	SortieGrille: CFrame,
 	Cellule: CFrame,
 	PorteCellule: BasePart,
 	SortieCellule: CFrame,
@@ -129,10 +135,51 @@ end
 function Carte.ambiance()
 	Lighting.ClockTime = 0.5 -- minuit
 	Lighting.Brightness = 1
-	Lighting.Ambient = Color3.fromRGB(70, 70, 85)
-	Lighting.OutdoorAmbient = Color3.fromRGB(95, 95, 120)
-	Lighting.FogColor = Color3.fromRGB(15, 15, 30)
-	Lighting.FogEnd = 600
+	Lighting.Ambient = Color3.fromRGB(60, 62, 80)
+	Lighting.OutdoorAmbient = Color3.fromRGB(80, 85, 115)
+	Lighting.EnvironmentDiffuseScale = 0.6
+	Lighting.EnvironmentSpecularScale = 1 -- reflets sur le sol mouillé, le marbre et le verre
+	Lighting.GlobalShadows = true
+
+	-- Brume de nuit pluvieuse
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
+	atmosphere.Density = 0.38
+	atmosphere.Offset = 0.1
+	atmosphere.Color = Color3.fromRGB(70, 80, 110)
+	atmosphere.Decay = Color3.fromRGB(40, 40, 60)
+	atmosphere.Glare = 0
+	atmosphere.Haze = 1.6
+	atmosphere.Parent = Lighting
+
+	-- Halo autour des néons et des lampes
+	local halo = Lighting:FindFirstChild("HaloNeons") or Instance.new("BloomEffect")
+	halo.Name = "HaloNeons"
+	if halo:IsA("BloomEffect") then
+		halo.Intensity = 0.7
+		halo.Size = 28
+		halo.Threshold = 1.4
+	end
+	halo.Parent = Lighting
+
+	-- Teinte bleutée de la nuit (le joueur la fait virer au rouge en Alerte)
+	local teinte = Lighting:FindFirstChild("TeinteNuit") or Instance.new("ColorCorrectionEffect")
+	teinte.Name = "TeinteNuit"
+	if teinte:IsA("ColorCorrectionEffect") then
+		teinte.TintColor = Color3.fromRGB(215, 222, 255)
+		teinte.Saturation = -0.08
+		teinte.Contrast = 0.12
+	end
+	teinte.Parent = Lighting
+
+	-- Nuages bas
+	local terrain = Workspace:FindFirstChildOfClass("Terrain")
+	if terrain then
+		local nuages = terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
+		nuages.Cover = 0.85
+		nuages.Density = 0.6
+		nuages.Color = Color3.fromRGB(60, 62, 75)
+		nuages.Parent = terrain
+	end
 end
 
 -------------------------------------------------------------------------------
@@ -705,11 +752,18 @@ function Carte.construireBijouterie(): Plan
 		table.insert(departs, CFrame.lookAt(p, L(0, SOL + 3, 0)))
 	end
 
+	local decor = Decor.bijouterie(modele, L, SOL, HAUTEUR_MUR)
+
 	modele.Parent = Workspace
 
 	return {
 		Modele = modele,
 		Origine = o,
+		AlarmesMurales = decor.AlarmesMurales,
+		Trappe = decor.Trappe,
+		Grille = decor.Grille,
+		SortieTrappe = decor.SortieTrappe,
+		SortieGrille = decor.SortieGrille,
 		Routes = routes,
 		Cameras = cameras,
 		Vitrines = vitrines,

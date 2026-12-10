@@ -57,6 +57,29 @@ Pas de mode solo : personne ne peut réussir seul.
 - **Police** : si l'alarme a sonné pendant le casse, des voitures de police (gyrophares rouge et bleu) vous prennent en chasse
   et deux **barrages** bloquent l'avenue, avec un seul passage étroit. Si le van est détruit, le casse est raté. Un casse silencieux se termine par une fuite tranquille.
 
+### Bâtiment et ambiance
+
+- **Bijouterie détaillée** : tapis rouge, colonnes en marbre, lustres en cristal, présentoirs muraux, miroir, plantes, caisse enregistreuse,
+  baies de serveurs qui clignotent, cartons, mur de coffres individuels, auvent et fausses vitrines sur la façade.
+- **Verre qui vole en éclats** quand on casse une vitrine, **fumée et étincelles** quand l'artificier fait sauter le coffre.
+- **Rue de nuit sous la pluie** : pluie (coupée sous un toit), flaques qui reflètent, lampadaires, café et pharmacie aux enseignes néon,
+  voitures garées, feu orange clignotant, brume et nuages bas.
+- **Éclairage** : moteur d'éclairage « Future » (ombres et reflets), halo autour des néons, teinte bleutée la nuit qui pulse en rouge en Alerte.
+- **Alarme** : gyrophares rouges qui tournent dans la bijouterie et lumières qui clignotent en Alerte.
+- **Accès par le toit** : une échelle de secours sur le côté gauche du bâtiment mène au toit. La trappe d'aération descend dans
+  le couloir arrière, et une grille dans ce couloir permet de remonter. Ni gardes ni caméras sur le toit !
+- **Musique dynamique** : calme, tension en Suspicion, alerte pendant l'Alerte et la course-poursuite, avec alarme, sirène et pluie.
+
+### Ajouter les sons et la musique
+
+Roblox n'autorise que les sons publiés sur sa boutique, alors les identifiants sont à choisir soi-même :
+
+1. Dans Studio, ouvrir la **Boîte à outils** (Toolbox), onglet **Audio**, et chercher par exemple « rain », « police siren », « alarm », « glass break », « explosion », ou une musique calme/tendue.
+2. Clic droit sur un son > **Copier l'ID de l'élément**.
+3. Coller le nombre dans `src/shared/Config.luau`, partie `Sons` (ex. `Sirene = "1234567890"`).
+
+Tant qu'un identifiant est vide, le son correspondant ne joue simplement pas.
+
 ### Personnages
 
 - **Tenue de casse** : pendant la mission, chacun porte une combinaison sombre, une bande de la couleur de son rôle et un masque.

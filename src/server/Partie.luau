@@ -418,6 +418,16 @@ local function chaqueFrame(dt: number)
 		for _, l in p.Lumieres do
 			l.Color = if rouge then Color3.fromRGB(255, 40, 40) else Color3.fromRGB(255, 240, 210)
 		end
+		-- Gyrophares d'alarme qui tournent
+		for _, g in p.AlarmesMurales do
+			g.Material = Enum.Material.Neon
+			g.Color = Color3.fromRGB(255, 30, 30)
+			g.CFrame *= CFrame.Angles(0, dt * 6, 0)
+			local l = g:FindFirstChildOfClass("SpotLight")
+			if l then
+				l.Enabled = true
+			end
+		end
 		if tempsPolice <= 0 then
 			task.spawn(terminer, false, "La police est arrivée : l'équipe est arrêtée.")
 		end
@@ -488,6 +498,24 @@ local function lancerCasse(equipe: { Player })
 	Civils.creer(p.RoutesCivils, if nb >= 5 then 2 else 1, p.Telephones, p.Modele)
 	Cameras.creer(p.Cameras, niveau.Cameras, p.Modele)
 	Capacites.demarrer(p.Terminal, code)
+	-- Accès par le toit : trappe d'aération <-> grille du couloir arrière
+	local function passage(partie: BasePart, action: string, arrivee: CFrame)
+		local invite = Instance.new("ProximityPrompt")
+		invite.ActionText = action
+		invite.ObjectText = "Conduit d'aération"
+		invite.HoldDuration = 1.5
+		invite.MaxActivationDistance = 7
+		invite.RequiresLineOfSight = false
+		invite:SetAttribute("Pose", "Crocheter")
+		invite.Parent = partie
+		invite.Triggered:Connect(function(joueur)
+			if plan == p and not Aterre.horsCombat(joueur) and not joueur:GetAttribute("PorteCorps") then
+				teleporter(joueur, arrivee)
+			end
+		end)
+	end
+	passage(p.Trappe, "Descendre par l'aération", p.SortieTrappe)
+	passage(p.Grille, "Remonter sur le toit", p.SortieGrille)
 	-- Le van part du bout de l'avenue, tourné vers la bijouterie
 	local departVan = CFrame.lookAt(p.DepartVan.Position, p.DepartVan.Position + Vector3.new(0, 0, 1))
 	local nouveauVan = Vehicule.construire(departVan, p.Modele)

@@ -5,6 +5,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Debris = game:GetService("Debris")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -12,6 +13,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Roles = require(ReplicatedStorage.Shared.Roles)
 local Alarme = require(script.Parent.Alarme)
 local Reseau = require(script.Parent.Reseau)
+local Sons = require(script.Parent.Sons)
 local Vitesse = require(script.Parent.Vitesse)
 
 type Sac = { Valeur: number, Partie: BasePart, Mort: RBXScriptConnection? }
@@ -170,6 +172,33 @@ poserAuSol = function(position: Vector3, valeur: number)
 	end)
 end
 
+-- Le verre vole en éclats
+local function briserVerre(verre: BasePart)
+	local r = reglages
+	Sons.jouer("Verre", verre.Position)
+	for _ = 1, 14 do
+		local eclat = Instance.new("Part")
+		eclat.Name = "Eclat"
+		eclat.Size = Vector3.new(math.random(2, 6) / 10, 0.05, math.random(2, 6) / 10)
+		eclat.Color = verre.Color
+		eclat.Material = Enum.Material.Glass
+		eclat.Transparency = 0.3
+		eclat.CanQuery = false
+		eclat.CanTouch = false
+		eclat.CFrame = verre.CFrame
+			* CFrame.new(
+				(math.random() - 0.5) * verre.Size.X,
+				(math.random() - 0.5) * verre.Size.Y,
+				(math.random() - 0.5) * verre.Size.Z
+			)
+			* CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
+		eclat.AssemblyLinearVelocity =
+			Vector3.new((math.random() - 0.5) * 18, math.random() * 10 + 4, (math.random() - 0.5) * 18)
+		eclat.Parent = if r then r.Modele else Workspace
+		Debris:AddItem(eclat, 6)
+	end
+end
+
 local function ouvrirCoffre(message: string)
 	local r = reglages
 	if not r or coffreOuvert then
@@ -231,6 +260,9 @@ function Butin.demarrer(r: Reglages)
 			p:Destroy()
 			vitrine:RemoveTag("Butin")
 			for _, d in vitrine:GetChildren() do
+				if d.Name == "Verre" and d:IsA("BasePart") then
+					briserVerre(d)
+				end
 				if d.Name == "Verre" or d.Name == "Bijou" then
 					d:Destroy()
 				end
@@ -281,6 +313,32 @@ function Butin.demarrer(r: Reglages)
 			explosion.BlastPressure = 0
 			explosion.DestroyJointRadiusPercent = 0
 			explosion.Parent = Workspace
+			Sons.jouer("Explosion", charge.Position, 2)
+			-- Fumée et étincelles qui restent devant le coffre
+			local fumee = Instance.new("Part")
+			fumee.Name = "FumeeCoffre"
+			fumee.Anchored = true
+			fumee.CanCollide = false
+			fumee.CanQuery = false
+			fumee.Transparency = 1
+			fumee.Size = Vector3.new(6, 1, 2)
+			fumee.CFrame = r.PorteCoffre.CFrame * CFrame.new(0, -3, -2)
+			fumee.Parent = r.Modele
+			local s = Instance.new("Smoke")
+			s.Color = Color3.fromRGB(70, 70, 70)
+			s.Opacity = 0.35
+			s.RiseVelocity = 3
+			s.Size = 6
+			s.Parent = fumee
+			local etincelles = Instance.new("Sparkles")
+			etincelles.SparkleColor = Color3.fromRGB(255, 170, 60)
+			etincelles.Parent = fumee
+			task.delay(4, function()
+				etincelles.Enabled = false
+			end)
+			task.delay(20, function()
+				s.Enabled = false
+			end)
 			charge:Destroy()
 			r.PorteCoffre:Destroy()
 			ouvrirCoffre("BOUM ! Le coffre est ouvert.")
