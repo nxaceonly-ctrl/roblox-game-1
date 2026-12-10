@@ -6,6 +6,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Catalogue = require(ReplicatedStorage.Shared.Catalogue)
 local Roles = require(ReplicatedStorage.Shared.Roles)
 
 local Tenues = {}
@@ -50,7 +51,14 @@ end
 
 -- Masque : plaque devant le visage, deux trous pour les yeux, couleur du rôle.
 local function masque(dossier: Instance, tete: BasePart, couleur: Color3, style: string)
-	local plaque = bloc(Vector3.new(1.15, 1.05, 0.15), couleur, Enum.Material.SmoothPlastic)
+	local materiau = if style == "Or"
+		then Enum.Material.Foil
+		elseif style == "NeonTotal" or style == "Fantome" then Enum.Material.Neon
+		else Enum.Material.SmoothPlastic
+	local plaque = bloc(Vector3.new(1.15, 1.05, 0.15), couleur, materiau)
+	if style == "Fantome" then
+		plaque.Transparency = 0.35
+	end
 	plaque.Name = "Masque"
 	souder(dossier, plaque, tete, CFrame.new(0, 0.05, -0.62))
 	for _, x in { -0.25, 0.25 } do
@@ -70,6 +78,31 @@ local function masque(dossier: Instance, tete: BasePart, couleur: Color3, style:
 	elseif style == "Neon" then
 		local ligne = bloc(Vector3.new(0.9, 0.06, 0.05), couleur, Enum.Material.Neon)
 		souder(dossier, ligne, plaque, CFrame.new(0, -0.2, -0.08))
+	elseif style == "Oreilles" then
+		-- Masque de renard : deux oreilles pointues et un museau sombre
+		for _, x in { -0.4, 0.4 } do
+			local oreille = Instance.new("WedgePart")
+			oreille.Size = Vector3.new(0.15, 0.55, 0.35)
+			oreille.Color = couleur
+			souder(dossier, oreille, plaque, CFrame.new(x, 0.75, 0.1) * CFrame.Angles(0, math.rad(90), 0))
+		end
+		local museau = bloc(Vector3.new(0.35, 0.25, 0.2), Color3.fromRGB(30, 20, 15))
+		souder(dossier, museau, plaque, CFrame.new(0, -0.2, -0.15))
+	elseif style == "Crane" then
+		local nez = bloc(Vector3.new(0.15, 0.2, 0.05), Color3.new(0, 0, 0))
+		souder(dossier, nez, plaque, CFrame.new(0, -0.05, -0.08))
+		for i = -2, 2 do
+			local dent = bloc(Vector3.new(0.05, 0.22, 0.05), Color3.new(0, 0, 0))
+			souder(dossier, dent, plaque, CFrame.new(i * 0.12, -0.35, -0.08))
+		end
+	elseif style == "Clown" then
+		local nez = bloc(Vector3.new(0.3, 0.3, 0.3), Color3.fromRGB(220, 30, 30))
+		nez.Shape = Enum.PartType.Ball
+		souder(dossier, nez, plaque, CFrame.new(0, -0.05, -0.18))
+		local larme = bloc(Vector3.new(0.08, 0.25, 0.05), Color3.fromRGB(40, 90, 220))
+		souder(dossier, larme, plaque, CFrame.new(0.25, -0.12, -0.08))
+		local bouche = bloc(Vector3.new(0.5, 0.08, 0.05), Color3.fromRGB(220, 30, 30))
+		souder(dossier, bouche, plaque, CFrame.new(0, -0.35, -0.08))
 	end
 end
 
@@ -208,13 +241,20 @@ function Tenues.habiller(joueur: Player)
 	end
 
 	if not infiltre then
-		local style = ({
-			Hacker = "Neon",
-			Voleur = "Bandeau",
-			Medecin = "Croix",
-			TireurElite = "Bandeau",
-		})[role] or "Simple"
-		masque(dossier, tete, couleur:Lerp(Color3.new(1, 1, 1), 0.15), style)
+		-- Masque acheté à la boutique, sinon celui du rôle
+		local choisi = joueur:GetAttribute("MasqueChoisi")
+		local m = if typeof(choisi) == "string" and choisi ~= "Role" then Catalogue.masque(choisi) else nil
+		if m then
+			masque(dossier, tete, m.Couleur, m.Style)
+		else
+			local style = ({
+				Hacker = "Neon",
+				Voleur = "Bandeau",
+				Medecin = "Croix",
+				TireurElite = "Bandeau",
+			})[role] or "Simple"
+			masque(dossier, tete, couleur:Lerp(Color3.new(1, 1, 1), 0.15), style)
+		end
 	end
 	for _, r in roles do
 		local i = Roles.Infos[r]

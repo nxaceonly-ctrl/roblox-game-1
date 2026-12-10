@@ -1,6 +1,7 @@
 --!strict
 -- La boucle de jeu : QG -> départ -> casse -> résultats -> retour au QG.
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -19,6 +20,7 @@ local Deplacement = require(script.Parent.Deplacement)
 local Gardes = require(script.Parent.Gardes)
 local Police = require(script.Parent.Police)
 local Poses = require(script.Parent.Poses)
+local Progression = require(script.Parent.Progression)
 local Reseau = require(script.Parent.Reseau)
 local Tenues = require(script.Parent.Tenues)
 local Vehicule = require(script.Parent.Vehicule)
@@ -36,6 +38,8 @@ local enCasse = false
 local tempsCasse = 0
 local tempsPolice = -1
 local alerteAtteinte = false
+local suspicionAtteinte = false
+local tempsAvantFuite = 0
 local van: Vehicule.Van? = nil
 local enFuite = false
 local conducteur: Player? = nil
@@ -108,51 +112,123 @@ local function terminer(reussi: boolean, raison: string)
 	end
 
 	local nb = #participants
-	local texte: string
+	local libres: { Player } = {}
+	local arretes: { Player } = {}
+	for _, j in participants do
+		table.insert(if j:GetAttribute("Arrete") then arretes else libres, j)
+	end
+
+	-- Bilan noté de S à D sur cinq critères
+	local brut = Butin.securise()
+	local possible = math.max(1, Butin.totalPossible())
+	local resistance = if vanFinal then math.max(0, vanFinal.Resistance) else 0
+	local dureeCasse = if tempsAvantFuite > 0 then tempsAvantFuite else tempsCasse
+	local incidents = Aterre.misesATerre() + 2 * #arretes
+	local function lettre(points: number): string
+		return ({ "D", "C", "B", "A", "S" })[math.clamp(math.floor(points + 0.5), 1, 5)]
+	end
+	local criteres = {
+		{
+			Nom = "Discrétion",
+			Valeur = if alerteAtteinte then "Alerte" elseif suspicionAtteinte then "Suspicion" else "Jamais repérés",
+			Points = if alerteAtteinte then 2 elseif suspicionAtteinte then 4 else 5,
+		},
+		{
+			Nom = "Butin",
+			Valeur = `{Butin.format(brut)} sur {Butin.format(possible)}`,
+			Points = if brut / possible >= 0.9
+				then 5
+				elseif brut / possible >= 0.7 then 4
+				elseif brut / possible >= 0.45 then 3
+				elseif brut / possible >= 0.2 then 2
+				else 1,
+		},
+		{
+			Nom = "Rapidité",
+			Valeur = string.format("%d min %02d s", dureeCasse // 60, math.floor(dureeCasse % 60)),
+			Points = if dureeCasse < 240
+				then 5
+				elseif dureeCasse < 360 then 4
+				elseif dureeCasse < 480 then 3
+				elseif dureeCasse < 600 then 2
+				else 1,
+		},
+		{
+			Nom = "Esprit d'équipe",
+			Valeur = `{Aterre.misesATerre()} à terre, {#arretes} arrêté{if #arretes > 1 then "s" else ""}`,
+			Points = if incidents == 0
+				then 5
+				elseif incidents <= 1 then 4
+				elseif incidents <= 3 then 3
+				elseif incidents <= 5 then 2
+				else 1,
+		},
+		{
+			Nom = "Fuite",
+			Valeur = if enFuite then `van à {math.ceil(resistance)} %` else "pas de fuite",
+			Points = if not enFuite
+				then 1
+				elseif resistance >= 90 then 5
+				elseif resistance >= 70 then 4
+				elseif resistance >= 45 then 3
+				elseif resistance >= 20 then 2
+				else 1,
+		},
+	}
+	local somme = 0
+	local lignesBilan = {}
+	for _, c in criteres do
+		somme += c.Points
+		table.insert(lignesBilan, { Nom = c.Nom, Valeur = c.Valeur, Note = lettre(c.Points) })
+	end
+	local noteFinale = if reussi then lettre(somme / #criteres) else "D"
+	local bonusNote = ({ S = 0.3, A = 0.15, B = 0.05 })[noteFinale] or 0
+
+	local total = 0
+	local part = 0
+	local details = {}
 	if reussi then
-		local brut = Butin.securise()
-		local total = brut * niveau.Multiplicateur
-		local lignes = {
-			"CASSE RÉUSSI !",
-			`Butin dans le camion : {Butin.format(brut)}`,
-			`Bonus d'équipe ({nb} joueur{if nb > 1 then "s" else ""}) : x{niveau.Multiplicateur}`,
-		}
-		table.insert(
-			lignes,
-			if alerteAtteinte
-				then "Course-poursuite gagnée : la police est semée !"
-				else "Fuite tranquille, personne ne vous suit."
-		)
+		local mult = niveau.Multiplicateur
+		total = brut * mult
+		table.insert(details, `Bonus d'équipe ({nb} joueur{if nb > 1 then "s" else ""}) : x{mult}`)
 		if not alerteAtteinte then
 			total *= 1 + Config.BonusSilencieux
-			table.insert(lignes, `Casse silencieux : +{math.floor(Config.BonusSilencieux * 100)} %`)
+			table.insert(details, `Casse silencieux : +{math.floor(Config.BonusSilencieux * 100)} %`)
+		end
+		if bonusNote > 0 then
+			total *= 1 + bonusNote
+			table.insert(details, `Note {noteFinale} : +{math.floor(bonusNote * 100)} %`)
 		end
 		total = math.floor(total)
-		local libres: { Player } = {}
-		local arretes: { Player } = {}
-		for _, j in participants do
-			table.insert(if j:GetAttribute("Arrete") then arretes else libres, j)
+		part = math.floor(total / math.max(#libres, 1))
+		for _, j in libres do
+			Progression.ajouterArgent(j, part)
+			Progression.casseReussi(j, not alerteAtteinte, noteFinale)
 		end
-		local part = math.floor(total / math.max(#libres, 1))
-		table.insert(lignes, `Total : {Butin.format(total)}  -  Part de chacun : {Butin.format(part)}`)
 		if #arretes > 0 then
 			local noms = {}
 			for _, j in arretes do
 				table.insert(noms, j.DisplayName)
 			end
-			table.insert(lignes, `Restés au fourgon de police, sans leur part : {table.concat(noms, ", ")}`)
+			table.insert(details, `Restés au fourgon de police, sans leur part : {table.concat(noms, ", ")}`)
 		end
-		texte = table.concat(lignes, "\n")
-		for _, j in libres do
-			local stats = j:FindFirstChild("leaderstats")
-			local argent = stats and stats:FindFirstChild("Argent")
-			if argent and argent:IsA("IntValue") then
-				argent.Value += part
-			end
-		end
-	else
-		texte = `CASSE RATÉ\n{raison}`
 	end
+	local bilan = {
+		Reussi = reussi,
+		Titre = if reussi then "CASSE RÉUSSI !" else "CASSE RATÉ",
+		Raison = if reussi
+			then (if alerteAtteinte
+				then "Course-poursuite gagnée : la police est semée !"
+				else "Fuite tranquille, personne ne vous suit.")
+			else raison,
+		Criteres = lignesBilan,
+		Note = noteFinale,
+		Details = details,
+		Total = total,
+		Part = part,
+	}
+	local texte = `{bilan.Titre}\n{bilan.Raison}`
+	Reseau.definir("Bilan", HttpService:JSONEncode(bilan))
 
 	Reseau.definir("Reussi", reussi)
 	Reseau.definir("Resultat", texte)
@@ -194,6 +270,7 @@ local function terminer(reussi: boolean, raison: string)
 	Reseau.definir("TempsPolice", -1)
 	Reseau.definir("CamerasCoupees", false)
 	Reseau.definir("Resultat", "")
+	Reseau.definir("Bilan", "")
 	Reseau.definir("ResistanceVan", -1)
 	Reseau.definir("DistanceSortie", -1)
 	Reseau.definir("Phase", "Lobby")
@@ -243,7 +320,7 @@ end
 local function majFuite(p: Carte.Plan, v: Vehicule.Van, dt: number)
 	local choc = Vehicule.conduire(v, dt, function(cf: CFrame): boolean
 		return p.estSurLaRoute(cf.Position) and Vehicule.libre(cf)
-	end, Config.Van.VitesseMax)
+	end, v.VitesseMax)
 	if choc > Config.Van.ChocMin then
 		v.Resistance -= (choc - Config.Van.ChocMin) * Config.Van.DegatsChoc
 	end
@@ -275,6 +352,7 @@ local function demarrerFuite(declencheur: Player)
 		return
 	end
 	enFuite = true
+	tempsAvantFuite = tempsCasse
 
 	-- Le chauffeur conduit s'il est là, sinon celui qui a donné le départ
 	conducteur = declencheur
@@ -405,6 +483,9 @@ local function chaqueFrame(dt: number)
 	Civils.mettreAJour(dt, cibles)
 	Cameras.mettreAJour(dt, cibles, Gardes.corps())
 	Alarme.mettreAJour(dt)
+	if Alarme.niveau() ~= "Calme" then
+		suspicionAtteinte = true
+	end
 
 	tempsCasse += dt
 	if tempsPolice >= 0 then
@@ -486,6 +567,8 @@ local function lancerCasse(equipe: { Player })
 	tempsCasse = 0
 	tempsPolice = -1
 	alerteAtteinte = false
+	suspicionAtteinte = false
+	tempsAvantFuite = 0
 	Aterre.demarrer({
 		Cellule = p.Cellule,
 		PorteCellule = p.PorteCellule,
@@ -519,6 +602,10 @@ local function lancerCasse(equipe: { Player })
 	-- Le van part du bout de l'avenue, tourné vers la bijouterie
 	local departVan = CFrame.lookAt(p.DepartVan.Position, p.DepartVan.Position + Vector3.new(0, 0, 1))
 	local nouveauVan = Vehicule.construire(departVan, p.Modele)
+	-- Améliorations achetées à la boutique (le meilleur niveau de l'équipe)
+	nouveauVan.Resistance += 25 * Progression.niveauVan(participants, "Blindage")
+	nouveauVan.VitesseMax += 6 * Progression.niveauVan(participants, "Moteur")
+	nouveauVan.Braquage *= 1 + 0.15 * Progression.niveauVan(participants, "Pneus")
 	van = nouveauVan
 	enFuite = false
 	Butin.demarrer({
@@ -625,14 +712,6 @@ end
 -------------------------------------------------------------------------------
 
 local function nouveauJoueur(joueur: Player)
-	local stats = Instance.new("Folder")
-	stats.Name = "leaderstats"
-	local argent = Instance.new("IntValue")
-	argent.Name = "Argent"
-	argent.Value = 0
-	argent.Parent = stats
-	stats.Parent = joueur
-
 	joueur.CharacterAdded:Connect(function(perso)
 		Poses.reinitialiser(joueur)
 		Tenues.oublier(joueur)
@@ -657,6 +736,7 @@ function Partie.demarrer()
 	Carte.ambiance()
 	Poses.demarrer()
 	qg = Carte.construireQG()
+	Progression.demarrer(qg.Boutique)
 	Players.PlayerAdded:Connect(nouveauJoueur)
 	for _, j in Players:GetPlayers() do
 		nouveauJoueur(j)

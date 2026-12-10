@@ -47,6 +47,7 @@ export type Plan = {
 
 export type QG = {
 	Modele: Model,
+	Boutique: BasePart,
 	ZoneDepart: BasePart,
 	Apparition: SpawnLocation,
 	Panneau: TextLabel,
@@ -269,6 +270,50 @@ function Carte.construireQG(): QG
 	apparition.TopSurface = Enum.SurfaceType.Smooth
 	apparition.Parent = modele
 
+	-- Boutique : comptoir et étagères à droite du QG
+	local comptoir = bloc(
+		modele,
+		"ComptoirBoutique",
+		Vector3.new(3, 3.5, 16),
+		CFrame.new(32, SOL + 1.75, 0),
+		Color3.fromRGB(70, 45, 35),
+		Enum.Material.Wood
+	)
+	local panneauBoutique = bloc(
+		modele,
+		"PanneauBoutique",
+		Vector3.new(16, 4, 0.5),
+		CFrame.lookAt(Vector3.new(39, 8, 0), Vector3.new(0, 8, 0)),
+		Color3.fromRGB(20, 20, 30)
+	)
+	texteSurface(
+		panneauBoutique,
+		Enum.NormalId.Front,
+		"BOUTIQUE : masques, équipement, van",
+		Color3.fromRGB(120, 255, 160)
+	)
+	for i = 0, 2 do
+		bloc(
+			modele,
+			"Etagere",
+			Vector3.new(1.5, 0.4, 14),
+			CFrame.new(38.5, 2.5 + i * 2.2, 0),
+			Color3.fromRGB(90, 60, 45),
+			Enum.Material.Wood
+		)
+		for k = -2, 2 do
+			local objet = bloc(
+				modele,
+				"Marchandise",
+				Vector3.new(1, 1, 1),
+				CFrame.new(38.5, 3.2 + i * 2.2, k * 2.6),
+				Color3.fromHSV(((i * 5 + k) % 7) / 7, 0.6, 0.9),
+				Enum.Material.SmoothPlastic
+			)
+			objet.CanCollide = false
+		end
+	end
+
 	modele.Parent = Workspace
 
 	-- On désactive les autres points d'apparition de la place (ex. celui du modèle Baseplate)
@@ -280,6 +325,7 @@ function Carte.construireQG(): QG
 
 	return {
 		Modele = modele,
+		Boutique = comptoir,
 		ZoneDepart = zone,
 		Apparition = apparition,
 		Panneau = panneau,

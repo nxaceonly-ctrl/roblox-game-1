@@ -118,7 +118,9 @@ function Police.creerVoiture(cf: CFrame, parent: Instance, mobile: boolean): Voi
 		end
 	end
 	m.Parent = parent
-	if not mobile then
+	if mobile then
+		CollectionService:AddTag(m, "VoiturePolice") -- pour la minimap
+	else
 		CollectionService:AddTag(m, "Obstacle")
 	end
 

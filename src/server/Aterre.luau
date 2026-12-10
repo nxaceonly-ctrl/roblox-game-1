@@ -90,6 +90,12 @@ local function relever(joueur: Player, sauveteur: Player)
 	Reseau.notifierTous(`{sauveteur.DisplayName} a relevé {joueur.DisplayName} !`, Color3.fromRGB(120, 255, 140))
 end
 
+local compteurATerre = 0
+
+function Aterre.misesATerre(): number
+	return compteurATerre
+end
+
 local function mettreATerre(joueur: Player)
 	local perso = joueur.Character
 	local h = humanoide(joueur)
@@ -98,6 +104,7 @@ local function mettreATerre(joueur: Player)
 		return
 	end
 	Butin.lacherSac(joueur)
+	compteurATerre += 1
 	joueur:SetAttribute("ATerre", true)
 	h.Health = 1
 	h.PlatformStand = true -- le personnage tombe
@@ -168,6 +175,9 @@ function Aterre.blesser(joueur: Player, degats: number)
 	if not h or h.Health <= 0 then
 		return
 	end
+	if joueur:GetAttribute("Equip_Gilet") then
+		degats *= 0.7
+	end
 	if h.Health - degats <= 1 then
 		mettreATerre(joueur)
 	else
@@ -191,6 +201,7 @@ end
 function Aterre.demarrer(r: Reglages)
 	Aterre.arreter()
 	reglages = r
+	compteurATerre = 0
 	local invite = Instance.new("ProximityPrompt")
 	invite.ActionText = "Libérer les prisonniers"
 	invite:SetAttribute("Pose", "Crocheter")

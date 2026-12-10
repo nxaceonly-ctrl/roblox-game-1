@@ -23,6 +23,8 @@ export type Van = {
 	SacsVisibles: number,
 	Vitesse: number,
 	Resistance: number,
+	VitesseMax: number,
+	Braquage: number,
 }
 
 local Vehicule = {}
@@ -251,6 +253,8 @@ function Vehicule.construire(cframe: CFrame, parent: Instance): Van
 		SacsVisibles = 0,
 		Vitesse = 0,
 		Resistance = Config.Van.Resistance,
+		VitesseMax = Config.Van.VitesseMax,
+		Braquage = Config.Van.Braquage,
 	}
 end
 
@@ -373,7 +377,7 @@ function Vehicule.conduire(van: Van, dt: number, estLibre: (CFrame) -> boolean, 
 
 	local actuel = Vehicule.position(van)
 	local braquage = math.clamp(van.Vitesse / 20, -1, 1)
-	local rotation = CFrame.Angles(0, -volant * reglages.Braquage * braquage * dt, 0)
+	local rotation = CFrame.Angles(0, -volant * van.Braquage * braquage * dt, 0)
 	local suivant = actuel * rotation
 	suivant = suivant + suivant.LookVector * van.Vitesse * dt
 

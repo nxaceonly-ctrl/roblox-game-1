@@ -41,6 +41,7 @@ local securise = 0
 local coffreOuvert = false
 local chargePosee = false
 local connexions: { RBXScriptConnection } = {}
+local possible = 0
 
 local function format(n: number): string
 	local s = tostring(math.floor(n))
@@ -239,6 +240,7 @@ function Butin.demarrer(r: Reglages)
 	securise = 0
 	coffreOuvert = false
 	chargePosee = false
+	possible = #r.Vitrines * Config.ValeurBijoux + #r.PilesOr * Config.ValeurOr
 	Reseau.definir("Butin", 0)
 
 	-- Vitrines
@@ -464,6 +466,11 @@ function Butin.lacherSac(joueur: Player)
 	end
 	local valeur = retirerSac(joueur)
 	poserAuSol(pos, valeur)
+end
+
+-- Valeur totale du butin disponible dans la bijouterie
+function Butin.totalPossible(): number
+	return possible
 end
 
 function Butin.securise(): number

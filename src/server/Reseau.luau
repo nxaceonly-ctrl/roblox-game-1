@@ -17,6 +17,7 @@ etat:SetAttribute("Alarme", 0)
 etat:SetAttribute("NiveauAlarme", "Calme") -- Calme, Suspicion, Alerte
 etat:SetAttribute("TempsPolice", -1)
 etat:SetAttribute("Butin", 0)
+etat:SetAttribute("Bilan", "") -- JSON du bilan de fin (notes)
 etat:SetAttribute("Objectif", "")
 etat:SetAttribute("CamerasCoupees", false)
 etat:SetAttribute("NbJoueursCasse", 0)
@@ -42,6 +43,11 @@ Reseau.OuvrirClavier = evenement("OuvrirClavier") -- serveur -> voleur
 Reseau.EntrerCode = evenement("EntrerCode") -- voleur -> serveur : (code)
 Reseau.MarquerGarde = evenement("MarquerGarde") -- guetteur -> serveur : (modèle du garde)
 Reseau.LacherSac = evenement("LacherSac") -- joueur -> serveur
+Reseau.OuvrirBoutique = evenement("OuvrirBoutique") -- serveur -> joueur
+local boutique = Instance.new("RemoteFunction")
+boutique.Name = "Boutique" -- joueur -> serveur : (catégorie, id) -> (ok, message)
+boutique.Parent = dossier
+Reseau.Boutique = boutique
 Reseau.Emote = evenement("Emote") -- joueur -> serveur : (nom de l'emote)
 
 function Reseau.definir(nom: string, valeur: any)

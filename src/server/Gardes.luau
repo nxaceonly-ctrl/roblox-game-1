@@ -515,7 +515,8 @@ function Gardes.mettreAJour(dt: number, cibles: { Vision.Cible })
 		if vuCible then
 			distanceVue = (vuCible.Racine.Position - oeil).Magnitude
 			local proximite = 1 - 0.6 * math.min(1, distanceVue / Config.Garde.Portee)
-			local bonus = if vuCible.PorteUnSac then Config.Alarme.BonusSac else 1
+			local bonus = (if vuCible.PorteUnSac then Config.Alarme.BonusSac else 1)
+				* (if vuCible.Joueur:GetAttribute("Equip_Chaussures") then 0.8 else 1)
 			Alarme.vu(
 				Config.Alarme.HausseGardeParSeconde * proximite * bonus,
 				dt,

@@ -80,6 +80,17 @@ Roblox n'autorise que les sons publiés sur sa boutique, alors les identifiants 
 
 Tant qu'un identifiant est vide, le son correspondant ne joue simplement pas.
 
+### Progression, boutique et interface
+
+- **Argent gardé** : ta part de chaque casse réussi s'ajoute à ton argent (affiché en haut à droite au QG et dans le classement). Il est sauvegardé avec un DataStore.
+  Dans Studio, la sauvegarde ne marche que sur une place **publiée** avec *Game Settings > Security > Enable Studio Access to API Services* ; sinon la partie marche quand même mais rien n'est gardé.
+- **Boutique** : comptoir doré à droite dans le QG (touche **E**). Trois onglets :
+  - **Masques** (purement esthétiques) : Nuit noire, Renard, Crâne, Néon cyan, Clown triste. Le **masque en or** demande 5 casses réussis, le **Fantôme** 3 casses dont un sans aucune alerte.
+  - **Équipement** : chaussures silencieuses (gardes -20 %), brouilleur de poche (caméras -30 %), gilet rembourré (coups -30 %), kit de pro (actions 25 % plus rapides).
+  - **Améliorations du van** sur 3 niveaux : blindage (+25 de résistance), moteur (+6 de vitesse max), pneus sport (+15 % de braquage). En mission, le van prend le meilleur niveau de l'équipe.
+- **Écran de fin** : chaque critère est noté de **S** à **D** (discrétion, butin, rapidité, esprit d'équipe, fuite) et donne une note finale. S rapporte +30 %, A +15 %, B +5 %.
+- **Minimap** en bas à gauche : toi (flèche), tes coéquipiers (couleur du rôle), le van, la police, la sortie pendant la fuite. Les gardes y apparaissent pour le guetteur et le tireur d'élite, ou quand ils sont marqués.
+
 ### Personnages
 
 - **Tenue de casse** : pendant la mission, chacun porte une combinaison sombre, une bande de la couleur de son rôle et un masque.
@@ -156,5 +167,4 @@ stylua src     # met le code en forme
 
 ## Pas encore fait (prochaines étapes)
 
-Phase de repérage,
-progression (QG, niveaux de rôle, notoriété), autres lieux (banque, musée…), vrais modèles 3D et sons.
+Phase de repérage, niveaux de rôle, autres lieux (banque, musée, casino, train blindé : lot 6), vrais modèles 3D et sons.

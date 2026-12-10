@@ -133,7 +133,8 @@ function Cameras.mettreAJour(dt: number, cibles: { Vision.Cible }, corps: { Base
 				Vision.voit(origine, cf.LookVector, Config.Camera.AngleVue, Config.Camera.Portee, cible, { c.Modele })
 			if vu then
 				local proximite = 1 - 0.5 * (distance / Config.Camera.Portee)
-				local bonus = if cible.PorteUnSac then Config.Alarme.BonusSac else 1
+				local bonus = (if cible.PorteUnSac then Config.Alarme.BonusSac else 1)
+					* (if cible.Joueur:GetAttribute("Equip_Brouilleur") then 0.7 else 1)
 				Alarme.vu(
 					Config.Alarme.HausseCameraParSeconde * proximite * bonus,
 					dt,

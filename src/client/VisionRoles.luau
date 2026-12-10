@@ -103,19 +103,24 @@ local function majInvite(p: ProximityPrompt)
 	if p:GetAttribute("Proprietaire") == joueur.UserId then
 		p.Enabled = false
 	end
-	-- Actions plus rapides pour un rôle (voleur : vitrines et or ; médecin : relever)
-	local rapide = p:GetAttribute("RapideRole")
-	if typeof(rapide) == "string" then
-		if not durees[p] then
-			durees[p] = p.HoldDuration
-			p.Destroying:Connect(function()
-				durees[p] = nil
-			end)
-		end
-		local facteur = p:GetAttribute("Facteur")
-		local f = if typeof(facteur) == "number" then facteur else 0.5
-		p.HoldDuration = if Roles.aLeRole(joueur, rapide) then durees[p] * f else durees[p]
+	-- Actions plus rapides : pour un rôle (voleur : vitrines et or ; médecin : relever)
+	-- et pour tout le monde avec le « Kit de pro » acheté à la boutique
+	if not durees[p] then
+		durees[p] = p.HoldDuration
+		p.Destroying:Connect(function()
+			durees[p] = nil
+		end)
 	end
+	local f = 1
+	local rapide = p:GetAttribute("RapideRole")
+	if typeof(rapide) == "string" and Roles.aLeRole(joueur, rapide) then
+		local facteur = p:GetAttribute("Facteur")
+		f = if typeof(facteur) == "number" then facteur else 0.5
+	end
+	if joueur:GetAttribute("Equip_Kit") then
+		f *= 0.75
+	end
+	p.HoldDuration = durees[p] * f
 end
 
 local function toutMettreAJour()
@@ -148,6 +153,7 @@ function VisionRoles.demarrer()
 	end)
 
 	joueur:GetAttributeChangedSignal("Roles"):Connect(toutMettreAJour)
+	joueur:GetAttributeChangedSignal("Equip_Kit"):Connect(toutMettreAJour)
 	toutMettreAJour()
 end
 

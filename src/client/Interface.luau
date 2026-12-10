@@ -1,9 +1,11 @@
 --!strict
--- L'interface du joueur : jauge d'alarme, carte de rôle, objectifs, notifications, résultats.
+-- L'interface du joueur : jauge d'alarme, carte de rôle, objectifs, notifications, argent,
+-- et l'écran de fin avec les notes de S à D.
 -- Tout est lu depuis les attributs de ReplicatedStorage.EtatPartie (mis à jour par le serveur).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local HttpService = game:GetService("HttpService")
 local TweenService = game:GetService("TweenService")
 
 local Roles = require(ReplicatedStorage.Shared.Roles)
@@ -34,9 +36,28 @@ local function cadre(parent: Instance, taille: UDim2, position: UDim2, ancre: Ve
 	local coin = Instance.new("UICorner")
 	coin.CornerRadius = UDim.new(0, 8)
 	coin.Parent = f
+	-- Style : contour fin et léger dégradé vertical
+	local contour = Instance.new("UIStroke")
+	contour.Color = Color3.fromRGB(90, 110, 160)
+	contour.Transparency = 0.5
+	contour.Thickness = 1
+	contour.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	contour.Parent = f
+	local degrade = Instance.new("UIGradient")
+	degrade.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 150, 170))
+	degrade.Rotation = 90
+	degrade.Parent = f
 	f.Parent = parent
 	return f
 end
+
+local COULEURS_NOTES: { [string]: Color3 } = {
+	S = Color3.fromRGB(255, 205, 60),
+	A = Color3.fromRGB(110, 240, 130),
+	B = Color3.fromRGB(90, 200, 255),
+	C = Color3.fromRGB(255, 160, 60),
+	D = Color3.fromRGB(255, 80, 80),
+}
 
 local function texte(parent: Instance, taille: UDim2, position: UDim2, contenu: string, police: number?): TextLabel
 	local t = Instance.new("TextLabel")
@@ -148,12 +169,125 @@ function Interface.demarrer()
 	local distanceVan = texte(panneauVan, UDim2.new(1, 0, 0, 18), UDim2.new(0, 0, 0, 40), "", 15)
 	distanceVan.TextXAlignment = Enum.TextXAlignment.Center
 
-	-- Résultats
-	local resultats = cadre(gui, UDim2.new(0, 560, 0, 220), UDim2.fromScale(0.5, 0.45), Vector2.new(0.5, 0.5))
-	marge(resultats, 16)
-	local texteResultats = texte(resultats, UDim2.fromScale(1, 1), UDim2.new(), "", 22)
-	texteResultats.TextXAlignment = Enum.TextXAlignment.Center
-	texteResultats.Font = Enum.Font.GothamBold
+	-- Argent du joueur (en haut à droite, au QG)
+	local porteMonnaie = cadre(gui, UDim2.new(0, 230, 0, 56), UDim2.new(1, -12, 0, 12), Vector2.new(1, 0))
+	marge(porteMonnaie, 8)
+	local texteArgent = texte(porteMonnaie, UDim2.new(1, 0, 0, 22), UDim2.new(), "", 20)
+	texteArgent.Font = Enum.Font.GothamBold
+	texteArgent.TextColor3 = Color3.fromRGB(120, 255, 140)
+	texteArgent.TextXAlignment = Enum.TextXAlignment.Right
+	local texteCasses = texte(porteMonnaie, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 24), "", 13)
+	texteCasses.TextXAlignment = Enum.TextXAlignment.Right
+	texteCasses.TextColor3 = Color3.fromRGB(200, 205, 220)
+
+	-- Écran de fin : bilan noté de S à D
+	local resultats = cadre(gui, UDim2.new(0, 640, 0, 470), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	resultats.BackgroundTransparency = 0.08
+	marge(resultats, 18)
+	local titreResultats = texte(resultats, UDim2.new(1, -150, 0, 40), UDim2.new(), "", 34)
+	titreResultats.Font = Enum.Font.GothamBlack
+	local raisonResultats = texte(resultats, UDim2.new(1, -150, 0, 40), UDim2.new(0, 0, 0, 42), "", 16)
+	raisonResultats.TextColor3 = Color3.fromRGB(210, 215, 230)
+	local grandeNote = texte(resultats, UDim2.new(0, 130, 0, 110), UDim2.new(1, -130, 0, -6), "", 100)
+	grandeNote.Font = Enum.Font.GothamBlack
+	grandeNote.TextWrapped = false
+	grandeNote.TextXAlignment = Enum.TextXAlignment.Center
+	grandeNote.TextStrokeTransparency = 0.3
+	local legendeNote = texte(resultats, UDim2.new(0, 130, 0, 18), UDim2.new(1, -130, 0, 100), "NOTE FINALE", 13)
+	legendeNote.TextXAlignment = Enum.TextXAlignment.Center
+	legendeNote.Font = Enum.Font.GothamBold
+	local lignesCriteres = Instance.new("Frame")
+	lignesCriteres.Size = UDim2.new(1, 0, 0, 5 * 38)
+	lignesCriteres.Position = UDim2.new(0, 0, 0, 124)
+	lignesCriteres.BackgroundTransparency = 1
+	lignesCriteres.Parent = resultats
+	local disposition = Instance.new("UIListLayout")
+	disposition.Padding = UDim.new(0, 4)
+	disposition.SortOrder = Enum.SortOrder.LayoutOrder
+	disposition.Parent = lignesCriteres
+	local detailsResultats = texte(resultats, UDim2.new(1, 0, 0, 70), UDim2.new(0, 0, 0, 324), "", 14)
+	detailsResultats.TextColor3 = Color3.fromRGB(200, 205, 220)
+	local gainResultats = texte(resultats, UDim2.new(1, 0, 0, 30), UDim2.new(1, 0, 1, 0), "", 24)
+	gainResultats.AnchorPoint = Vector2.new(1, 1)
+	gainResultats.Font = Enum.Font.GothamBlack
+	gainResultats.TextXAlignment = Enum.TextXAlignment.Right
+	gainResultats.TextColor3 = Color3.fromRGB(120, 255, 140)
+	local dernierBilan = ""
+
+	local function afficherBilan(json: string)
+		if json == dernierBilan then
+			return
+		end
+		dernierBilan = json
+		for _, c in lignesCriteres:GetChildren() do
+			if c:IsA("Frame") then
+				c:Destroy()
+			end
+		end
+		local ok, bilan = pcall(function()
+			return HttpService:JSONDecode(json)
+		end)
+		if not ok or typeof(bilan) ~= "table" then
+			return
+		end
+		local reussi = bilan.Reussi == true
+		titreResultats.Text = tostring(bilan.Titre or "")
+		titreResultats.TextColor3 = if reussi then Color3.fromRGB(140, 255, 160) else Color3.fromRGB(255, 110, 110)
+		raisonResultats.Text = tostring(bilan.Raison or "")
+		local note = tostring(bilan.Note or "D")
+		grandeNote.Text = note
+		grandeNote.TextColor3 = COULEURS_NOTES[note] or Color3.new(1, 1, 1)
+		-- La grande note arrive en zoomant
+		grandeNote.TextSize = 160
+		TweenService:Create(grandeNote, TweenInfo.new(0.5, Enum.EasingStyle.Back), { TextSize = 100 }):Play()
+		for i, c in (bilan.Criteres or {}) :: { any } do
+			local ligne = Instance.new("Frame")
+			ligne.Size = UDim2.new(1, 0, 0, 34)
+			ligne.BackgroundColor3 = Color3.fromRGB(30, 34, 50)
+			ligne.BackgroundTransparency = 0.2
+			ligne.BorderSizePixel = 0
+			ligne.LayoutOrder = i
+			local coin = Instance.new("UICorner")
+			coin.CornerRadius = UDim.new(0, 6)
+			coin.Parent = ligne
+			ligne.Parent = lignesCriteres
+			local nom = texte(ligne, UDim2.new(0, 180, 1, 0), UDim2.new(0, 12, 0, 0), tostring(c.Nom), 17)
+			nom.Font = Enum.Font.GothamBold
+			nom.TextYAlignment = Enum.TextYAlignment.Center
+			local valeur = texte(ligne, UDim2.new(1, -260, 1, 0), UDim2.new(0, 196, 0, 0), tostring(c.Valeur), 15)
+			valeur.TextYAlignment = Enum.TextYAlignment.Center
+			valeur.TextColor3 = Color3.fromRGB(205, 210, 225)
+			local lettre = tostring(c.Note)
+			local n = texte(ligne, UDim2.new(0, 50, 1, 0), UDim2.new(1, -56, 0, 0), lettre, 24)
+			n.Font = Enum.Font.GothamBlack
+			n.TextXAlignment = Enum.TextXAlignment.Center
+			n.TextYAlignment = Enum.TextYAlignment.Center
+			n.TextColor3 = COULEURS_NOTES[lettre] or Color3.new(1, 1, 1)
+			-- Les lignes apparaissent une par une
+			ligne.BackgroundTransparency = 1
+			nom.TextTransparency = 1
+			valeur.TextTransparency = 1
+			n.TextTransparency = 1
+			task.delay(0.25 * i, function()
+				local info = TweenInfo.new(0.3)
+				TweenService:Create(ligne, info, { BackgroundTransparency = 0.2 }):Play()
+				for _, t in { nom, valeur, n } do
+					TweenService:Create(t, info, { TextTransparency = 0 }):Play()
+				end
+			end)
+		end
+		local details = {}
+		for _, d in (bilan.Details or {}) :: { any } do
+			table.insert(details, "• " .. tostring(d))
+		end
+		detailsResultats.Text = table.concat(details, "\n")
+		local total = tonumber(bilan.Total) or 0
+		local part = tonumber(bilan.Part) or 0
+		gainResultats.Text = if reussi
+			then `Total {formatArgent(total)}   ·   Ta part {formatArgent(part)}`
+			else "Aucun gain cette fois"
+		gainResultats.TextColor3 = if reussi then Color3.fromRGB(120, 255, 140) else Color3.fromRGB(255, 120, 120)
+	end
 
 	-- Notifications (en bas)
 	local pile = Instance.new("Frame")
@@ -273,6 +407,12 @@ function Interface.demarrer()
 		distanceVan.Text = `Sortie de la ville dans {distance} m`
 		objectifs.Visible = enCasse and #Roles.duJoueur(joueur) > 0
 		resultats.Visible = phase == "Resultats"
+		porteMonnaie.Visible = phase == "Lobby" or phase == "Decompte" or #Roles.duJoueur(joueur) == 0
+		texteArgent.Text = formatArgent(joueur:GetAttribute("Argent") or 0)
+		local casses = joueur:GetAttribute("CassesReussis") or 0
+		local meilleure = joueur:GetAttribute("MeilleureNote")
+		texteCasses.Text = `{casses} casse{if casses > 1 then "s" else ""} réussi{if casses > 1 then "s" else ""}`
+			.. (if typeof(meilleure) == "string" and meilleure ~= "" then ` · meilleure note {meilleure}` else "")
 
 		-- Alarme
 		local valeur = etat:GetAttribute("Alarme") or 0
@@ -300,11 +440,10 @@ function Interface.demarrer()
 		listeObjectifs.Text = if typeof(objectif) == "string" then objectif else ""
 
 		-- Résultats
-		local resultat = etat:GetAttribute("Resultat")
-		texteResultats.Text = if typeof(resultat) == "string" then resultat else ""
-		texteResultats.TextColor3 = if etat:GetAttribute("Reussi")
-			then Color3.fromRGB(140, 255, 160)
-			else Color3.fromRGB(255, 120, 120)
+		local bilan = etat:GetAttribute("Bilan")
+		if typeof(bilan) == "string" and bilan ~= "" then
+			afficherBilan(bilan)
+		end
 	end
 
 	etat.AttributeChanged:Connect(maj)
