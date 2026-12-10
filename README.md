@@ -4,7 +4,7 @@ Un jeu Roblox **solo** : un jeune hérite de l'appartement de ses parents, monte
 
 La vision complète est dans la présentation `zero-abonne-concept.pptx` (dossier du projet).
 
-## Ce que contient le prototype (v0.1)
+## Ce que contient le jeu
 
 - **L'intro** : les parents partent au soleil, l'appart est presque vide, la lettre sur la table (300 € et le vieux téléphone fêlé).
 - **L'appart hérité**, construit par le code : salon, cuisine, chambre, coin setup, débarras fermé (futur studio au niveau 7).
@@ -19,25 +19,42 @@ La vision complète est dans la présentation `zero-abonne-concept.pptx` (dossie
 - **Un petit boulot** au comptoir du magasin (4 h, +60 €) pour les débuts.
 - **Le tutoriel** par objectifs, et la **sauvegarde** automatique (DataStore).
 
+## Nouveau dans la v0.2 : version réaliste
+
+- **Rendu** : éclairage Future, ciel, nuages, brume, reflets, bloom, rayons du soleil, étalonnage des couleurs. Vrai cycle jour/nuit : les lampadaires, les fenêtres des voisins et les enseignes s'allument le soir.
+- **Une vraie ville** : rue avec marquages, passage piéton, feux tricolores qui changent, voitures qui roulent et s'arrêtent au rouge, arrêt de bus, lampadaires, arbres, bancs, voitures garées, immeubles et commerces voisins, café des créateurs, passants qui marchent.
+- **Un vrai appart** (Résidence des Tilleuls) : façade en brique, fenêtres et rideaux, radiateurs, plinthes, cuisine équipée (frigo, plaques, hotte, évier), salle de bain, chambre, entrée avec porte qui s'ouvre, débarras fermé « futur studio ».
+- **Une vraie boutique** (Électro Comptoir) : vitrine avec setup de démo, portes coulissantes, mur de télés, comptoir avec caisse, rayons avec miniatures des objets, étiquettes de prix, et Marco le vendeur.
+- **Des objets détaillés** pour tout le catalogue (PC avec ventilos RGB, écrans, micros, lumières, aquarium…).
+- **Des vrais persos animés** (R15) : les parents, le livreur, le vendeur, les passants.
+- **Des cinématiques** : départ des parents en voiture, vue webcam pendant le tournage, plan par-dessus l'épaule au montage, nuit en accéléré, aube, livraison du colis par le livreur, déballage du carton en gros plan, confettis à la montée de niveau.
+
+**Remplacer par de vrais modèles 3D** : mets un modèle dans `ReplicatedStorage.ModelesPerso` nommé avec l'Id de l'objet (ex. `pc_gamer`), et il remplace le modèle construit par le code.
+
 ## Réglages à faire dans Studio
 
-1. **Jeu solo** : *Paramètres du jeu > Places > Max Players = 1*. (Par sécurité, le serveur renvoie aussi un 2e joueur.)
+1. **Jeu solo** : déjà réglé dans le projet (Max Players = 1), et le serveur renvoie aussi un 2e joueur.
 2. **Sauvegarde** : *Paramètres du jeu > Sécurité > Activer l'accès aux services API*. Sans ça, la partie marche mais n'est pas sauvegardée.
 
 ## Structure du code
 
 | Fichier | Rôle |
 | --- | --- |
-| `src/shared/Config.luau` | Tous les chiffres d'équilibrage (argent de départ, vues, buzz, boulot…) |
-| `src/shared/Catalogue.luau` | Tous les objets : setup, lits, meubles, prix, niveaux, position dans l'appart |
-| `src/shared/Niveaux.luau` | Les 10 niveaux de créateur |
-| `src/shared/Formats.luau` | Les formats de vidéo (Short, gaming) et leurs titres |
-| `src/server/Monde.luau` | Construit la ville, l'appart, le magasin ; affiche les objets et les cartons |
+| `src/shared/Config.luau` | Tous les chiffres d'équilibrage |
+| `src/shared/Catalogue.luau` | Les objets : prix, niveaux, place dans l'appart |
+| `src/shared/Objets.luau` | Les modèles 3D détaillés de chaque objet |
+| `src/shared/Voiture.luau` | Les voitures (citadine, berline, camionnette) |
+| `src/shared/Lieux.luau` | Les coordonnées partagées et les plans de caméra |
+| `src/shared/Anims.luau` | Les animations des persos |
+| `src/shared/Outils.luau` | Les outils de construction (murs, lumières, textes) |
+| `src/server/Monde/` | Ambiance, ville, appart, magasin, PNJ |
 | `src/server/Partie.luau` | Les règles : filmer, acheter, travailler, dormir, ouvrir les cartons |
 | `src/server/Donnees.luau` | La sauvegarde |
-| `src/client/Interface.luau` | Barre d'infos, objectif, notifications, rapport du matin, lettre |
-| `src/client/Intro.luau` | La scène d'intro |
-| `src/client/Tournage.luau` | Le mini-jeu de tournage |
+| `src/client/Cinematique.luau` | La caméra de cinéma (bandes noires, mouvements, flou) |
+| `src/client/Scenes.luau` | Toutes les cinématiques |
+| `src/client/Vie.luau` | La vie de la ville : feux, trafic, portes, ventilos |
+| `src/client/Interface.luau` | Barre d'infos, objectifs, notifications, rapport, lettre |
+| `src/client/Tournage.luau` | Le mini-jeu de tournage en vue caméra |
 
 ## Démarrer
 

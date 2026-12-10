@@ -18,6 +18,16 @@
           "$path": "src/client"
         }
       }
+    },
+    "Lighting": {
+      "$properties": {
+        "Technology": "Future"
+      }
+    },
+    "Players": {
+      "$properties": {
+        "MaxPlayers": 1
+      }
     }
   }
 }

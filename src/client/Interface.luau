@@ -358,6 +358,63 @@ function Interface.SousTitre(message: string, duree: number)
 	fond:Destroy()
 end
 
+-- Cache ou montre l'interface de jeu (pendant les cinématiques)
+function Interface.Visible(visible: boolean)
+	for _, nom in { "Infos", "Objectif" } do
+		local f = ecran:FindFirstChild(nom)
+		if f and f:IsA("GuiObject") then
+			f.Visible = visible
+		end
+	end
+end
+
+-- Barre de progression centrée (montage, mise en ligne…)
+function Interface.Progression(titre: string, duree: number)
+	local fond = cadre("Progression", UDim2.fromOffset(420, 70), UDim2.new(0.5, -210, 0.78, 0), ecran, COULEURS.Fond)
+	fond.BackgroundTransparency = 0.15
+	fond.ZIndex = 46
+	local t = texte("Titre", titre .. "…", UDim2.new(1, -32, 0, 24), UDim2.fromOffset(16, 8), fond, 17)
+	t.ZIndex = 47
+	t.Font = Enum.Font.GothamBold
+	local barreFond = cadre("Fond", UDim2.new(1, -32, 0, 12), UDim2.fromOffset(16, 42), fond, COULEURS.Carte)
+	barreFond.ZIndex = 47
+	local barre = cadre("Barre", UDim2.fromScale(0, 1), UDim2.fromScale(0, 0), barreFond, COULEURS.Rouge)
+	barre.ZIndex = 48
+	local tween = TweenService:Create(
+		barre,
+		TweenInfo.new(duree, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut),
+		{ Size = UDim2.fromScale(1, 1) }
+	)
+	tween:Play()
+	tween.Completed:Wait()
+	t.Text = titre .. " ✓"
+	task.wait(0.25)
+	fond:Destroy()
+end
+
+-- Pluie de confettis (montée de niveau, buzz)
+function Interface.Confettis()
+	local couleurs = { COULEURS.Rouge, COULEURS.Or, COULEURS.Turquoise, COULEURS.Violet, COULEURS.Orange }
+	for _ = 1, 70 do
+		local c = Instance.new("Frame")
+		c.BorderSizePixel = 0
+		c.BackgroundColor3 = couleurs[math.random(1, #couleurs)]
+		c.Size = UDim2.fromOffset(math.random(6, 12), math.random(10, 18))
+		c.Position = UDim2.new(math.random(), 0, -0.05, 0)
+		c.Rotation = math.random(0, 360)
+		c.ZIndex = 55
+		c.Parent = ecran
+		local duree = 2 + math.random() * 1.5
+		TweenService:Create(c, TweenInfo.new(duree, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			Position = UDim2.new(c.Position.X.Scale + (math.random() - 0.5) * 0.2, 0, 1.05, 0),
+			Rotation = c.Rotation + math.random(-360, 360),
+		}):Play()
+		task.delay(duree, function()
+			c:Destroy()
+		end)
+	end
+end
+
 -- ---------------------------------------------------------------- lettre
 
 local lettreOuverte = false

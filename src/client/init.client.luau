@@ -1,22 +1,24 @@
 --!strict
--- Point d'entrée côté joueur : interface, intro, mini-jeu de tournage, sommeil.
+-- Point d'entrée côté joueur : interface, vie de la ville, cinématiques, mini-jeu de tournage.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Interface = require(script.Interface)
-local Intro = require(script.Intro)
-local Tournage = require(script.Tournage)
+local Scenes = require(script.Scenes)
+local Vie = require(script.Vie)
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Etat = Remotes:WaitForChild("Etat") :: RemoteEvent
 local Notif = Remotes:WaitForChild("Notif") :: RemoteEvent
-local Rapport = Remotes:WaitForChild("Rapport") :: RemoteEvent
 local Sommeil = Remotes:WaitForChild("Sommeil") :: RemoteEvent
+local Reveil = Remotes:WaitForChild("Reveil") :: RemoteEvent
+local Scene = Remotes:WaitForChild("Scene") :: RemoteEvent
 local DebutTournage = Remotes:WaitForChild("DebutTournage") :: RemoteEvent
 local FinTournage = Remotes:WaitForChild("FinTournage") :: RemoteEvent
 local IntroFinie = Remotes:WaitForChild("IntroFinie") :: RemoteEvent
 
 Interface.Creer()
+Vie.Demarrer()
 
 local introLancee = false
 Etat.OnClientEvent:Connect(function(etat: Interface.EtatClient)
@@ -24,7 +26,7 @@ Etat.OnClientEvent:Connect(function(etat: Interface.EtatClient)
 	if not etat.IntroVue and not introLancee then
 		introLancee = true
 		task.spawn(function()
-			Intro.Jouer()
+			Scenes.Intro()
 			IntroFinie:FireServer()
 		end)
 	end
@@ -35,24 +37,31 @@ Notif.OnClientEvent:Connect(function(message: string, genre: string)
 end)
 
 DebutTournage.OnClientEvent:Connect(function(formatId: string, facilite: number)
-	local score = Tournage.Jouer(formatId, facilite)
+	local score = Scenes.Tournage(formatId, facilite)
 	FinTournage:FireServer(score)
 end)
 
-Sommeil.OnClientEvent:Connect(function()
-	Interface.Fondu(true, 1.2)
+Sommeil.OnClientEvent:Connect(function(avecLivraison: boolean, rapport)
+	Scenes.Nuit(avecLivraison, rapport, function()
+		Reveil:FireServer()
+	end)
 end)
 
-Rapport.OnClientEvent:Connect(function(r)
-	task.wait(0.4)
-	Interface.Rapport(r)
-	Interface.Fondu(false, 1.2)
+Scene.OnClientEvent:Connect(function(nom: string, donnees)
+	if nom == "Achat" then
+		Scenes.Achat(donnees)
+	elseif nom == "Travail" then
+		Scenes.Travail(donnees)
+	elseif nom == "Deballage" then
+		Scenes.Deballage(donnees)
+	end
 end)
 
 -- Relire la lettre des parents
 task.spawn(function()
 	local monde = workspace:WaitForChild("Monde")
-	local lettre = monde:WaitForChild("Appart"):WaitForChild("LettreDesParents")
+	local appart = monde:WaitForChild("Appart")
+	local lettre = appart:WaitForChild("Cuisine"):WaitForChild("LettreDesParents")
 	local prompt = lettre:WaitForChild("PromptLettre") :: ProximityPrompt
 	prompt.Triggered:Connect(function()
 		Interface.Lettre()

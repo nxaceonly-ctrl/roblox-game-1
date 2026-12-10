@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Catalogue = require(ReplicatedStorage.Shared.Catalogue)
 local Niveaux = require(ReplicatedStorage.Shared.Niveaux)
 local Formats = require(ReplicatedStorage.Shared.Formats)
+local Lieux = require(ReplicatedStorage.Shared.Lieux)
 local Donnees = require(script.Parent.Donnees)
 local Monde = require(script.Parent.Monde)
 
@@ -18,6 +19,7 @@ type Session = {
 	PeutSauver: boolean,
 	Occupe: boolean,
 	Tournage: { Format: string, Debut: number }?,
+	AttendReveil: BindableEvent?,
 }
 
 local Remotes = Instance.new("Folder")
@@ -30,14 +32,17 @@ local function remote(nom: string): RemoteEvent
 end
 local Etat = remote("Etat")
 local Notif = remote("Notif")
-local Rapport = remote("Rapport")
 local Sommeil = remote("Sommeil")
+local Reveil = remote("Reveil")
+local Scene = remote("Scene")
 local DebutTournage = remote("DebutTournage")
 local FinTournage = remote("FinTournage")
 local IntroFinie = remote("IntroFinie")
 Remotes.Parent = ReplicatedStorage
 
 local sessions: { [Player]: Session } = {}
+local allonger: (Player, Partie) -> ()
+local lever: (Player) -> ()
 
 local Partie = {}
 
@@ -107,7 +112,9 @@ local function envoyerEtat(joueur: Player)
 		NombreVideos = p.NombreVideos,
 		Videos = videos,
 	})
-	Monde.ReglerHeure(p.Heure)
+	if not session.Occupe then
+		Monde.ReglerHeure(p.Heure)
+	end
 	Monde.MettreAJourMagasin(p.Abonnes, p.Possedes, idsCommandes(p))
 end
 
@@ -166,6 +173,13 @@ local function filmer(joueur: Player, formatId: string)
 
 	session.Occupe = true
 	session.Tournage = { Format = formatId, Debut = os.clock() }
+	-- le joueur s'assoit au bureau
+	local perso = joueur.Character
+	local humanoide = perso and perso:FindFirstChildOfClass("Humanoid")
+	local siege = Monde.Siege()
+	if humanoide and siege and siege.Occupant ~= humanoide then
+		siege:Sit(humanoide)
+	end
 	-- Un bon micro et une bonne lumière rendent le mini-jeu plus facile
 	local g = gammes(p)
 	local facilite = math.clamp(((g.Micro or 0) + (g.Lumiere or 0) - 2) / 6, 0, 1)
@@ -293,7 +307,8 @@ local function acheter(joueur: Player, id: string)
 	if p.Tuto == 3 then
 		p.Tuto = 4
 	end
-	notifier(joueur, `Marco : « Merci ! Ton {objet.Nom} sera devant ta porte demain matin. »`, "achat")
+	Monde.Vendeur("point")
+	Scene:FireClient(joueur, "Achat", { Nom = objet.Nom, Prix = objet.Prix })
 	envoyerEtat(joueur)
 end
 
@@ -306,12 +321,19 @@ local function travailler(joueur: Player)
 	if not depenser(joueur, p, Config.Boulot.Heures, Config.Boulot.Energie) then
 		return
 	end
+	session.Occupe = true
+	Scene:FireClient(joueur, "Travail", { Heures = Config.Boulot.Heures, Paye = Config.Boulot.Paye })
+	task.wait(1.2)
 	p.Heure += Config.Boulot.Heures
 	p.Energie -= Config.Boulot.Energie
 	p.Argent += Config.Boulot.Paye
+	Monde.ReglerHeure(p.Heure, 3)
+	task.wait(3.2)
+	Monde.Vendeur("cheer")
+	session.Occupe = false
 	notifier(
 		joueur,
-		`Tu as rangé les rayons pendant 4 h : +{Config.Boulot.Paye} €. Il est {formatHeure(p.Heure)}.`,
+		`Tu as tenu la caisse avec Marco : +{Config.Boulot.Paye} €. Il est {formatHeure(p.Heure)}.`,
 		"argent"
 	)
 	envoyerEtat(joueur)
@@ -327,11 +349,19 @@ local function ouvrirCarton(joueur: Player, index: number)
 	if not id then
 		return
 	end
-	table.remove(p.Cartons, index)
 	local objet = Catalogue.Obtenir(id)
 	if not objet then
+		table.remove(p.Cartons, index)
 		return
 	end
+	session.Occupe = true
+	Scene:FireClient(
+		joueur,
+		"Deballage",
+		{ Id = id, Nom = objet.Nom, Carton = Monde.PositionCarton(index), Cible = Catalogue.CF(objet) }
+	)
+	task.wait(3.6)
+	table.remove(p.Cartons, index)
 	if not table.find(p.Possedes, id) then
 		table.insert(p.Possedes, id)
 	end
@@ -340,12 +370,50 @@ local function ouvrirCarton(joueur: Player, index: number)
 	end
 	Monde.AfficherAppart(p.Possedes)
 	Monde.AfficherCartons(p.Cartons)
+	task.wait(2.6)
+	session.Occupe = false
 	local ou = if objet.Categorie == "Meuble" or objet.Categorie == "Lit" then "dans l'appart" else "dans ton setup"
 	notifier(joueur, `Carton ouvert : {objet.Nom} est installé {ou} !`, "carton")
 	envoyerEtat(joueur)
 end
 
 -- ---------------------------------------------------------------- dormir
+
+-- Couche le personnage sur le lit (sur le dos, tête vers la tête de lit)
+local HAUTEUR_LIT = { 0.75, 2.05, 2.5 }
+allonger = function(joueur: Player, p: Partie)
+	local perso = joueur.Character
+	local humanoide = perso and perso:FindFirstChildOfClass("Humanoid")
+	local racine = perso and perso:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not humanoide or not racine then
+		return
+	end
+	humanoide.Sit = false
+	task.wait()
+	local gamme = math.max(1, Catalogue.MeilleureGamme(p.Possedes, "Lit"))
+	local dessus = Lieux.A(Lieux.Lit.X, HAUTEUR_LIT[gamme] or 1, Lieux.Lit.Z + 0.6)
+	local cf = CFrame.fromMatrix(
+		dessus + Vector3.new(0, 0.55, 0),
+		Vector3.new(-1, 0, 0),
+		Vector3.new(0, 0, -1),
+		Vector3.new(0, -1, 0)
+	)
+	humanoide.PlatformStand = true
+	racine.Anchored = true
+	racine.CFrame = cf
+end
+
+lever = function(joueur: Player)
+	local perso = joueur.Character
+	local humanoide = perso and perso:FindFirstChildOfClass("Humanoid")
+	local racine = perso and perso:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not humanoide or not racine then
+		return
+	end
+	racine.CFrame = CFrame.new(Lieux.A(10.5, 3, -9)) * CFrame.Angles(0, math.rad(90), 0)
+	racine.Anchored = false
+	humanoide.PlatformStand = false
+end
 
 local function dormir(joueur: Player)
 	local session = sessions[joueur]
@@ -354,8 +422,7 @@ local function dormir(joueur: Player)
 	end
 	session.Occupe = true
 	local p = session.Partie
-	Sommeil:FireClient(joueur)
-	task.wait(1.5)
+	allonger(joueur, p)
 
 	local niveauAvant = Niveaux.Pour(p.Abonnes).Numero
 	local vuesNuit, abonnesNuit, argentNuit = 0, 0, 0
@@ -415,9 +482,11 @@ local function dormir(joueur: Player)
 
 	local niveauApres = Niveaux.Pour(p.Abonnes)
 	Monde.AfficherCartons(p.Cartons)
-	session.Occupe = false
-	envoyerEtat(joueur)
-	Rapport:FireClient(joueur, {
+	-- la nuit passe : le ciel avance jusqu'au matin pendant la cinématique
+	Monde.ReglerHeure(p.Heure, 7)
+	local reveil = Instance.new("BindableEvent")
+	session.AttendReveil = reveil
+	Sommeil:FireClient(joueur, livres > 0, {
 		Jour = p.Jour,
 		Vues = vuesNuit,
 		Abonnes = math.floor(p.Abonnes) - math.floor(p.Abonnes - abonnesNuit),
@@ -430,6 +499,15 @@ local function dormir(joueur: Player)
 		Debloque = niveauApres.Debloque,
 	})
 	task.spawn(sauvegarder, joueur)
+	-- on attend que le client ait fini la cinématique (ou 40 s au plus)
+	task.delay(40, function()
+		reveil:Fire()
+	end)
+	reveil.Event:Wait()
+	session.AttendReveil = nil
+	lever(joueur)
+	session.Occupe = false
+	envoyerEtat(joueur)
 end
 
 -- ---------------------------------------------------------------- joueurs
@@ -476,6 +554,12 @@ function Partie.Demarrer()
 	})
 
 	FinTournage.OnServerEvent:Connect(finTournage)
+	Reveil.OnServerEvent:Connect(function(joueur)
+		local session = sessions[joueur]
+		if session and session.AttendReveil then
+			session.AttendReveil:Fire()
+		end
+	end)
 	IntroFinie.OnServerEvent:Connect(function(joueur)
 		local session = sessions[joueur]
 		if session and not session.Partie.IntroVue then
