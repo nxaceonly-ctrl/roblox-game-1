@@ -48,4 +48,30 @@ function Vision.voit(
 	return voitLaPartie(origine, cible.Racine, cible.Personnage, ignorer), distance
 end
 
+-- Voit-on une pièce (ex. un garde assommé) depuis ce point ?
+function Vision.voitPartie(
+	origine: Vector3,
+	direction: Vector3,
+	angleVue: number,
+	portee: number,
+	partie: BasePart,
+	ignorer: { Instance }
+): boolean
+	local vers = partie.Position - origine
+	local distance = vers.Magnitude
+	if distance > portee or distance < 0.01 then
+		return false
+	end
+	if math.deg(math.acos(math.clamp(direction:Dot(vers.Unit), -1, 1))) > angleVue / 2 then
+		return false
+	end
+	local modele = partie:FindFirstAncestorOfClass("Model")
+	local liste = table.clone(ignorer)
+	if modele then
+		table.insert(liste, modele)
+	end
+	parametres.FilterDescendantsInstances = liste
+	return Workspace:Raycast(origine, vers, parametres) == nil
+end
+
 return Vision

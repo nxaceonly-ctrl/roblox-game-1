@@ -101,7 +101,7 @@ function Cameras.couper(etat: boolean)
 	end
 end
 
-function Cameras.mettreAJour(dt: number, cibles: { Vision.Cible })
+function Cameras.mettreAJour(dt: number, cibles: { Vision.Cible }, corps: { BasePart })
 	temps += dt
 	for _, c in liste do
 		-- Balayage gauche-droite autour de la direction de base
@@ -113,6 +113,21 @@ function Cameras.mettreAJour(dt: number, cibles: { Vision.Cible })
 			continue
 		end
 		local origine = c.Objectif.Position
+		for _, corpsGarde in corps do
+			if
+				Vision.voitPartie(
+					origine,
+					cf.LookVector,
+					Config.Camera.AngleVue,
+					Config.Camera.Portee,
+					corpsGarde,
+					{ c.Modele }
+				)
+			then
+				Alarme.vu(Config.CorpsTrouveParSeconde, dt, "une caméra a filmé un garde assommé")
+				break
+			end
+		end
 		for _, cible in cibles do
 			local vu, distance =
 				Vision.voit(origine, cf.LookVector, Config.Camera.AngleVue, Config.Camera.Portee, cible, { c.Modele })

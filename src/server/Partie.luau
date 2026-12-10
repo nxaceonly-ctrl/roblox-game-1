@@ -9,10 +9,13 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Difficulte = require(ReplicatedStorage.Shared.Difficulte)
 local Roles = require(ReplicatedStorage.Shared.Roles)
 local Alarme = require(script.Parent.Alarme)
+local Aterre = require(script.Parent.Aterre)
 local Butin = require(script.Parent.Butin)
 local Cameras = require(script.Parent.Cameras)
 local Capacites = require(script.Parent.Capacites)
 local Carte = require(script.Parent.Carte)
+local Civils = require(script.Parent.Civils)
+local Deplacement = require(script.Parent.Deplacement)
 local Gardes = require(script.Parent.Gardes)
 local Reseau = require(script.Parent.Reseau)
 local Vision = require(script.Parent.Vision)
@@ -107,10 +110,22 @@ local function terminer(reussi: boolean, raison: string)
 			table.insert(lignes, `Casse silencieux : +{math.floor(Config.BonusSilencieux * 100)} %`)
 		end
 		total = math.floor(total)
-		local part = math.floor(total / math.max(nb, 1))
-		table.insert(lignes, `Total : {Butin.format(total)}  -  Part de chacun : {Butin.format(part)}`)
-		texte = table.concat(lignes, "\n")
+		local libres: { Player } = {}
+		local arretes: { Player } = {}
 		for _, j in participants do
+			table.insert(if j:GetAttribute("Arrete") then arretes else libres, j)
+		end
+		local part = math.floor(total / math.max(#libres, 1))
+		table.insert(lignes, `Total : {Butin.format(total)}  -  Part de chacun : {Butin.format(part)}`)
+		if #arretes > 0 then
+			local noms = {}
+			for _, j in arretes do
+				table.insert(noms, j.DisplayName)
+			end
+			table.insert(lignes, `Restés au fourgon de police, sans leur part : {table.concat(noms, ", ")}`)
+		end
+		texte = table.concat(lignes, "\n")
+		for _, j in libres do
 			local stats = j:FindFirstChild("leaderstats")
 			local argent = stats and stats:FindFirstChild("Argent")
 			if argent and argent:IsA("IntValue") then
@@ -129,7 +144,9 @@ local function terminer(reussi: boolean, raison: string)
 
 	-- Nettoyage et retour au QG
 	Gardes.detruire()
+	Civils.detruire()
 	Cameras.detruire()
+	Aterre.arreter()
 	Butin.arreter()
 	Capacites.arreter()
 	if plan then
@@ -165,7 +182,7 @@ local function ciblesSuspectes(p: Carte.Plan): { Vision.Cible }
 		if perso and racine and tete and tete:IsA("BasePart") then
 			local sac = Butin.porteUnSac(j)
 			-- Dehors on est de simples passants ; dans la bijouterie fermée, ou avec un sac, on est suspect.
-			if sac or p.estDansLeBatiment(racine.Position) then
+			if (sac or p.estDansLeBatiment(racine.Position)) and not Aterre.horsCombat(j) then
 				table.insert(cibles, {
 					Joueur = j,
 					Personnage = perso,
@@ -197,9 +214,23 @@ local function chaqueFrame(dt: number)
 		return
 	end
 
+	-- Toute l'équipe à terre ou arrêtée : c'est perdu
+	local debout = 0
+	for _, j in participants do
+		if not Aterre.horsCombat(j) then
+			debout += 1
+		end
+	end
+	if debout == 0 then
+		task.spawn(terminer, false, "Toute l'équipe est à terre ou arrêtée.")
+		return
+	end
+
+	Deplacement.avancerHorloge(dt)
 	local cibles = ciblesSuspectes(p)
 	Gardes.mettreAJour(dt, cibles)
-	Cameras.mettreAJour(dt, cibles)
+	Civils.mettreAJour(dt, cibles)
+	Cameras.mettreAJour(dt, cibles, Gardes.corps())
 	Alarme.mettreAJour(dt)
 
 	tempsCasse += dt
@@ -272,7 +303,16 @@ local function lancerCasse(equipe: { Player })
 	tempsCasse = 0
 	tempsPolice = -1
 	alerteAtteinte = false
+	Aterre.demarrer({
+		Cellule = p.Cellule,
+		PorteCellule = p.PorteCellule,
+		SortieCellule = p.SortieCellule,
+		Participants = function()
+			return participants
+		end,
+	})
 	Gardes.creer(p.Routes, niveau.Gardes, p.Modele)
+	Civils.creer(p.RoutesCivils, if nb >= 5 then 2 else 1, p.Telephones, p.Modele)
 	Cameras.creer(p.Cameras, niveau.Cameras, p.Modele)
 	Capacites.demarrer(p.Terminal, code)
 	Butin.demarrer({
@@ -385,8 +425,9 @@ local function nouveauJoueur(joueur: Player)
 		local p = plan
 		if enCasse and p and table.find(participants, joueur) then
 			task.wait()
-			perso:PivotTo(p.Departs[1])
-			Reseau.notifier(joueur, "Tu as été mis K.O. ! Tu repars de la rue.", Color3.fromRGB(255, 120, 80))
+			if not Aterre.reapparition(joueur) then
+				perso:PivotTo(p.Departs[1])
+			end
 		end
 	end)
 end

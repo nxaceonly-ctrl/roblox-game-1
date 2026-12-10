@@ -4,7 +4,7 @@
 
 local Config = {
 	GameName = "Opération Minuit", -- nom de travail, pas encore définitif
-	Version = "0.2.0",
+	Version = "0.4.0",
 
 	-- Équipe
 	MinJoueurs = 3,
@@ -23,6 +23,7 @@ local Config = {
 	SautNormal = 7.2,
 	MalusSac = 0.30, -- -30 % de vitesse avec un sac
 	MalusSacVoleur = 0.15, -- le voleur porte mieux le butin
+	MalusCorps = 0.45, -- porter un garde assommé
 
 	-- Jauge d'alarme (0 à 100)
 	Alarme = {
@@ -50,6 +51,13 @@ local Config = {
 		RayonAlerte = 80, -- en Alerte, chaque garde fonce sur le suspect le plus proche dans ce rayon
 	},
 	Camera = { Portee = 42, AngleVue = 60, Balayage = 40, VitesseBalayage = 0.35 },
+
+	-- Combat
+	DelaiArrestation = 30, -- secondes à terre avant d'être arrêté
+	Taser = { PorteeMin = 6, PorteeMax = 18, Paralysie = 2, Degats = 5, Recharge = 6 },
+	Renforts = { Rayon = 60, Delai = 8 }, -- un garde qui enquête appelle ses collègues proches
+	CorpsTrouveParSeconde = 45, -- hausse de l'alarme quand un garde ou une caméra voit un collègue assommé
+	Civil = { Vitesse = 6, VitesseFuite = 13, Portee = 26, AngleVue = 120 },
 
 	-- Rôles
 	DureeCoupureCameras = 60, -- secondes de caméras coupées après un piratage

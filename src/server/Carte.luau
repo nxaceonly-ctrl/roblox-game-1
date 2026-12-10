@@ -26,6 +26,11 @@ export type Plan = {
 	ZoneFuite: BasePart,
 	Departs: { CFrame },
 	Lumieres: { PointLight },
+	Cellule: CFrame,
+	PorteCellule: BasePart,
+	SortieCellule: CFrame,
+	RoutesCivils: { { Vector3 } },
+	Telephones: { BasePart },
 	estDansLeBatiment: (position: Vector3) -> boolean,
 }
 
@@ -484,6 +489,88 @@ function Carte.construireBijouterie(): Plan
 	zoneFuite.CanCollide = false
 	zoneFuite.CanQuery = false
 
+	-- Fourgon de police garé dans la rue, avec une cage pour les joueurs arrêtés
+	local fourgon = bloc(
+		modele,
+		"FourgonPolice",
+		Vector3.new(9, 8, 16),
+		CFrame.new(L(-62, SOL + 5, -45)),
+		Color3.fromRGB(235, 235, 240),
+		Enum.Material.Metal
+	)
+	bloc(
+		modele,
+		"BandePolice",
+		Vector3.new(9.1, 1.2, 16.1),
+		CFrame.new(L(-62, SOL + 4, -45)),
+		Color3.fromRGB(30, 60, 170),
+		Enum.Material.SmoothPlastic
+	)
+	texteSurface(fourgon, Enum.NormalId.Right, "POLICE", Color3.fromRGB(30, 60, 170))
+	for i, couleur in { Color3.fromRGB(255, 40, 40), Color3.fromRGB(40, 80, 255) } do
+		local gyro = bloc(
+			modele,
+			"Gyrophare",
+			Vector3.new(2, 0.8, 1),
+			CFrame.new(L(-62 + (i * 2 - 3) * 1.5, SOL + 9.4, -40)),
+			couleur,
+			Enum.Material.Neon
+		)
+		local l = Instance.new("PointLight")
+		l.Color = couleur
+		l.Range = 14
+		l.Brightness = 2
+		l.Parent = gyro
+	end
+	local centreCage = L(-62, SOL, -30)
+	bloc(
+		modele,
+		"SolCage",
+		Vector3.new(10, 0.4, 10),
+		CFrame.new(centreCage + Vector3.new(0, 0.2, 0)),
+		Color3.fromRGB(60, 60, 70),
+		Enum.Material.DiamondPlate
+	)
+	bloc(
+		modele,
+		"ToitCage",
+		Vector3.new(10, 0.4, 10),
+		CFrame.new(centreCage + Vector3.new(0, 9, 0)),
+		Color3.fromRGB(60, 60, 70),
+		Enum.Material.DiamondPlate
+	)
+	local porteCellule: BasePart
+	for _, cote in { { 5, 0, 0.4, 10 }, { -5, 0, 0.4, 10 }, { 0, 5, 10, 0.4 }, { 0, -5, 10, 0.4 } } do
+		local grille = bloc(
+			modele,
+			"GrilleCage",
+			Vector3.new(cote[3], 9, cote[4]),
+			CFrame.new(centreCage + Vector3.new(cote[1], 4.5, cote[2])),
+			Color3.fromRGB(150, 150, 160),
+			Enum.Material.DiamondPlate
+		)
+		grille.Transparency = 0.55
+		if cote[1] == 5 then
+			grille.Name = "PorteCage"
+			porteCellule = grille
+		end
+	end
+
+	-- Téléphones d'urgence : un civil qui en atteint un appelle la police
+	local telephones: { BasePart } = {}
+	for _, p in { L(-12, SOL + 4.1, 6), L(40, SOL + 4, 68.6) } do
+		local tel = bloc(
+			modele,
+			"Telephone",
+			Vector3.new(1.2, 1.2, 0.6),
+			CFrame.new(p),
+			Color3.fromRGB(200, 30, 30),
+			Enum.Material.Neon
+		)
+		tel.CanCollide = false
+		table.insert(telephones, tel)
+	end
+
 	-- Rondes des gardes (dans l'ordre où on les ajoute quand l'équipe grandit)
 	local function route(points: { { number } }): { Vector3 }
 		local r = {}
@@ -501,6 +588,12 @@ function Carte.construireBijouterie(): Plan
 		route({ { -41, 52 }, { -19, 52 } }), -- salle du coffre
 		route({ { -60, 82 }, { 60, 82 } }), -- derrière le bâtiment
 		route({ { -60, -12 }, { -60, 82 } }), -- côté gauche
+	}
+
+	-- Trajets des civils (agents d'entretien de nuit)
+	local routesCivils = {
+		route({ { -40, 20 }, { -28, 22 }, { -10, 22 }, { -28, 37 } }),
+		route({ { 0, 55 }, { 35, 55 }, { 35, 62 }, { 0, 62 } }),
 	}
 
 	-- Caméras : position au plafond et point visé au centre de leur balayage
@@ -541,6 +634,11 @@ function Carte.construireBijouterie(): Plan
 		ZoneFuite = zoneFuite,
 		Departs = departs,
 		Lumieres = lumieres,
+		Cellule = CFrame.new(centreCage + Vector3.new(0, 3, 0)),
+		PorteCellule = porteCellule,
+		SortieCellule = CFrame.new(centreCage + Vector3.new(9, 3, 0)),
+		RoutesCivils = routesCivils,
+		Telephones = telephones,
 		estDansLeBatiment = function(position: Vector3): boolean
 			local rel = position - o
 			return rel.X > -45 and rel.X < 45 and rel.Z > 0 and rel.Z < 70 and rel.Y < SOL + HAUTEUR_MUR

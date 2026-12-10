@@ -99,14 +99,22 @@ local function majInvite(p: ProximityPrompt)
 	if typeof(requis) == "string" then
 		p.Enabled = Roles.aLeRole(joueur, requis)
 	end
-	if p:GetAttribute("RapideVoleur") then
+	-- Pas d'action sur soi-même (ex. se relever tout seul)
+	if p:GetAttribute("Proprietaire") == joueur.UserId then
+		p.Enabled = false
+	end
+	-- Actions plus rapides pour un rôle (voleur : vitrines et or ; médecin : relever)
+	local rapide = p:GetAttribute("RapideRole")
+	if typeof(rapide) == "string" then
 		if not durees[p] then
 			durees[p] = p.HoldDuration
 			p.Destroying:Connect(function()
 				durees[p] = nil
 			end)
 		end
-		p.HoldDuration = if Roles.aLeRole(joueur, "Voleur") then durees[p] * 0.5 else durees[p]
+		local facteur = p:GetAttribute("Facteur")
+		local f = if typeof(facteur) == "number" then facteur else 0.5
+		p.HoldDuration = if Roles.aLeRole(joueur, rapide) then durees[p] * f else durees[p]
 	end
 end
 

@@ -12,6 +12,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Roles = require(ReplicatedStorage.Shared.Roles)
 local Alarme = require(script.Parent.Alarme)
 local Reseau = require(script.Parent.Reseau)
+local Vitesse = require(script.Parent.Vitesse)
 
 type Sac = { Valeur: number, Partie: BasePart, Mort: RBXScriptConnection? }
 
@@ -62,20 +63,7 @@ local function humanoide(joueur: Player): Humanoid?
 end
 
 local function appliquerVitesse(joueur: Player)
-	local h = humanoide(joueur)
-	if not h then
-		return
-	end
-	if sacs[joueur] then
-		local malus = if Roles.aLeRole(joueur, "Voleur") then Config.MalusSacVoleur else Config.MalusSac
-		h.WalkSpeed = Config.VitesseNormale * (1 - malus)
-		h.UseJumpPower = false
-		h.JumpHeight = 0
-	else
-		h.WalkSpeed = Config.VitesseNormale
-		h.UseJumpPower = false
-		h.JumpHeight = Config.SautNormal
-	end
+	Vitesse.appliquer(joueur)
 end
 
 function Butin.porteUnSac(joueur: Player): boolean
@@ -102,6 +90,9 @@ local poserAuSol: (position: Vector3, valeur: number) -> ()
 local function donnerSac(joueur: Player, valeur: number): boolean
 	if sacs[joueur] then
 		Reseau.notifier(joueur, "Tu portes déjà un sac. Dépose-le au camion ou lâche-le (G).")
+		return false
+	end
+	if joueur:GetAttribute("PorteCorps") or joueur:GetAttribute("ATerre") or joueur:GetAttribute("Arrete") then
 		return false
 	end
 	local perso = joueur.Character
@@ -213,7 +204,8 @@ function Butin.demarrer(r: Reglages)
 		local socle = vitrine.PrimaryPart :: BasePart
 		vitrine:AddTag("Butin")
 		local p = invite(socle, "Casser la vitrine", format(Config.ValeurBijoux), 2)
-		p:SetAttribute("RapideVoleur", true)
+		p:SetAttribute("RapideRole", "Voleur")
+		p:SetAttribute("Facteur", 0.5)
 		p.Triggered:Connect(function(joueur)
 			if Butin.porteUnSac(joueur) then
 				Reseau.notifier(joueur, "Tu portes déjà un sac. Dépose-le au camion ou lâche-le (G).")
@@ -286,7 +278,8 @@ function Butin.demarrer(r: Reglages)
 		pile:AddTag("Butin")
 		local p = invite(pile, "Prendre l'or", format(Config.ValeurOr), 1.5)
 		p.Enabled = false
-		p:SetAttribute("RapideVoleur", true)
+		p:SetAttribute("RapideRole", "Voleur")
+		p:SetAttribute("Facteur", 0.5)
 		p.Triggered:Connect(function(joueur)
 			if coffreOuvert and donnerSac(joueur, Config.ValeurOr) then
 				pile:Destroy()
@@ -329,6 +322,9 @@ function Butin.demarrer(r: Reglages)
 		local rayon = r.ZoneFuite.Size.Y / 2 + 2
 		local absents = {}
 		for _, j in r.Participants() do
+			if j:GetAttribute("Arrete") then
+				continue -- on ne peut plus rien pour lui
+			end
 			local perso = j.Character
 			local racine = perso and perso:FindFirstChild("HumanoidRootPart")
 			local ok = racine
@@ -346,23 +342,7 @@ function Butin.demarrer(r: Reglages)
 	end)
 
 	-- Lâcher son sac (touche G côté joueur)
-	table.insert(
-		connexions,
-		Reseau.LacherSac.OnServerEvent:Connect(function(joueur)
-			local sac = sacs[joueur]
-			if not sac then
-				return
-			end
-			local pos = sac.Partie.Position
-			local perso = joueur.Character
-			local racine = perso and perso:FindFirstChild("HumanoidRootPart")
-			if racine and racine:IsA("BasePart") then
-				pos = (racine.CFrame * CFrame.new(0, 0, -3)).Position
-			end
-			local valeur = retirerSac(joueur)
-			poserAuSol(pos, valeur)
-		end)
-	)
+	table.insert(connexions, Reseau.LacherSac.OnServerEvent:Connect(Butin.lacherSac))
 
 	-- Code du coffre tapé par le voleur
 	local derniereTentative: { [Player]: number } = {}
@@ -392,6 +372,22 @@ function Butin.demarrer(r: Reglages)
 			end
 		end)
 	)
+end
+
+-- Pose le sac du joueur par terre devant lui (touche G, ou joueur mis à terre).
+function Butin.lacherSac(joueur: Player)
+	local sac = sacs[joueur]
+	if not sac then
+		return
+	end
+	local pos = sac.Partie.Position
+	local perso = joueur.Character
+	local racine = perso and perso:FindFirstChild("HumanoidRootPart")
+	if racine and racine:IsA("BasePart") then
+		pos = (racine.CFrame * CFrame.new(0, 0, -3)).Position
+	end
+	local valeur = retirerSac(joueur)
+	poserAuSol(pos, valeur)
 end
 
 function Butin.securise(): number

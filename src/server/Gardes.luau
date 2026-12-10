@@ -2,32 +2,40 @@
 -- Les gardes. Ils réagissent selon ce qu'ils voient et le niveau d'alarme :
 --   Ronde     : ils suivent leur trajet, lampe torche devant eux.
 --               En Calme, un garde qui aperçoit un suspect s'arrête et le fixe (« ? »).
---   Enquête   : en Suspicion, il marche vers toi ou vers l'endroit où il t'a vu, puis fouille.
---   Poursuite : en Alerte, il te court après et te frappe à la matraque (« ! »).
+--   Enquête   : en Suspicion, il vient voir, appelle des renforts par radio, puis fouille
+--               la dernière position connue.
+--   Poursuite : en Alerte, il te court après, te tase de loin et te frappe à la matraque (« ! »).
 --   Retour    : il rejoint sa ronde quand il t'a perdu.
--- Hors ronde, ils se déplacent avec PathfindingService pour contourner les murs.
+--   KO        : assommé par derrière. Le corps peut être porté (et caché).
+--               Si un garde ou une caméra trouve un collègue assommé, l'alarme grimpe.
 
 local CollectionService = game:GetService("CollectionService")
-local PathfindingService = game:GetService("PathfindingService")
+local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Alarme = require(script.Parent.Alarme)
+local Aterre = require(script.Parent.Aterre)
+local Butin = require(script.Parent.Butin)
+local Deplacement = require(script.Parent.Deplacement)
 local Reseau = require(script.Parent.Reseau)
 local Vision = require(script.Parent.Vision)
+local Vitesse = require(script.Parent.Vitesse)
 
-type Etat = "Ronde" | "Enquete" | "Poursuite" | "Retour"
+type Etat = "Ronde" | "Enquete" | "Poursuite" | "Retour" | "KO"
 
 type Garde = {
+	Agent: Deplacement.Agent,
 	Modele: Model,
+	Corps: BasePart,
 	Tete: BasePart,
 	Bras: BasePart,
 	Matraque: BasePart,
+	Lampe: SpotLight,
 	Signe: TextLabel,
+	Invite: ProximityPrompt,
 	Route: { Vector3 },
 	Index: number,
-	Position: Vector3,
-	Regard: Vector3,
 	Pause: number,
 	JetonMarque: number,
 	Etat: Etat,
@@ -35,22 +43,23 @@ type Garde = {
 	DernierePosition: Vector3?,
 	SansVoir: number,
 	Fouille: number,
-	Chemin: { Vector3 },
-	IndexChemin: number,
-	DestinationChemin: Vector3?,
-	CalculEnCours: boolean,
-	ProchainCalcul: number,
 	DernierCoup: number,
+	DernierTaser: number,
+	Porteur: Player?,
 }
 
 local Gardes = {}
 
 local liste: { Garde } = {}
-local horloge = 0
+local connexions: { RBXScriptConnection } = {}
+local dernierRenfort = -100
 
 local POSITION_BRAS = CFrame.new(1.45, 3, 0)
 local POSITION_MATRAQUE = CFrame.new(0, -0.9, -0.9) -- par rapport au bras
 local DUREE_COUP = 0.25
+
+local aplatir = Deplacement.aplatir
+local distancePlate = Deplacement.distancePlate
 
 local function piece(modele: Model, nom: string, taille: Vector3, cf: CFrame, couleur: Color3): Part
 	local p = Instance.new("Part")
@@ -65,9 +74,7 @@ local function piece(modele: Model, nom: string, taille: Vector3, cf: CFrame, co
 	return p
 end
 
-type Pieces = { Modele: Model, Tete: BasePart, Bras: BasePart, Matraque: BasePart, Signe: TextLabel }
-
-local function construireModele(numero: number, parent: Instance): Pieces
+local function construire(numero: number, route: { Vector3 }, parent: Instance): Garde
 	local modele = Instance.new("Model")
 	modele.Name = `Garde{numero}`
 
@@ -75,13 +82,12 @@ local function construireModele(numero: number, parent: Instance): Pieces
 	racine.Transparency = 1
 	racine.CanQuery = false
 	piece(modele, "Jambes", Vector3.new(2, 2, 1), CFrame.new(0, 1, 0), Color3.fromRGB(30, 30, 45))
-	piece(modele, "Corps", Vector3.new(2.2, 2.2, 1.2), CFrame.new(0, 3.1, 0), Color3.fromRGB(40, 60, 110))
+	local corps = piece(modele, "Corps", Vector3.new(2.2, 2.2, 1.2), CFrame.new(0, 3.1, 0), Color3.fromRGB(40, 60, 110))
 	local tete = piece(modele, "Tete", Vector3.new(1.4, 1.4, 1.4), CFrame.new(0, 4.9, 0), Color3.fromRGB(230, 190, 150))
 	piece(modele, "Casquette", Vector3.new(1.6, 0.4, 1.6), CFrame.new(0, 5.8, 0), Color3.fromRGB(25, 35, 70))
 	local insigne =
 		piece(modele, "Insigne", Vector3.new(0.5, 0.5, 0.1), CFrame.new(0.5, 3.6, -0.65), Color3.fromRGB(255, 210, 60))
 	insigne.Material = Enum.Material.Neon
-	-- Bras droit et matraque (le bras se lève à chaque coup)
 	local bras = piece(modele, "Bras", Vector3.new(0.6, 2, 0.6), POSITION_BRAS, Color3.fromRGB(40, 60, 110))
 	local matraque = piece(
 		modele,
@@ -115,56 +121,247 @@ local function construireModele(numero: number, parent: Instance): Pieces
 	signe.Text = ""
 	signe.Parent = panneau
 
+	local invite = Instance.new("ProximityPrompt")
+	invite.ActionText = "Assommer (par derrière)"
+	invite.ObjectText = "Garde"
+	invite.HoldDuration = 0.8
+	invite.MaxActivationDistance = 6
+	invite.RequiresLineOfSight = false
+	invite.Parent = corps
+
 	modele.PrimaryPart = racine
 	modele.Parent = parent
 	CollectionService:AddTag(modele, "Garde")
-	return { Modele = modele, Tete = tete, Bras = bras, Matraque = matraque, Signe = signe }
+
+	local depart = route[1]
+	local suivant = route[2] or depart + Vector3.new(0, 0, 1)
+	return {
+		Agent = Deplacement.nouvelAgent(depart, (suivant - depart).Unit),
+		Modele = modele,
+		Corps = corps,
+		Tete = tete,
+		Bras = bras,
+		Matraque = matraque,
+		Lampe = lampe,
+		Signe = signe,
+		Invite = invite,
+		Route = route,
+		Index = if #route > 1 then 2 else 1,
+		Pause = 0,
+		JetonMarque = 0,
+		Etat = "Ronde",
+		Cible = nil,
+		DernierePosition = nil,
+		SansVoir = 0,
+		Fouille = 0,
+		DernierCoup = -10,
+		DernierTaser = -10,
+		Porteur = nil,
+	}
 end
+
+-------------------------------------------------------------------------------
+-- Outils
+-------------------------------------------------------------------------------
+
+local function racineVivante(joueur: Player?): BasePart?
+	if not joueur or not joueur.Parent or Aterre.horsCombat(joueur) then
+		return nil
+	end
+	local perso = joueur.Character
+	local h = perso and perso:FindFirstChildOfClass("Humanoid")
+	local r = perso and perso:FindFirstChild("HumanoidRootPart")
+	if h and h.Health > 0 and r and r:IsA("BasePart") then
+		return r
+	end
+	return nil
+end
+
+local function changerEtat(g: Garde, etat: Etat)
+	if g.Etat == etat or g.Etat == "KO" then
+		return
+	end
+	g.Etat = etat
+	Deplacement.oublierChemin(g.Agent)
+	g.Fouille = 0
+	if etat == "Ronde" or etat == "Retour" then
+		g.Cible = nil
+	end
+end
+
+local function lacherCorps(g: Garde)
+	local porteur = g.Porteur
+	if not porteur then
+		return
+	end
+	g.Porteur = nil
+	porteur:SetAttribute("PorteCorps", nil)
+	Vitesse.appliquer(porteur)
+	g.Invite.Enabled = true
+end
+
+local function assommer(g: Garde, joueur: Player)
+	g.Etat = "KO"
+	g.Cible = nil
+	Deplacement.oublierChemin(g.Agent)
+	g.Lampe.Enabled = false
+	g.Signe.Text = "zZ"
+	g.Signe.TextColor3 = Color3.fromRGB(180, 180, 255)
+	g.Modele:SetAttribute("Assomme", true)
+	g.Invite.ActionText = "Porter le corps"
+	g.Invite.ObjectText = "Garde assommé"
+	g.Invite.HoldDuration = 0.5
+	Reseau.notifierTous(
+		`{joueur.DisplayName} a assommé un garde. Cachez le corps (porter : E, poser : G) !`,
+		Color3.fromRGB(180, 180, 255)
+	)
+end
+
+local function appelerRenforts(source: Garde)
+	local horloge = Deplacement.horloge()
+	if horloge - dernierRenfort < Config.Renforts.Delai or not source.DernierePosition then
+		return
+	end
+	local appeles = 0
+	for _, g in liste do
+		if
+			g ~= source
+			and g.Etat == "Ronde"
+			and distancePlate(g.Agent.Position, source.Agent.Position) <= Config.Renforts.Rayon
+		then
+			g.DernierePosition = source.DernierePosition
+			g.SansVoir = 0
+			changerEtat(g, "Enquete")
+			appeles += 1
+		end
+	end
+	if appeles > 0 then
+		dernierRenfort = horloge
+		Reseau.notifierTous(
+			`Radio des gardes : « Quelqu'un rôde, venez voir ! » ({appeles} renfort{if appeles > 1 then "s" else ""})`,
+			Color3.fromRGB(255, 190, 60)
+		)
+	end
+end
+
+local function frapper(g: Garde, joueur: Player, racine: BasePart)
+	local horloge = Deplacement.horloge()
+	if horloge - g.DernierCoup < Config.Garde.DelaiCoup then
+		return
+	end
+	g.DernierCoup = horloge
+	Aterre.blesser(joueur, Config.Garde.Degats)
+	if not Aterre.horsCombat(joueur) then
+		racine.AssemblyLinearVelocity += aplatir(racine.Position - g.Agent.Position) * 35 + Vector3.new(0, 12, 0)
+		Reseau.notifier(joueur, "Un garde te frappe ! Fuis ou cache-toi !", Color3.fromRGB(255, 70, 70))
+	end
+end
+
+local function taser(g: Garde, joueur: Player, racine: BasePart)
+	local horloge = Deplacement.horloge()
+	if horloge - g.DernierTaser < Config.Taser.Recharge then
+		return
+	end
+	g.DernierTaser = horloge
+	-- Arc électrique entre le garde et le joueur
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(0, 0, -0.8)
+	a0.Parent = g.Corps
+	local a1 = Instance.new("Attachment")
+	a1.Parent = racine
+	local arc = Instance.new("Beam")
+	arc.Attachment0 = a0
+	arc.Attachment1 = a1
+	arc.Color = ColorSequence.new(Color3.fromRGB(255, 255, 120))
+	arc.LightEmission = 1
+	arc.Width0 = 0.25
+	arc.Width1 = 0.25
+	arc.CurveSize0 = 1.5
+	arc.CurveSize1 = -1.5
+	arc.Segments = 12
+	arc.Parent = a0
+	Debris:AddItem(a0, 0.35)
+	Debris:AddItem(a1, 0.35)
+
+	Vitesse.paralyser(joueur, Config.Taser.Paralysie)
+	Aterre.blesser(joueur, Config.Taser.Degats)
+	Reseau.notifier(joueur, "Tasé ! Tu ne peux plus bouger...", Color3.fromRGB(255, 255, 120))
+end
+
+-------------------------------------------------------------------------------
+-- Création
+-------------------------------------------------------------------------------
 
 function Gardes.creer(routes: { { Vector3 } }, nombre: number, parent: Instance)
 	Gardes.detruire()
+	dernierRenfort = -100
 	for i = 1, math.min(nombre, #routes) do
-		local route = routes[i]
-		local p = construireModele(i, parent)
-		local depart = route[1]
-		local suivant = route[2] or route[1] + Vector3.new(0, 0, 1)
-		local garde: Garde = {
-			Modele = p.Modele,
-			Tete = p.Tete,
-			Bras = p.Bras,
-			Matraque = p.Matraque,
-			Signe = p.Signe,
-			Route = route,
-			Index = if #route > 1 then 2 else 1,
-			Position = depart,
-			Regard = (suivant - depart).Unit,
-			Pause = 0,
-			JetonMarque = 0,
-			Etat = "Ronde",
-			Cible = nil,
-			DernierePosition = nil,
-			SansVoir = 0,
-			Fouille = 0,
-			Chemin = {},
-			IndexChemin = 1,
-			DestinationChemin = nil,
-			CalculEnCours = false,
-			ProchainCalcul = 0,
-			DernierCoup = -10,
-		}
-		p.Modele:PivotTo(CFrame.lookAt(depart, depart + garde.Regard))
-		table.insert(liste, garde)
+		local g = construire(i, routes[i], parent)
+		g.Modele:PivotTo(CFrame.lookAt(g.Agent.Position, g.Agent.Position + g.Agent.Regard))
+
+		g.Invite.Triggered:Connect(function(joueur)
+			if Aterre.horsCombat(joueur) then
+				return
+			end
+			local perso = joueur.Character
+			local racine = perso and perso:FindFirstChild("HumanoidRootPart")
+			if not racine or not racine:IsA("BasePart") then
+				return
+			end
+			if g.Etat == "KO" then
+				-- Porter le corps
+				if g.Porteur then
+					return
+				end
+				if Butin.porteUnSac(joueur) or joueur:GetAttribute("PorteCorps") then
+					Reseau.notifier(joueur, "Tu as déjà les mains prises. Lâche d'abord ce que tu portes (G).")
+					return
+				end
+				g.Porteur = joueur
+				g.Invite.Enabled = false
+				joueur:SetAttribute("PorteCorps", true)
+				Vitesse.appliquer(joueur)
+				return
+			end
+			-- Assommer : il faut être derrière lui et qu'il ne te poursuive pas
+			local versJoueur = aplatir(racine.Position - g.Agent.Position)
+			if g.Etat == "Poursuite" or g.Agent.Regard:Dot(versJoueur) > -0.2 then
+				Reseau.notifier(joueur, "Raté ! Il faut l'approcher par derrière.", Color3.fromRGB(255, 120, 80))
+				Alarme.ajouter(20, `un garde a repéré {joueur.DisplayName}`)
+				g.Cible = joueur
+				g.DernierePosition = racine.Position
+				return
+			end
+			assommer(g, joueur)
+		end)
+		table.insert(liste, g)
 	end
+
+	-- Touche G : poser le corps porté
+	table.insert(
+		connexions,
+		Reseau.LacherSac.OnServerEvent:Connect(function(joueur)
+			for _, g in liste do
+				if g.Porteur == joueur then
+					lacherCorps(g)
+				end
+			end
+		end)
+	)
 end
 
 function Gardes.detruire()
 	for _, g in liste do
+		lacherCorps(g)
 		g.Modele:Destroy()
 	end
 	table.clear(liste)
+	for _, c in connexions do
+		c:Disconnect()
+	end
+	table.clear(connexions)
 end
 
--- Marque un garde : tout le monde le voit à travers les murs pendant quelques secondes.
 function Gardes.marquer(modele: Model): boolean
 	for _, g in liste do
 		if g.Modele == modele then
@@ -182,138 +379,57 @@ function Gardes.marquer(modele: Model): boolean
 	return false
 end
 
--------------------------------------------------------------------------------
--- Outils de déplacement
--------------------------------------------------------------------------------
-
-local function aplatir(v: Vector3): Vector3
-	local plat = Vector3.new(v.X, 0, v.Z)
-	return if plat.Magnitude > 0.001 then plat.Unit else Vector3.new(0, 0, -1)
-end
-
-local function distancePlate(a: Vector3, b: Vector3): number
-	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
-end
-
-local function racineVivante(joueur: Player?): BasePart?
-	if not joueur or not joueur.Parent then
-		return nil
-	end
-	local perso = joueur.Character
-	local h = perso and perso:FindFirstChildOfClass("Humanoid")
-	local r = perso and perso:FindFirstChild("HumanoidRootPart")
-	if h and h.Health > 0 and r and r:IsA("BasePart") then
-		return r
-	end
-	return nil
-end
-
-local function tourner(g: Garde, direction: Vector3, dt: number, vitesse: number)
-	local voulu = aplatir(direction)
-	local regard = g.Regard:Lerp(voulu, math.min(1, dt * vitesse))
-	g.Regard = if regard.Magnitude < 0.01 then voulu else aplatir(regard)
-end
-
--- Avance en ligne droite vers un point. Renvoie true une fois arrivé.
-local function avancerVers(g: Garde, point: Vector3, vitesse: number, dt: number): boolean
-	local vers = Vector3.new(point.X - g.Position.X, 0, point.Z - g.Position.Z)
-	local distance = vers.Magnitude
-	if distance < 0.3 then
-		return true
-	end
-	g.Position += vers.Unit * math.min(vitesse * dt, distance)
-	tourner(g, vers, dt, 8)
-	return false
-end
-
--- Demande un chemin qui contourne les murs (calculé en arrière-plan).
-local function calculerChemin(g: Garde, destination: Vector3)
-	if g.CalculEnCours or horloge < g.ProchainCalcul then
-		return
-	end
-	g.CalculEnCours = true
-	g.ProchainCalcul = horloge + 0.6
-	local depart = g.Position
-	task.spawn(function()
-		local chemin = PathfindingService:CreatePath({
-			AgentRadius = 1.5,
-			AgentHeight = 6,
-			AgentCanJump = false,
-			WaypointSpacing = 4,
-		})
-		local ok = pcall(function()
-			chemin:ComputeAsync(depart + Vector3.new(0, 2, 0), destination + Vector3.new(0, 2, 0))
-		end)
-		g.CalculEnCours = false
-		if ok and chemin.Status == Enum.PathStatus.Success then
-			local points = {}
-			for _, w in chemin:GetWaypoints() do
-				table.insert(points, Vector3.new(w.Position.X, g.Position.Y, w.Position.Z))
-			end
-			g.Chemin = points
-			g.IndexChemin = math.min(2, #points)
-			g.DestinationChemin = destination
-		end
-	end)
-end
-
--- Se déplace vers une destination en suivant le chemin calculé. Renvoie true une fois arrivé.
-local function allerVers(g: Garde, destination: Vector3, vitesse: number, dt: number): boolean
-	if distancePlate(g.Position, destination) < 1.5 then
-		return true
-	end
-	local dest = g.DestinationChemin
-	if not dest or distancePlate(dest, destination) > 3 or g.IndexChemin > #g.Chemin then
-		calculerChemin(g, destination)
-	end
-	local point = g.Chemin[g.IndexChemin]
-	if point and g.DestinationChemin then
-		if avancerVers(g, point, vitesse, dt) then
-			g.IndexChemin += 1
+-- Corps des gardes assommés (pour que les caméras puissent les repérer).
+function Gardes.corps(): { BasePart }
+	local resultat = {}
+	for _, g in liste do
+		if g.Etat == "KO" then
+			table.insert(resultat, g.Corps)
 		end
 	end
-	return false
-end
-
-local function changerEtat(g: Garde, etat: Etat)
-	if g.Etat == etat then
-		return
-	end
-	g.Etat = etat
-	g.Chemin = {}
-	g.IndexChemin = 1
-	g.DestinationChemin = nil
-	g.ProchainCalcul = 0
-	g.Fouille = 0
-	if etat == "Ronde" or etat == "Retour" then
-		g.Cible = nil
-	end
-end
-
-local function frapper(g: Garde, joueur: Player, racine: BasePart)
-	if horloge - g.DernierCoup < Config.Garde.DelaiCoup then
-		return
-	end
-	g.DernierCoup = horloge
-	local perso = racine.Parent
-	local h = perso and perso:FindFirstChildOfClass("Humanoid")
-	if not h then
-		return
-	end
-	h:TakeDamage(Config.Garde.Degats)
-	-- Petit recul pour sentir le coup
-	racine.AssemblyLinearVelocity += aplatir(racine.Position - g.Position) * 35 + Vector3.new(0, 12, 0)
-	Reseau.notifier(joueur, "Un garde te frappe ! Fuis ou cache-toi !", Color3.fromRGB(255, 70, 70))
+	return resultat
 end
 
 -------------------------------------------------------------------------------
 -- Mise à jour, chaque frame
 -------------------------------------------------------------------------------
 
+local function majKO(g: Garde)
+	local porteur = g.Porteur
+	if porteur then
+		local racine = racineVivante(porteur)
+		if racine then
+			-- Le corps est porté derrière le joueur
+			g.Agent.Position = (racine.CFrame * CFrame.new(0, -2.5, 2.2)).Position
+			g.Agent.Regard = racine.CFrame.LookVector
+			g.Modele:PivotTo(
+				CFrame.lookAt(g.Agent.Position, g.Agent.Position + g.Agent.Regard)
+					* CFrame.new(0, 3.5, 0)
+					* CFrame.Angles(math.rad(90), 0, 0)
+			)
+			return
+		end
+		lacherCorps(g)
+	end
+	-- Allongé par terre
+	g.Modele:PivotTo(
+		CFrame.lookAt(g.Agent.Position, g.Agent.Position + g.Agent.Regard)
+			* CFrame.new(0, 0.6, 0)
+			* CFrame.Angles(math.rad(-90), 0, 0)
+	)
+end
+
 function Gardes.mettreAJour(dt: number, cibles: { Vision.Cible })
-	horloge += dt
+	local horloge = Deplacement.horloge()
+	local corpsAuSol = Gardes.corps()
 
 	for _, g in liste do
+		local a = g.Agent
+		if g.Etat == "KO" then
+			majKO(g)
+			continue
+		end
+
 		-- 1. Qui le garde voit-il ?
 		local oeil = g.Tete.Position
 		local vuCible: Vision.Cible? = nil
@@ -323,9 +439,8 @@ function Gardes.mettreAJour(dt: number, cibles: { Vision.Cible })
 				continue -- l'infiltré passe pour un employé
 			end
 			local vu, distance =
-				Vision.voit(oeil, g.Regard, Config.Garde.AngleVue, Config.Garde.Portee, c, { g.Modele })
+				Vision.voit(oeil, a.Regard, Config.Garde.AngleVue, Config.Garde.Portee, c, { g.Modele })
 			if vu then
-				-- Celui qu'il poursuit déjà reste prioritaire
 				local score = if g.Cible == c.Joueur then -1 else distance
 				if score < distanceMin then
 					vuCible = c
@@ -351,18 +466,28 @@ function Gardes.mettreAJour(dt: number, cibles: { Vision.Cible })
 			g.SansVoir += dt
 		end
 
+		-- Un collègue assommé en vue ?
+		for _, corps in corpsAuSol do
+			if Vision.voitPartie(oeil, a.Regard, Config.Garde.AngleVue, Config.Garde.Portee, corps, { g.Modele }) then
+				Alarme.vu(Config.CorpsTrouveParSeconde, dt, "un garde a trouvé un collègue assommé")
+				if g.Etat == "Ronde" then
+					g.DernierePosition = corps.Position
+					changerEtat(g, "Enquete")
+				end
+				break
+			end
+		end
+
 		-- 2. Choix de l'état selon l'alarme
-		local niveau = Alarme.niveau()
-		local enAlerte = niveau == "Alerte"
+		local enAlerte = Alarme.enAlerte()
 		if enAlerte then
 			if not racineVivante(g.Cible) then
-				-- En Alerte, il fonce sur le suspect le plus proche
 				g.Cible = nil
 				local meilleur: Player? = nil
 				local meilleureDistance = Config.Garde.RayonAlerte
 				for _, c in cibles do
 					if not (c.Infiltre and not c.PorteUnSac) then
-						local d = distancePlate(c.Racine.Position, g.Position)
+						local d = distancePlate(c.Racine.Position, a.Position)
 						if d < meilleureDistance then
 							meilleur = c.Joueur
 							meilleureDistance = d
@@ -377,61 +502,67 @@ function Gardes.mettreAJour(dt: number, cibles: { Vision.Cible })
 			if g.Cible and g.SansVoir < Config.Garde.OubliPoursuite then
 				changerEtat(g, "Poursuite")
 			elseif g.Etat == "Poursuite" then
-				changerEtat(g, "Retour")
+				-- Perdu de vue : il fouille là où il l'a vu en dernier
+				changerEtat(g, if g.DernierePosition then "Enquete" else "Retour")
 			end
-		elseif vuCible and niveau == "Suspicion" then
+		elseif vuCible and Alarme.niveau() == "Suspicion" and g.Etat ~= "Enquete" then
 			changerEtat(g, "Enquete")
+			appelerRenforts(g)
 		end
 
 		-- 3. Action
 		if g.Etat == "Poursuite" then
-			local racineCible = racineVivante(g.Cible)
-			if not racineCible or not g.Cible then
+			local cible = g.Cible
+			local racineCible = racineVivante(cible)
+			if not racineCible or not cible then
 				changerEtat(g, "Retour")
 			else
-				local distance = distancePlate(racineCible.Position, g.Position)
-				if distance <= Config.Garde.PorteeCoup and math.abs(racineCible.Position.Y - g.Position.Y) < 7 then
-					tourner(g, racineCible.Position - g.Position, dt, 12)
-					frapper(g, g.Cible, racineCible)
-				elseif vuCible and vuCible.Joueur == g.Cible and distance < 10 then
-					-- Tout près et en vue : il fonce droit dessus
-					avancerVers(g, racineCible.Position, Config.Garde.VitessePoursuite, dt)
+				local distance = distancePlate(racineCible.Position, a.Position)
+				local enVue = vuCible ~= nil and vuCible.Joueur == cible
+				if distance <= Config.Garde.PorteeCoup and math.abs(racineCible.Position.Y - a.Position.Y) < 7 then
+					Deplacement.tourner(a, racineCible.Position - a.Position, dt, 12)
+					frapper(g, cible, racineCible)
 				else
-					allerVers(g, racineCible.Position, Config.Garde.VitessePoursuite, dt)
+					if enVue and distance >= Config.Taser.PorteeMin and distance <= Config.Taser.PorteeMax then
+						taser(g, cible, racineCible)
+					end
+					if enVue and distance < 10 then
+						Deplacement.avancerVers(a, racineCible.Position, Config.Garde.VitessePoursuite, dt)
+					else
+						Deplacement.allerVers(a, racineCible.Position, Config.Garde.VitessePoursuite, dt)
+					end
 				end
 			end
 		elseif g.Etat == "Enquete" then
 			local cible = g.DernierePosition
 			if vuCible then
-				-- Il s'approche en gardant le suspect à l'œil
-				tourner(g, vuCible.Racine.Position - g.Position, dt, 6)
+				Deplacement.tourner(a, vuCible.Racine.Position - a.Position, dt, 6)
 				if distanceVue > 7 then
-					allerVers(g, vuCible.Racine.Position, Config.Garde.VitesseEnquete * 0.6, dt)
+					Deplacement.allerVers(a, vuCible.Racine.Position, Config.Garde.VitesseEnquete * 0.6, dt)
 				end
-			elseif not cible or g.SansVoir > 12 then
+			elseif not cible or g.SansVoir > 15 then
 				changerEtat(g, "Retour")
-			elseif allerVers(g, cible, Config.Garde.VitesseEnquete, dt) then
-				-- Arrivé là où il t'a vu : il fouille du regard
+			elseif Deplacement.allerVers(a, cible, Config.Garde.VitesseEnquete, dt) then
+				-- Arrivé à la dernière position connue : il fouille du regard
 				g.Fouille += dt
-				g.Regard = aplatir(CFrame.Angles(0, dt * 1.5, 0):VectorToWorldSpace(g.Regard))
-				if g.Fouille > 3 then
+				a.Regard = aplatir(CFrame.Angles(0, dt * 1.8, 0):VectorToWorldSpace(a.Regard))
+				if g.Fouille > 4 then
 					changerEtat(g, "Retour")
 				end
 			end
 		elseif g.Etat == "Retour" then
 			local vitesse = if enAlerte then Config.Garde.VitesseEnquete else Config.Garde.Vitesse
-			if allerVers(g, g.Route[g.Index], vitesse, dt) then
+			if Deplacement.allerVers(a, g.Route[g.Index], vitesse, dt) then
 				changerEtat(g, "Ronde")
 			end
 		else -- Ronde
 			if vuCible then
-				-- En Calme : il s'arrête et fixe le suspect
-				tourner(g, vuCible.Racine.Position - g.Position, dt, 4)
+				Deplacement.tourner(a, vuCible.Racine.Position - a.Position, dt, 4)
 			elseif g.Pause > 0 then
 				g.Pause -= dt
 			else
 				local vitesse = if enAlerte then Config.Garde.VitesseEnquete else Config.Garde.Vitesse
-				if avancerVers(g, g.Route[g.Index], vitesse, dt) then
+				if Deplacement.avancerVers(a, g.Route[g.Index], vitesse, dt) then
 					g.Index = (g.Index % #g.Route) + 1
 					g.Pause = if enAlerte then 0.3 else 1.5
 				end
@@ -450,7 +581,7 @@ function Gardes.mettreAJour(dt: number, cibles: { Vision.Cible })
 		end
 
 		-- 5. Placement du modèle, bras levé juste après un coup
-		local pivot = CFrame.lookAt(g.Position, g.Position + g.Regard)
+		local pivot = CFrame.lookAt(a.Position, a.Position + a.Regard)
 		g.Modele:PivotTo(pivot)
 		local bras = pivot * POSITION_BRAS
 		if horloge - g.DernierCoup < DUREE_COUP then

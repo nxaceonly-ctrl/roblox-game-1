@@ -14,14 +14,22 @@ Pas de mode solo : personne ne peut réussir seul.
   | 4       | + Chauffeur                                               |
   | 5       | + Artificier                                              |
   | 6       | + Infiltré                                                |
-  | 7       | + Médecin (capacité à venir)                              |
+  | 7       | + Médecin                                                 |
   | 8       | + Tireur d'élite (le guetteur et le tireur se séparent)   |
 
 - **La bijouterie** (construite par le code, rien à modéliser) : vitrines, salle de sécurité, coffre, camion de fuite.
 - **Gardes** qui font leur ronde (leur lampe montre où ils regardent) et **caméras** qui balaient les pièces.
   Un garde qui te voit s'arrête et te fixe (`?`). En Suspicion, il vient voir et fouille l'endroit.
   En Alerte, il te court après (`!`) et te frappe à la matraque : 15 dégâts par coup. Sans sac tu peux le semer, avec un sac il te rattrape.
-  Mis K.O., tu repars de la rue et ton sac reste par terre.
+  En Alerte, ils ont aussi un **taser** : de loin, ils te paralysent 2 s.
+- **Renforts radio** : un garde qui enquête appelle ses collègues proches, qui viennent fouiller avec lui.
+- **À terre et menotté** : sans vie, tu ne meurs pas, tu tombes à terre (ton sac aussi). Un coéquipier peut te relever (le médecin, 3 fois plus vite).
+  Après 30 s sans aide, tu es arrêté et enfermé dans la cage du **fourgon de police** garé dans la rue. L'équipe peut ouvrir la cage pour te libérer.
+  Si toute l'équipe est à terre ou arrêtée, le casse est raté. Un joueur resté en cage à la fin n'a pas sa part.
+- **Assommer un garde** : approche-toi **par derrière** et maintiens E. Raté de face, il te repère.
+  Le corps peut être porté (E) puis posé (G) : cache-le, car un garde ou une caméra qui le trouve fait grimper l'alarme.
+- **Civils** : des agents d'entretien travaillent de nuit. S'ils te voient, ils courent vers un téléphone d'urgence (rouge) pour appeler la police.
+  Intimide-les (E) avant : ils lèvent les mains et ne bougent plus. L'infiltré passe pour un collègue.
 - **Jauge d'alarme à 3 niveaux** : Calme, Suspicion (`?` au-dessus du garde), Alerte (`!`, lumières rouges, la police arrive).
 - **Butin** : vitrines (bijoux) et coffre (or). Un sac ralentit et empêche de sauter. Il faut le déposer dans le camion.
 - **Fuite** : tout le monde dans la zone bleue du camion, puis « Partir ! ». On n'abandonne personne.
@@ -36,11 +44,11 @@ Pas de mode solo : personne ne peut réussir seul.
 | Guetteur        | Voit les gardes à travers les murs. **F** : marque un garde pour toute l'équipe.                 |
 | Chauffeur       | Seul à pouvoir démarrer le camion.                                                               |
 | Artificier      | Peut faire sauter la porte du coffre (sans code, mais l'alarme passe en Alerte).                 |
-| Infiltré        | Les gardes ne se méfient pas de lui (les caméras, si). Avec un sac, il redevient suspect.        |
-| Médecin         | Capacité prévue pour plus tard (relever les joueurs à terre).                                    |
+| Infiltré        | Gardes et civils ne se méfient pas de lui (les caméras, si). Avec un sac, il redevient suspect.  |
+| Médecin         | Relève les joueurs à terre 3 fois plus vite et les soigne entièrement.                           |
 | Tireur d'élite  | Peut aussi marquer les gardes.                                                                   |
 
-Touche **G** : lâcher son sac (pour le passer à un coéquipier).
+Touche **G** : lâcher son sac (pour le passer à un coéquipier) ou poser le garde assommé que tu portes.
 
 Le code du coffre n'est connu **que du hacker** : il doit le dire au voleur. Un mauvais code fait monter l'alarme.
 
@@ -106,5 +114,5 @@ stylua src     # met le code en forme
 
 ## Pas encore fait (prochaines étapes)
 
-Phase de repérage, véhicule qui roule, combat et police en vagues, arrestation et évasion, médecin,
+Phase de repérage, véhicule qui roule, police en vagues,
 progression (QG, niveaux de rôle, notoriété), autres lieux (banque, musée…), vrais modèles 3D et sons.
