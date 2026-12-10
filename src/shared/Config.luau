@@ -37,7 +37,18 @@ local Config = {
 	},
 
 	-- Vision
-	Garde = { Vitesse = 7, Portee = 30, AngleVue = 100 },
+	Garde = {
+		Vitesse = 7, -- en ronde
+		VitesseEnquete = 10, -- va voir ce qu'il a aperçu
+		VitessePoursuite = 15, -- un joueur sans sac (16) peut le distancer, pas un joueur chargé
+		Portee = 30,
+		AngleVue = 100,
+		Degats = 15, -- par coup de matraque (100 PV)
+		DelaiCoup = 0.9,
+		PorteeCoup = 4.5,
+		OubliPoursuite = 10, -- secondes sans voir sa cible avant d'abandonner la poursuite
+		RayonAlerte = 80, -- en Alerte, chaque garde fonce sur le suspect le plus proche dans ce rayon
+	},
 	Camera = { Portee = 42, AngleVue = 60, Balayage = 40, VitesseBalayage = 0.35 },
 
 	-- Rôles

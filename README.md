@@ -19,6 +19,9 @@ Pas de mode solo : personne ne peut réussir seul.
 
 - **La bijouterie** (construite par le code, rien à modéliser) : vitrines, salle de sécurité, coffre, camion de fuite.
 - **Gardes** qui font leur ronde (leur lampe montre où ils regardent) et **caméras** qui balaient les pièces.
+  Un garde qui te voit s'arrête et te fixe (`?`). En Suspicion, il vient voir et fouille l'endroit.
+  En Alerte, il te court après (`!`) et te frappe à la matraque : 15 dégâts par coup. Sans sac tu peux le semer, avec un sac il te rattrape.
+  Mis K.O., tu repars de la rue et ton sac reste par terre.
 - **Jauge d'alarme à 3 niveaux** : Calme, Suspicion (`?` au-dessus du garde), Alerte (`!`, lumières rouges, la police arrive).
 - **Butin** : vitrines (bijoux) et coffre (or). Un sac ralentit et empêche de sauter. Il faut le déposer dans le camion.
 - **Fuite** : tout le monde dans la zone bleue du camion, puis « Partir ! ». On n'abandonne personne.
@@ -74,7 +77,7 @@ Studio ouvre une fenêtre par joueur : faire monter les 3 personnages sur la zon
 3. Entrer, aller dans la **salle de sécurité** (porte sur le côté gauche de la boutique) et maintenir **E** sur le terminal bleu : les caméras s'éteignent et le code s'affiche sur la carte de rôle.
 4. Casser une vitrine, porter le sac jusqu'au **camion** (zone bleue dans la rue) et le déposer.
 5. Aller au fond, taper le code sur le **clavier rouge** à gauche de la porte du coffre (au fond à droite du bâtiment), prendre l'or.
-6. Se faire voir exprès par un garde pour voir la jauge monter (`?` puis `!`).
+6. Se faire voir exprès par un garde : il te fixe, vient voir quand la jauge passe en Suspicion, puis te poursuit et te frappe en Alerte.
 7. Tout le monde dans la zone bleue, puis **R** sur le camion pour partir. Les résultats s'affichent, puis retour au QG.
 
 ## Réglages

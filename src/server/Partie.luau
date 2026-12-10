@@ -198,8 +198,7 @@ local function chaqueFrame(dt: number)
 	end
 
 	local cibles = ciblesSuspectes(p)
-	local alerte = Alarme.enAlerte()
-	Gardes.mettreAJour(dt, cibles, alerte)
+	Gardes.mettreAJour(dt, cibles)
 	Cameras.mettreAJour(dt, cibles)
 	Alarme.mettreAJour(dt)
 
@@ -387,6 +386,7 @@ local function nouveauJoueur(joueur: Player)
 		if enCasse and p and table.find(participants, joueur) then
 			task.wait()
 			perso:PivotTo(p.Departs[1])
+			Reseau.notifier(joueur, "Tu as été mis K.O. ! Tu repars de la rue.", Color3.fromRGB(255, 120, 80))
 		end
 	end)
 end
