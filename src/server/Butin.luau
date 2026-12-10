@@ -1,5 +1,5 @@
 --!strict
--- Le butin : vitrines, coffre, sacs portés sur le dos, camion de fuite.
+-- Le butin : vitrines, coffre, sacs portés sur le dos, van de fuite.
 -- Un sac ralentit (-30 %, -15 % pour le voleur) et empêche de sauter.
 -- On peut lâcher son sac (touche G) pour le passer à un coéquipier.
 
@@ -22,12 +22,13 @@ export type Reglages = {
 	PorteCoffre: BasePart,
 	Clavier: BasePart,
 	PilesOr: { BasePart },
-	Camion: BasePart,
+	Van: BasePart,
+	QuandDepot: () -> (),
 	ZoneFuite: BasePart,
 	Code: string,
 	Participants: () -> { Player },
 	AUnChauffeur: boolean,
-	QuandFuite: () -> (),
+	QuandFuite: (declencheur: Player) -> (),
 }
 
 local Butin = {}
@@ -89,7 +90,7 @@ local poserAuSol: (position: Vector3, valeur: number) -> ()
 
 local function donnerSac(joueur: Player, valeur: number): boolean
 	if sacs[joueur] then
-		Reseau.notifier(joueur, "Tu portes déjà un sac. Dépose-le au camion ou lâche-le (G).")
+		Reseau.notifier(joueur, "Tu portes déjà un sac. Dépose-le au van ou lâche-le (G).")
 		return false
 	end
 	if joueur:GetAttribute("PorteCorps") or joueur:GetAttribute("ATerre") or joueur:GetAttribute("Arrete") then
@@ -221,7 +222,7 @@ function Butin.demarrer(r: Reglages)
 		p:SetAttribute("Facteur", 0.5)
 		p.Triggered:Connect(function(joueur)
 			if Butin.porteUnSac(joueur) then
-				Reseau.notifier(joueur, "Tu portes déjà un sac. Dépose-le au camion ou lâche-le (G).")
+				Reseau.notifier(joueur, "Tu portes déjà un sac. Dépose-le au van ou lâche-le (G).")
 				return
 			end
 			if not donnerSac(joueur, Config.ValeurBijoux) then
@@ -302,16 +303,17 @@ function Butin.demarrer(r: Reglages)
 		end)
 	end
 
-	-- Camion : déposer les sacs, puis partir
-	local pDepot = invite(r.Camion, "Déposer le sac", "Camion", 0.5)
+	-- Van : déposer les sacs, puis partir
+	local pDepot = invite(r.Van, "Déposer le sac", "Van", 0.5)
 	pDepot:SetAttribute("Pose", "Ramasser")
 	pDepot.Triggered:Connect(function(joueur)
 		local valeur = retirerSac(joueur)
 		if valeur > 0 then
 			securise += valeur
 			Reseau.definir("Butin", securise)
+			r.QuandDepot()
 			Reseau.notifierTous(
-				`{joueur.DisplayName} a mis {format(valeur)} dans le camion (total : {format(securise)})`,
+				`{joueur.DisplayName} a mis {format(valeur)} dans le van (total : {format(securise)})`,
 				Color3.fromRGB(120, 255, 140)
 			)
 		else
@@ -319,7 +321,7 @@ function Butin.demarrer(r: Reglages)
 		end
 	end)
 
-	local pDepart = invite(r.Camion, "Partir !", "Camion de fuite", 1)
+	local pDepart = invite(r.Van, "Partir !", "Van de fuite", 1)
 	pDepart.KeyboardKeyCode = Enum.KeyCode.R
 	pDepart.GamepadKeyCode = Enum.KeyCode.ButtonY
 	pDepart.UIOffset = Vector2.new(0, 80)
@@ -331,7 +333,7 @@ function Butin.demarrer(r: Reglages)
 			return
 		end
 		if securise <= 0 then
-			Reseau.notifier(joueur, "Le camion est vide : déposez au moins un sac avant de partir.")
+			Reseau.notifier(joueur, "Le van est vide : déposez au moins un sac avant de partir.")
 			return
 		end
 		local centre = r.ZoneFuite.Position
@@ -354,7 +356,7 @@ function Butin.demarrer(r: Reglages)
 			Reseau.notifierTous(`On n'abandonne personne ! Il manque : {table.concat(absents, ", ")}`)
 			return
 		end
-		r.QuandFuite()
+		r.QuandFuite(joueur)
 	end)
 
 	-- Lâcher son sac (touche G côté joueur)

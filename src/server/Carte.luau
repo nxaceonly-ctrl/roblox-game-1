@@ -22,8 +22,13 @@ export type Plan = {
 	Clavier: BasePart,
 	Terminal: BasePart,
 	PilesOr: { BasePart },
-	Camion: BasePart,
 	ZoneFuite: BasePart,
+	ParkingVan: CFrame,
+	DepartVan: CFrame,
+	Barrages: { CFrame },
+	LargeurRoute: number,
+	ZSortie: number,
+	estSurLaRoute: (position: Vector3) -> boolean,
 	Departs: { CFrame },
 	Lumieres: { PointLight },
 	Cellule: CFrame,
@@ -108,7 +113,8 @@ local function mur(
 			then origine + Vector3.new(milieu, (bas + haut) / 2, z1)
 			else origine + Vector3.new(x1, (bas + haut) / 2, milieu)
 		local taille = if surX then Vector3.new(longueur, haut - bas, 1) else Vector3.new(1, haut - bas, longueur)
-		bloc(parent, "Mur", taille, CFrame.new(pos), c, Enum.Material.Concrete)
+		local m = bloc(parent, "Mur", taille, CFrame.new(pos), c, Enum.Material.Concrete)
+		m:AddTag("Obstacle")
 	end
 
 	local curseur = debut
@@ -238,6 +244,8 @@ end
 -------------------------------------------------------------------------------
 
 local ORIGINE_BIJOUTERIE = Vector3.new(0, 0, 300)
+local LARGEUR_ROUTE = 44
+local Z_SORTIE = -900 -- fin de la route de fuite (en coordonnées de la bijouterie)
 
 local function vitrine(parent: Instance, position: Vector3): Model
 	local m = Instance.new("Model")
@@ -447,35 +455,7 @@ function Carte.construireBijouterie(): Plan
 		table.insert(pilesOr, pile)
 	end
 
-	-- Camion de fuite et zone de départ
-	local camion = bloc(
-		modele,
-		"Camion",
-		Vector3.new(8, 7, 14),
-		CFrame.new(L(30, SOL + 4.5, -24)),
-		Color3.fromRGB(35, 35, 40),
-		Enum.Material.Metal
-	)
-	bloc(
-		modele,
-		"Cabine",
-		Vector3.new(8, 5, 4),
-		CFrame.new(L(30, SOL + 3.5, -33)),
-		Color3.fromRGB(35, 35, 40),
-		Enum.Material.Metal
-	)
-	for _, dx in { -4.2, 4.2 } do
-		for _, dz in { -30, -19 } do
-			local roue = bloc(
-				modele,
-				"Roue",
-				Vector3.new(1, 3, 3),
-				CFrame.new(L(30 + dx, SOL + 1.5, dz)), -- l'axe d'un cylindre est X : roue de profil
-				Color3.fromRGB(15, 15, 15)
-			)
-			roue.Shape = Enum.PartType.Cylinder
-		end
-	end
+	-- Zone où se gare le van de l'équipe
 	local zoneFuite = bloc(
 		modele,
 		"ZoneFuite",
@@ -490,7 +470,7 @@ function Carte.construireBijouterie(): Plan
 	zoneFuite.CanQuery = false
 
 	-- Fourgon de police garé dans la rue, avec une cage pour les joueurs arrêtés
-	local fourgon = bloc(
+	local fourgon: Part = bloc(
 		modele,
 		"FourgonPolice",
 		Vector3.new(9, 8, 16),
@@ -507,6 +487,7 @@ function Carte.construireBijouterie(): Plan
 		Enum.Material.SmoothPlastic
 	)
 	texteSurface(fourgon, Enum.NormalId.Right, "POLICE", Color3.fromRGB(30, 60, 170))
+	fourgon:AddTag("Obstacle")
 	for i, couleur in { Color3.fromRGB(255, 40, 40), Color3.fromRGB(40, 80, 255) } do
 		local gyro = bloc(
 			modele,
@@ -550,6 +531,7 @@ function Carte.construireBijouterie(): Plan
 			Enum.Material.DiamondPlate
 		)
 		grille.Transparency = 0.55
+		grille:AddTag("Obstacle")
 		if cote[1] == 5 then
 			grille.Name = "PorteCage"
 			porteCellule = grille
@@ -570,6 +552,111 @@ function Carte.construireBijouterie(): Plan
 		tel.CanCollide = false
 		table.insert(telephones, tel)
 	end
+
+	-- Route de fuite : une avenue qui part de la rue vers la sortie de la ville
+	local longueurRoute = -60 - Z_SORTIE + 40
+	local centreRoute = (-60 + Z_SORTIE - 40) / 2
+	bloc(
+		modele,
+		"Avenue",
+		Vector3.new(LARGEUR_ROUTE, 1, longueurRoute),
+		CFrame.new(L(0, -0.1, centreRoute)),
+		Color3.fromRGB(38, 38, 42),
+		Enum.Material.Asphalt
+	)
+	-- Marquage au sol
+	for z = -80, Z_SORTIE, -24 do
+		local ligne = bloc(
+			modele,
+			"Marquage",
+			Vector3.new(0.6, 0.05, 10),
+			CFrame.new(L(0, 0.42, z)),
+			Color3.fromRGB(230, 230, 210),
+			Enum.Material.SmoothPlastic
+		)
+		ligne.CanCollide = false
+	end
+	-- Immeubles des deux côtés (ils bornent la route)
+	local hasard = Random.new(7)
+	for z = -70, Z_SORTIE - 20, -46 do
+		for _, cote in { -1, 1 } do
+			local hauteur = hasard:NextInteger(22, 60)
+			local immeuble = bloc(
+				modele,
+				"Immeuble",
+				Vector3.new(30, hauteur, 42),
+				CFrame.new(L(cote * (LARGEUR_ROUTE / 2 + 15), hauteur / 2, z - 23)),
+				Color3.fromRGB(hasard:NextInteger(45, 80), hasard:NextInteger(45, 70), hasard:NextInteger(50, 85)),
+				Enum.Material.Brick
+			)
+			immeuble:AddTag("Obstacle")
+			-- Quelques fenêtres allumées
+			for _ = 1, 3 do
+				local f = bloc(
+					modele,
+					"Fenetre",
+					Vector3.new(0.2, 3, 4),
+					CFrame.new(
+						L(
+							cote * (LARGEUR_ROUTE / 2 + 0.05),
+							hasard:NextInteger(6, math.max(7, hauteur - 4)),
+							z - hasard:NextInteger(5, 40)
+						)
+					),
+					Color3.fromRGB(255, 220, 140),
+					Enum.Material.Neon
+				)
+				f.CanCollide = false
+			end
+		end
+		-- Lampadaire
+		local lampadaire = bloc(
+			modele,
+			"Lampadaire",
+			Vector3.new(0.6, 14, 0.6),
+			CFrame.new(L(LARGEUR_ROUTE / 2 - 2, 7, z)),
+			Color3.fromRGB(40, 40, 45),
+			Enum.Material.Metal
+		)
+		lampadaire:AddTag("Obstacle")
+		local tete = bloc(
+			modele,
+			"Ampoule",
+			Vector3.new(2, 0.5, 1.2),
+			CFrame.new(L(LARGEUR_ROUTE / 2 - 3.5, 14, z)),
+			Color3.fromRGB(255, 210, 140),
+			Enum.Material.Neon
+		)
+		local lumiere = Instance.new("PointLight")
+		lumiere.Range = 40
+		lumiere.Brightness = 1.4
+		lumiere.Color = Color3.fromRGB(255, 200, 130)
+		lumiere.Parent = tete
+	end
+	-- Voitures garées qui gênent le passage
+	for _, place in { { -14, -200 }, { 14, -470 }, { -14, -560 }, { 14, -780 } } do
+		local voiture = bloc(
+			modele,
+			"VoitureGaree",
+			Vector3.new(6, 4, 12),
+			CFrame.new(L(place[1], 2.4, place[2])),
+			Color3.fromRGB(hasard:NextInteger(60, 200), hasard:NextInteger(30, 90), hasard:NextInteger(30, 90)),
+			Enum.Material.Metal
+		)
+		voiture:AddTag("Obstacle")
+	end
+	-- Portique de sortie de la ville
+	for _, x in { -LARGEUR_ROUTE / 2 + 1, LARGEUR_ROUTE / 2 - 1 } do
+		bloc(modele, "PilierSortie", Vector3.new(2, 18, 2), CFrame.new(L(x, 9, Z_SORTIE)), Color3.fromRGB(30, 90, 50))
+	end
+	local panneauSortie = bloc(
+		modele,
+		"PanneauSortie",
+		Vector3.new(LARGEUR_ROUTE, 5, 0.6),
+		CFrame.lookAt(L(0, 17, Z_SORTIE), L(0, 17, Z_SORTIE + 10)),
+		Color3.fromRGB(30, 110, 60)
+	)
+	texteSurface(panneauSortie, Enum.NormalId.Front, "AUTOROUTE - SORTIE DE LA VILLE", Color3.new(1, 1, 1))
 
 	-- Rondes des gardes (dans l'ordre où on les ajoute quand l'équipe grandit)
 	local function route(points: { { number } }): { Vector3 }
@@ -630,8 +717,18 @@ function Carte.construireBijouterie(): Plan
 		Clavier = clavier,
 		Terminal = terminal,
 		PilesOr = pilesOr,
-		Camion = camion,
 		ZoneFuite = zoneFuite,
+		ParkingVan = CFrame.new(L(30, SOL, -24)),
+		DepartVan = CFrame.new(L(0, SOL, -420)),
+		Barrages = { CFrame.new(L(0, SOL, -330)), CFrame.new(L(0, SOL, -640)) },
+		LargeurRoute = LARGEUR_ROUTE,
+		ZSortie = o.Z + Z_SORTIE,
+		estSurLaRoute = function(position: Vector3): boolean
+			local rel = position - o
+			local rue = rel.X > -108 and rel.X < 108 and rel.Z > -64 and rel.Z < 133
+			local route = math.abs(rel.X) < LARGEUR_ROUTE / 2 - 3 and rel.Z <= -60 and rel.Z > Z_SORTIE - 40
+			return rue or route
+		end,
 		Departs = departs,
 		Lumieres = lumieres,
 		Cellule = CFrame.new(centreCage + Vector3.new(0, 3, 0)),

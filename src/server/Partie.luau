@@ -17,9 +17,11 @@ local Carte = require(script.Parent.Carte)
 local Civils = require(script.Parent.Civils)
 local Deplacement = require(script.Parent.Deplacement)
 local Gardes = require(script.Parent.Gardes)
+local Police = require(script.Parent.Police)
 local Poses = require(script.Parent.Poses)
 local Reseau = require(script.Parent.Reseau)
 local Tenues = require(script.Parent.Tenues)
+local Vehicule = require(script.Parent.Vehicule)
 local Vision = require(script.Parent.Vision)
 
 local Partie = {}
@@ -34,6 +36,10 @@ local enCasse = false
 local tempsCasse = 0
 local tempsPolice = -1
 local alerteAtteinte = false
+local van: Vehicule.Van? = nil
+local enFuite = false
+local conducteur: Player? = nil
+local prochainReassis = 0
 
 local function minimumJoueurs(): number
 	if RunService:IsStudio() and Config.TestSoloDansStudio then
@@ -96,6 +102,10 @@ local function terminer(reussi: boolean, raison: string)
 		boucle:Disconnect()
 		boucle = nil
 	end
+	local vanFinal = van
+	if vanFinal then
+		vanFinal.Vitesse = 0
+	end
 
 	local nb = #participants
 	local texte: string
@@ -107,6 +117,12 @@ local function terminer(reussi: boolean, raison: string)
 			`Butin dans le camion : {Butin.format(brut)}`,
 			`Bonus d'équipe ({nb} joueur{if nb > 1 then "s" else ""}) : x{niveau.Multiplicateur}`,
 		}
+		table.insert(
+			lignes,
+			if alerteAtteinte
+				then "Course-poursuite gagnée : la police est semée !"
+				else "Fuite tranquille, personne ne vous suit."
+		)
 		if not alerteAtteinte then
 			total *= 1 + Config.BonusSilencieux
 			table.insert(lignes, `Casse silencieux : +{math.floor(Config.BonusSilencieux * 100)} %`)
@@ -145,6 +161,16 @@ local function terminer(reussi: boolean, raison: string)
 	task.wait(Config.DureeResultats)
 
 	-- Nettoyage et retour au QG
+	if vanFinal then
+		Vehicule.faireDescendre(vanFinal)
+	end
+	van = nil
+	enFuite = false
+	if conducteur then
+		conducteur:SetAttribute("Conducteur", nil)
+		conducteur = nil
+	end
+	Police.toutEnlever()
 	Gardes.detruire()
 	Civils.detruire()
 	Cameras.detruire()
@@ -168,6 +194,8 @@ local function terminer(reussi: boolean, raison: string)
 	Reseau.definir("TempsPolice", -1)
 	Reseau.definir("CamerasCoupees", false)
 	Reseau.definir("Resultat", "")
+	Reseau.definir("ResistanceVan", -1)
+	Reseau.definir("DistanceSortie", -1)
 	Reseau.definir("Phase", "Lobby")
 	Alarme.reinitialiser()
 end
@@ -200,6 +228,142 @@ local function ciblesSuspectes(p: Carte.Plan): { Vision.Cible }
 	return cibles
 end
 
+-------------------------------------------------------------------------------
+-- La fuite en van
+-------------------------------------------------------------------------------
+
+local function asseoirTout(v: Vehicule.Van)
+	for _, j in participants do
+		if not j:GetAttribute("Arrete") then
+			Vehicule.asseoir(v, j, j == conducteur)
+		end
+	end
+end
+
+local function majFuite(p: Carte.Plan, v: Vehicule.Van, dt: number)
+	local choc = Vehicule.conduire(v, dt, function(cf: CFrame): boolean
+		return p.estSurLaRoute(cf.Position) and Vehicule.libre(cf)
+	end, Config.Van.VitesseMax)
+	if choc > Config.Van.ChocMin then
+		v.Resistance -= (choc - Config.Van.ChocMin) * Config.Van.DegatsChoc
+	end
+	local position = Vehicule.position(v)
+	local degats, frein = Police.mettreAJour(dt, position, v.Vitesse)
+	v.Resistance -= degats
+	v.Vitesse *= frein
+
+	Reseau.definir("ResistanceVan", math.max(0, math.ceil(v.Resistance)))
+	Reseau.definir("DistanceSortie", math.max(0, math.floor(position.Position.Z - p.ZSortie)))
+
+	-- Un passager qui saute du van y est remis
+	if os.clock() > prochainReassis then
+		prochainReassis = os.clock() + 1
+		asseoirTout(v)
+	end
+
+	if position.Position.Z <= p.ZSortie then
+		task.spawn(terminer, true, "")
+	elseif v.Resistance <= 0 then
+		task.spawn(terminer, false, "Le van est hors d'usage : la police vous arrête.")
+	end
+end
+
+local function demarrerFuite(declencheur: Player)
+	local p = plan
+	local v = van
+	if enFuite or not p or not v then
+		return
+	end
+	enFuite = true
+
+	-- Le chauffeur conduit s'il est là, sinon celui qui a donné le départ
+	conducteur = declencheur
+	for _, j in participants do
+		if Roles.aLeRole(j, "Chauffeur") and not Aterre.horsCombat(j) then
+			conducteur = j
+		end
+	end
+	Aterre.toutRelever()
+	local c = conducteur :: Player
+	c:SetAttribute("Conducteur", true)
+	Vehicule.ouvrirPortes(v, false)
+	asseoirTout(v)
+
+	if alerteAtteinte then
+		-- Course-poursuite : voitures derrière le van et barrages sur l'avenue
+		local nbVoitures = Config.Police.VoituresPoursuite + (if #participants >= 5 then 1 else 0)
+		local base = p.ZoneFuite.Position
+		for i = 1, nbVoitures do
+			-- Elles débarquent des deux bouts de la rue
+			local cote = if i % 2 == 0 then 1 else -1
+			local depart = p.Origine + Vector3.new(cote * 95, 0.5, -15 - i * 8)
+			Police.creerVoiture(CFrame.lookAt(depart, base), p.Modele, true)
+		end
+		for _, centre in p.Barrages do
+			local trou = math.random(-12, 12)
+			Police.barrage(centre, p.LargeurRoute, trou, p.Modele)
+		end
+		Reseau.notifierTous(
+			"La police vous prend en chasse ! Évitez les barrages et filez vers la sortie de la ville.",
+			Color3.fromRGB(255, 70, 70)
+		)
+	else
+		Reseau.notifierTous(
+			"Personne ne vous suit. Roulez tranquillement jusqu'à la sortie de la ville.",
+			Color3.fromRGB(120, 255, 140)
+		)
+	end
+	Reseau.notifier(
+		c,
+		"Tu conduis ! Z/S (ou W/S) pour avancer et freiner, Q/D (ou A/D) pour tourner.",
+		Color3.fromRGB(140, 230, 120)
+	)
+	Reseau.definir("Objectif", "Tout droit sur l'avenue jusqu'à la sortie de la ville !")
+	Reseau.definir("ResistanceVan", math.ceil(v.Resistance))
+	Reseau.definir("Phase", "Fuite")
+end
+
+-- Cinématique : le van arrive par l'avenue et se gare devant la bijouterie.
+local function arrivee(p: Carte.Plan, v: Vehicule.Van)
+	local a = p.DepartVan.Position
+	local b = Vector3.new(p.Origine.X, a.Y, p.Origine.Z - 75)
+	local parking = p.ParkingVan.Position
+	local duree = Config.Van.DureeArrivee
+	local t = 0
+	while t < duree and plan == p do
+		local dt = RunService.Heartbeat:Wait()
+		t += dt
+		local f = math.min(1, t / duree)
+		local doux = 1 - (1 - f) ^ 2 -- ralentit à la fin
+		local pos, direction
+		if doux < 0.75 then
+			local k = doux / 0.75
+			pos = a:Lerp(b, k)
+			direction = b - a
+		else
+			local k = (doux - 0.75) / 0.25
+			pos = b:Lerp(parking, k)
+			direction = (b - a):Lerp(parking - b, k)
+		end
+		Vehicule.placer(v, CFrame.lookAt(pos, pos + direction))
+	end
+	if plan ~= p then
+		return
+	end
+	Vehicule.ouvrirPortes(v, true)
+	task.wait(0.6)
+	Vehicule.faireDescendre(v)
+	task.wait()
+	-- Tout le monde descend à l'arrière du van
+	local arriere = Vehicule.position(v) * CFrame.new(0, 3, 14)
+	for i, j in participants do
+		local decalage = CFrame.new(((i - 1) % 4 - 1.5) * 3.5, 0, math.floor((i - 1) / 4) * 3.5)
+		teleporter(j, arriere * decalage * CFrame.Angles(0, math.rad(180), 0))
+		Reseau.notifier(j, `Ton rôle : {j:GetAttribute("NomRole")}`, Color3.fromRGB(255, 230, 120))
+	end
+	Reseau.definir("Phase", "Casse")
+end
+
 local function chaqueFrame(dt: number)
 	local p = plan
 	if not enCasse or not p then
@@ -226,6 +390,12 @@ local function chaqueFrame(dt: number)
 	end
 	if debout == 0 then
 		task.spawn(terminer, false, "Toute l'équipe est à terre ou arrêtée.")
+		return
+	end
+
+	local v = van
+	if enFuite and v then
+		majFuite(p, v, dt)
 		return
 	end
 
@@ -318,47 +488,58 @@ local function lancerCasse(equipe: { Player })
 	Civils.creer(p.RoutesCivils, if nb >= 5 then 2 else 1, p.Telephones, p.Modele)
 	Cameras.creer(p.Cameras, niveau.Cameras, p.Modele)
 	Capacites.demarrer(p.Terminal, code)
+	-- Le van part du bout de l'avenue, tourné vers la bijouterie
+	local departVan = CFrame.lookAt(p.DepartVan.Position, p.DepartVan.Position + Vector3.new(0, 0, 1))
+	local nouveauVan = Vehicule.construire(departVan, p.Modele)
+	van = nouveauVan
+	enFuite = false
 	Butin.demarrer({
 		Modele = p.Modele,
 		Vitrines = p.Vitrines,
 		PorteCoffre = p.PorteCoffre,
 		Clavier = p.Clavier,
 		PilesOr = p.PilesOr,
-		Camion = p.Camion,
+		Van = nouveauVan.Depot,
+		QuandDepot = function()
+			Vehicule.ajouterSac(nouveauVan)
+		end,
 		ZoneFuite = p.ZoneFuite,
 		Code = code,
 		Participants = function()
 			return participants
 		end,
 		AUnChauffeur = aUnChauffeur,
-		QuandFuite = function()
-			task.spawn(terminer, true, "")
+		QuandFuite = function(declencheur: Player)
+			demarrerFuite(declencheur)
 		end,
 	})
 
 	local objectif = {
 		"1. Le hacker pirate le terminal (salle de sécurité, à gauche en entrant)",
 		"2. Le voleur casse les vitrines et ouvre le coffre (au fond à droite)",
-		"3. Déposez les sacs dans le camion (zone bleue)",
+		"3. Déposez les sacs à l'arrière du van (zone bleue)",
 		if aUnChauffeur
-			then "4. Tout le monde au camion : le chauffeur démarre (R)"
-			else "4. Tout le monde au camion, puis « Partir » (R)",
+			then "4. Tout le monde au van : le chauffeur démarre (R) et conduit"
+			else "4. Tout le monde au van, puis « Partir » (R) : tu conduis",
 	}
 	Reseau.definir("Objectif", table.concat(objectif, "\n"))
 	Reseau.definir("NbJoueursCasse", nb)
 	Reseau.definir("TempsPolice", -1)
 	Reseau.definir("CamerasCoupees", false)
 	Reseau.definir("Resultat", "")
-	Reseau.definir("Phase", "Casse")
+	Reseau.definir("ResistanceVan", -1)
+	Reseau.definir("DistanceSortie", -1)
+	Reseau.definir("Phase", "Arrivee")
 
-	for i, j in participants do
-		teleporter(j, p.Departs[((i - 1) % #p.Departs) + 1])
+	-- Tout le monde monte dans le van pour la cinématique d'arrivée
+	for _, j in participants do
 		Tenues.habiller(j)
-		Reseau.notifier(j, `Ton rôle : {j:GetAttribute("NomRole")}`, Color3.fromRGB(255, 230, 120))
+		Vehicule.asseoir(nouveauVan, j, false)
 	end
 
 	enCasse = true
 	boucle = RunService.Heartbeat:Connect(chaqueFrame)
+	task.spawn(arrivee, p, nouveauVan)
 end
 
 -------------------------------------------------------------------------------
@@ -432,7 +613,12 @@ local function nouveauJoueur(joueur: Player)
 		if enCasse and p and table.find(participants, joueur) then
 			task.wait()
 			Tenues.habiller(joueur)
-			if not Aterre.reapparition(joueur) then
+			local v = van
+			if Aterre.reapparition(joueur) then
+				return
+			elseif v and (enFuite or Reseau.lire("Phase") == "Arrivee") then
+				Vehicule.asseoir(v, joueur, joueur == conducteur)
+			else
 				perso:PivotTo(p.Departs[1])
 			end
 		end

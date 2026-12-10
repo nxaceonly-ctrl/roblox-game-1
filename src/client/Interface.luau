@@ -128,6 +128,26 @@ function Interface.demarrer()
 	local statut = texte(objectifs, UDim2.new(1, 0, 0, 40), UDim2.new(0, 0, 0, 24), "", 14)
 	local listeObjectifs = texte(objectifs, UDim2.new(1, 0, 1, -68), UDim2.new(0, 0, 0, 68), "", 14)
 
+	-- État du van pendant la fuite
+	local panneauVan = cadre(gui, UDim2.new(0, 400, 0, 64), UDim2.new(0.5, 0, 0, 84), Vector2.new(0.5, 0))
+	marge(panneauVan, 8)
+	local titreVan = texte(panneauVan, UDim2.new(1, 0, 0, 20), UDim2.new(), "VAN", 18)
+	titreVan.Font = Enum.Font.GothamBold
+	titreVan.TextXAlignment = Enum.TextXAlignment.Center
+	local fondVan = Instance.new("Frame")
+	fondVan.Size = UDim2.new(1, 0, 0, 12)
+	fondVan.Position = UDim2.new(0, 0, 0, 24)
+	fondVan.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
+	fondVan.BorderSizePixel = 0
+	fondVan.Parent = panneauVan
+	local barreVan = Instance.new("Frame")
+	barreVan.Size = UDim2.fromScale(1, 1)
+	barreVan.BackgroundColor3 = Color3.fromRGB(120, 200, 255)
+	barreVan.BorderSizePixel = 0
+	barreVan.Parent = fondVan
+	local distanceVan = texte(panneauVan, UDim2.new(1, 0, 0, 18), UDim2.new(0, 0, 0, 40), "", 15)
+	distanceVan.TextXAlignment = Enum.TextXAlignment.Center
+
 	-- Résultats
 	local resultats = cadre(gui, UDim2.new(0, 560, 0, 220), UDim2.fromScale(0.5, 0.45), Vector2.new(0.5, 0.5))
 	marge(resultats, 16)
@@ -221,7 +241,7 @@ function Interface.demarrer()
 
 	local function maj()
 		local phase = etat:GetAttribute("Phase")
-		local enCasse = phase == "Casse"
+		local enCasse = phase == "Casse" or phase == "Fuite"
 
 		-- Centre
 		if phase == "Lobby" then
@@ -231,14 +251,26 @@ function Interface.demarrer()
 			codeConnu = nil
 		elseif phase == "Decompte" then
 			central.Text = `Départ dans {etat:GetAttribute("Decompte")} s...`
-		elseif #Roles.duJoueur(joueur) == 0 and phase == "Casse" then
+		elseif #Roles.duJoueur(joueur) == 0 and (phase == "Casse" or phase == "Fuite" or phase == "Arrivee") then
 			central.Text = "Une équipe est en mission. Attends son retour au QG pour la prochaine."
 		else
 			central.Text = ""
 		end
 
 		alarme.Visible = enCasse and #Roles.duJoueur(joueur) > 0
-		carteRole.Visible = enCasse and #Roles.duJoueur(joueur) > 0
+		carteRole.Visible = phase == "Casse" and #Roles.duJoueur(joueur) > 0
+		panneauVan.Visible = phase == "Fuite" and #Roles.duJoueur(joueur) > 0
+		local resistance = etat:GetAttribute("ResistanceVan") or 0
+		local distance = etat:GetAttribute("DistanceSortie") or 0
+		titreVan.Text = if joueur:GetAttribute("Conducteur")
+			then `VAN {resistance} %  -  TU CONDUIS (Z/Q/S/D ou W/A/S/D)`
+			else `VAN {resistance} %`
+		barreVan.Size = UDim2.fromScale(math.clamp(resistance / 100, 0, 1), 1)
+		barreVan.BackgroundColor3 = if resistance > 50
+			then Color3.fromRGB(120, 200, 255)
+			elseif resistance > 25 then Color3.fromRGB(255, 180, 50)
+			else Color3.fromRGB(255, 60, 60)
+		distanceVan.Text = `Sortie de la ville dans {distance} m`
 		objectifs.Visible = enCasse and #Roles.duJoueur(joueur) > 0
 		resultats.Visible = phase == "Resultats"
 

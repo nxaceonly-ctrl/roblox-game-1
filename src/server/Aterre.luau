@@ -226,6 +226,20 @@ function Aterre.demarrer(r: Reglages)
 	end)
 end
 
+-- Les joueurs à terre sont relevés (ex. leurs coéquipiers les ont portés dans le van).
+function Aterre.toutRelever()
+	for joueur in blesses do
+		nettoyer(joueur)
+		joueur:SetAttribute("ATerre", false)
+		local h = humanoide(joueur)
+		if h then
+			h.PlatformStand = false
+			h.Health = math.max(h.Health, h.MaxHealth * 0.3)
+		end
+		Vitesse.appliquer(joueur)
+	end
+end
+
 function Aterre.arreter()
 	for joueur in blesses do
 		nettoyer(joueur)

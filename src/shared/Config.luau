@@ -59,6 +59,35 @@ local Config = {
 	CorpsTrouveParSeconde = 45, -- hausse de l'alarme quand un garde ou une caméra voit un collègue assommé
 	Civil = { Vitesse = 6, VitesseFuite = 13, Portee = 26, AngleVue = 120 },
 
+	-- Van et fuite
+	Van = {
+		Resistance = 100,
+		VitesseMax = 70,
+		VitesseMarcheArriere = 18,
+		Acceleration = 30,
+		RalentissementLibre = 15,
+		Braquage = 1.8, -- radians par seconde à pleine vitesse
+		ChocMin = 12, -- en dessous de cette vitesse, un choc n'abîme pas le van
+		DegatsChoc = 0.5, -- dégâts par stud/s au-dessus de ChocMin
+		DureeArrivee = 7, -- cinématique d'arrivée
+	},
+	Police = {
+		VoituresPoursuite = 2, -- +1 à partir de 5 joueurs
+		Vitesse = 74,
+		Braquage = 2.2,
+		DegatsContact = 14, -- par seconde quand une voiture colle au van
+	},
+	-- Sons (identifiants de la boutique Roblox, à remplir : voir le README)
+	Sons = {
+		Sirene = "",
+		Alarme = "",
+		MusiqueCalme = "",
+		MusiqueTension = "",
+		MusiqueAlerte = "",
+		Verre = "",
+		Explosion = "",
+	},
+
 	-- Rôles
 	DureeCoupureCameras = 60, -- secondes de caméras coupées après un piratage
 	DureeMarquage = 12, -- secondes pendant lesquelles un garde marqué reste visible par tous
