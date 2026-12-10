@@ -1,5 +1,5 @@
 --!strict
--- Difficulté de la bijouterie selon la taille de l'équipe.
+-- Difficulté selon la taille de l'équipe (tous les lieux ; banque et casino ajoutent un garde).
 -- Plus on est nombreux, plus il y a de gardes et de caméras, moins on a de temps,
 -- mais plus le butin rapporte. Chiffres de départ, à équilibrer après les premiers tests.
 

@@ -17,7 +17,11 @@ etat:SetAttribute("Alarme", 0)
 etat:SetAttribute("NiveauAlarme", "Calme") -- Calme, Suspicion, Alerte
 etat:SetAttribute("TempsPolice", -1)
 etat:SetAttribute("Butin", 0)
-etat:SetAttribute("Bilan", "") -- JSON du bilan de fin (notes)
+etat:SetAttribute("Bilan", "")
+etat:SetAttribute("Lieu", "Bijouterie") -- casse choisi au QG
+etat:SetAttribute("NomLieu", "Bijouterie Éclat")
+etat:SetAttribute("LasersCoupes", -1)
+etat:SetAttribute("TempsTrain", -1) -- JSON du bilan de fin (notes)
 etat:SetAttribute("Objectif", "")
 etat:SetAttribute("CamerasCoupees", false)
 etat:SetAttribute("NbJoueursCasse", 0)

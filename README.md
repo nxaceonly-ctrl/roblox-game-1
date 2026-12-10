@@ -80,6 +80,18 @@ Roblox n'autorise que les sons publiés sur sa boutique, alors les identifiants 
 
 Tant qu'un identifiant est vide, le son correspondant ne joue simplement pas.
 
+### Les cinq casses (tableau des cibles au fond du QG)
+
+Avant de partir, n'importe qui choisit la cible sur le **tableau du fond du QG** (touche **E** devant un panneau).
+
+| Casse | Ce qui change |
+| ----- | ------------- |
+| **Bijouterie Éclat** ★ | Le casse d'origine : vitrines, petit coffre à code. |
+| **Banque du Port** ★★★ | Six caisses derrière les guichets, salle forte avec lingots et coffrets privés. Le bon code coupe seulement la serrure : il faut **installer la perceuse** (45 s) et la **relancer** à chaque blocage (l'artificier va deux fois plus vite). Un garde de plus. |
+| **Musée des Beaux-Arts** ★★★ | **Lasers** dans les galeries (certains montent et descendent) : les traverser fait bondir l'alarme. Le hacker les coupe 75 s au **disjoncteur** du local technique. Les **grands tableaux** (8 000 $) se décrochent et se portent **à deux** : seul, on avance à peine. |
+| **Casino Lune d'Or** ★★★★ | Beaucoup de clients qui paniquent et courent aux téléphones. Caisses de jetons, salle de comptage pleine de liasses. **Jackpot** : faire sonner une machine à sous attire les gardes du coin (diversion). Un garde de plus. |
+| **Train blindé** ★★★★ | Gare de fret de nuit. Le hacker pirate le poste d'aiguillage, wagon postal (accès par le toit), wagon blindé plein de lingots. **Le train repart au bout de 6 minutes** avec tout ce qui est encore à bord. |
+
 ### Progression, boutique et interface
 
 - **Argent gardé** : ta part de chaque casse réussi s'ajoute à ton argent (affiché en haut à droite au QG et dans le classement). Il est sauvegardé avec un DataStore.
@@ -152,7 +164,7 @@ Le projet utilise [Rojo](https://rojo.space) pour synchroniser le code du dossie
 
 | Dossier      | Dans Roblox Studio                              | Contenu                                                           |
 | ------------ | ----------------------------------------------- | ----------------------------------------------------------------- |
-| `src/server` | `ServerScriptService > Server`                  | Boucle de jeu, carte, gardes, caméras, alarme, butin, capacités   |
+| `src/server` | `ServerScriptService > Server`                  | Boucle de jeu, carte, gardes, caméras, alarme, butin, capacités ; `Batiments/` = un fichier par casse |
 | `src/client` | `StarterPlayer > StarterPlayerScripts > Client` | Interface, vision des rôles, touches et clavier du coffre         |
 | `src/shared` | `ReplicatedStorage > Shared`                    | Réglages, rôles, difficulté                                       |
 
@@ -167,4 +179,4 @@ stylua src     # met le code en forme
 
 ## Pas encore fait (prochaines étapes)
 
-Phase de repérage, niveaux de rôle, autres lieux (banque, musée, casino, train blindé : lot 6), vrais modèles 3D et sons.
+Phase de repérage, niveaux de rôle, vrais modèles 3D et sons. Les nouveaux casses sont à équilibrer après les premiers tests.

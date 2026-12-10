@@ -1,6 +1,7 @@
 --!strict
 -- Calcule la vitesse et le saut d'un joueur selon son état (lu dans ses attributs) :
 --   Sac        : valeur du sac porté (-30 %, -15 % pour le voleur, pas de saut)
+--   SacLourd / Aide : un tableau se porte à deux ; seul, -65 %
 --   PorteCorps : porte un garde assommé (-45 %, pas de saut)
 --   ParalyseJusqua : touché par un taser (immobile)
 --   ATerre / Arrete : à terre ou dans le fourgon (immobile)
@@ -36,6 +37,9 @@ function Vitesse.appliquer(joueur: Player)
 	local sac = joueur:GetAttribute("Sac")
 	if typeof(sac) == "number" and sac > 0 then
 		local malus = if Roles.aLeRole(joueur, "Voleur") then Config.MalusSacVoleur else Config.MalusSac
+		if joueur:GetAttribute("SacLourd") and not joueur:GetAttribute("Aide") then
+			malus = Config.Lourd.MalusSeul -- objet lourd porté sans aide
+		end
 		vitesse *= 1 - malus
 		saut = 0
 	end

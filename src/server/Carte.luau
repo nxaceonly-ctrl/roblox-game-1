@@ -1,21 +1,24 @@
 --!strict
--- Construit les lieux du jeu à partir du code : le QG (lobby) et la bijouterie.
+-- Construit les lieux du jeu à partir du code : le QG (lobby) et le lieu du casse
+-- (la rue commune + le bâtiment choisi, voir le dossier Batiments).
 -- Pas besoin de modéliser quoi que ce soit dans Studio : une place vide suffit.
 -- Plus tard, on pourra remplacer ces blocs par de vrais modèles faits à la main.
 
 local Lighting = game:GetService("Lighting")
 local Decor = require(script.Parent.Decor)
+local Outils = require(script.Parent.Batiments.Outils)
+local Lieux = require(game:GetService("ReplicatedStorage").Shared.Lieux)
 local Workspace = game:GetService("Workspace")
 
 local Carte = {}
 
-local SOL = 0.5 -- hauteur du dessus des sols
-local HAUTEUR_MUR = 14
-local HAUTEUR_PORTE = 10
+local SOL = Outils.SOL
 
 export type Plan = {
 	Modele: Model,
 	Origine: Vector3,
+	Nom: string,
+	Objectifs: { string },
 	Routes: { { Vector3 } },
 	Cameras: { { Position: Vector3, Cible: Vector3 } },
 	Vitrines: { Model },
@@ -41,97 +44,33 @@ export type Plan = {
 	PorteCellule: BasePart,
 	SortieCellule: CFrame,
 	RoutesCivils: { { Vector3 } },
+	NbCivils: number,
 	Telephones: { BasePart },
 	estDansLeBatiment: (position: Vector3) -> boolean,
+	Lasers: { Outils.Laser },
+	Disjoncteur: BasePart?,
+	MachinesASous: { BasePart },
+	Perceuse: number?,
+	DepartTrain: number?,
+	Train: Model?,
+	Quai: CFrame?,
+	GardesBonus: number,
 }
+
+export type Cible = { Id: string, Panneau: BasePart, Cadre: BasePart }
 
 export type QG = {
 	Modele: Model,
+	Cibles: { Cible },
 	Boutique: BasePart,
 	ZoneDepart: BasePart,
 	Apparition: SpawnLocation,
 	Panneau: TextLabel,
 }
 
-local function bloc(
-	parent: Instance,
-	nom: string,
-	taille: Vector3,
-	cframe: CFrame,
-	couleur: Color3,
-	materiau: Enum.Material?
-): Part
-	local p = Instance.new("Part")
-	p.Name = nom
-	p.Anchored = true
-	p.Size = taille
-	p.CFrame = cframe
-	p.Color = couleur
-	p.Material = materiau or Enum.Material.SmoothPlastic
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Parent = parent
-	return p
-end
-
-local function texteSurface(part: BasePart, face: Enum.NormalId, texte: string, couleur: Color3?): TextLabel
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = face
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 40
-	gui.Parent = part
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.TextScaled = true
-	label.TextWrapped = true
-	label.Font = Enum.Font.GothamBold
-	label.TextColor3 = couleur or Color3.new(1, 1, 1)
-	label.Text = texte
-	label.Parent = gui
-	return label
-end
-
--- Mur droit (aligné sur X ou sur Z), avec des ouvertures de porte et un linteau au-dessus.
-local function mur(
-	parent: Instance,
-	origine: Vector3,
-	x1: number,
-	z1: number,
-	x2: number,
-	z2: number,
-	portes: { { number } }?,
-	hauteur: number?,
-	couleur: Color3?
-)
-	local h = hauteur or HAUTEUR_MUR
-	local c = couleur or Color3.fromRGB(205, 200, 190)
-	local surX = z1 == z2
-	local debut = if surX then math.min(x1, x2) else math.min(z1, z2)
-	local fin = if surX then math.max(x1, x2) else math.max(z1, z2)
-
-	local function morceau(a: number, b: number, bas: number, haut: number)
-		if b - a <= 0.01 then
-			return
-		end
-		local milieu = (a + b) / 2
-		local longueur = b - a + 1
-		local pos = if surX
-			then origine + Vector3.new(milieu, (bas + haut) / 2, z1)
-			else origine + Vector3.new(x1, (bas + haut) / 2, milieu)
-		local taille = if surX then Vector3.new(longueur, haut - bas, 1) else Vector3.new(1, haut - bas, longueur)
-		local m = bloc(parent, "Mur", taille, CFrame.new(pos), c, Enum.Material.Concrete)
-		m:AddTag("Obstacle")
-	end
-
-	local curseur = debut
-	for _, porte in portes or ({} :: { { number } }) do
-		morceau(curseur, porte[1] - 0.5, SOL, SOL + h)
-		morceau(porte[1] - 0.5, porte[2] + 0.5, SOL + HAUTEUR_PORTE, SOL + h)
-		curseur = porte[2] + 0.5
-	end
-	morceau(curseur, fin, SOL, SOL + h)
-end
+local bloc = Outils.bloc
+local texteSurface = Outils.texteSurface
+local mur = Outils.mur
 
 function Carte.ambiance()
 	Lighting.ClockTime = 0.5 -- minuit
@@ -314,6 +253,47 @@ function Carte.construireQG(): QG
 		end
 	end
 
+	-- Tableau des cibles sur le mur du fond : on choisit le prochain casse
+	local cibles: { Cible } = {}
+	local titreCibles = bloc(
+		modele,
+		"TitreCibles",
+		Vector3.new(30, 2.2, 0.4),
+		CFrame.lookAt(Vector3.new(0, 10.6, 39.3), Vector3.new(0, 10.6, 0)),
+		Color3.fromRGB(20, 20, 30)
+	)
+	texteSurface(
+		titreCibles,
+		Enum.NormalId.Front,
+		"CIBLES : choisissez le prochain casse",
+		Color3.fromRGB(255, 120, 120)
+	)
+	for i, lieu in Lieux.Liste do
+		local x = (3 - i) * 14 -- de gauche à droite vu depuis la salle
+		local cadre = bloc(
+			modele,
+			"CadreCible",
+			Vector3.new(13, 8.4, 0.3),
+			CFrame.lookAt(Vector3.new(x, 5.4, 39.4), Vector3.new(x, 5.4, 0)),
+			Color3.fromRGB(70, 70, 80),
+			Enum.Material.Neon
+		)
+		local panneauCible = bloc(
+			modele,
+			"Cible",
+			Vector3.new(12, 7.6, 0.3),
+			CFrame.lookAt(Vector3.new(x, 5.4, 39.1), Vector3.new(x, 5.4, 0)),
+			Color3.fromRGB(18, 18, 26)
+		)
+		texteSurface(
+			panneauCible,
+			Enum.NormalId.Front,
+			`{string.upper(lieu.Nom)}\n{string.rep("★", lieu.Difficulte)}{string.rep("☆", 5 - lieu.Difficulte)}\n{lieu.Resume}`,
+			lieu.Couleur
+		)
+		table.insert(cibles, { Id = lieu.Id, Panneau = panneauCible :: BasePart, Cadre = cadre :: BasePart })
+	end
+
 	modele.Parent = Workspace
 
 	-- On désactive les autres points d'apparition de la place (ex. celui du modèle Baseplate)
@@ -325,6 +305,7 @@ function Carte.construireQG(): QG
 
 	return {
 		Modele = modele,
+		Cibles = cibles,
 		Boutique = comptoir,
 		ZoneDepart = zone,
 		Apparition = apparition,
@@ -333,55 +314,25 @@ function Carte.construireQG(): QG
 end
 
 -------------------------------------------------------------------------------
--- Bijouterie
+-- Lieu du casse : la rue commune (fourgon de police, avenue de fuite) + le bâtiment choisi
 -------------------------------------------------------------------------------
 
 local ORIGINE_BIJOUTERIE = Vector3.new(0, 0, 300)
 local LARGEUR_ROUTE = 44
 local Z_SORTIE = -900 -- fin de la route de fuite (en coordonnées de la bijouterie)
 
-local function vitrine(parent: Instance, position: Vector3): Model
-	local m = Instance.new("Model")
-	m.Name = "Vitrine"
-	local socle = bloc(
-		m,
-		"Socle",
-		Vector3.new(6, 3, 3),
-		CFrame.new(position + Vector3.new(0, SOL + 1.5, 0)),
-		Color3.fromRGB(60, 40, 30),
-		Enum.Material.Wood
-	)
-	local verre = bloc(
-		m,
-		"Verre",
-		Vector3.new(6, 2, 3),
-		CFrame.new(position + Vector3.new(0, SOL + 4, 0)),
-		Color3.fromRGB(200, 230, 255),
-		Enum.Material.Glass
-	)
-	verre.Transparency = 0.6
-	verre.CanQuery = false -- les gardes voient à travers
-	for i = -1, 1 do
-		local bijou = bloc(
-			m,
-			"Bijou",
-			Vector3.new(0.8, 0.8, 0.8),
-			CFrame.new(position + Vector3.new(i * 1.8, SOL + 3.5, 0)) * CFrame.Angles(0, math.rad(45), math.rad(45)),
-			if i == 0 then Color3.fromRGB(90, 220, 255) else Color3.fromRGB(255, 215, 80),
-			Enum.Material.Neon
-		)
-		bijou.CanCollide = false
-		bijou.CanQuery = false
-	end
-	m.PrimaryPart = socle
-	m.Parent = parent
-	return m
-end
+local BATIMENTS: { [string]: (Model, Outils.L) -> Outils.Batiment } = {
+	Bijouterie = require(script.Parent.Batiments.Bijouterie),
+	Banque = require(script.Parent.Batiments.Banque),
+	Musee = require(script.Parent.Batiments.Musee),
+	Casino = require(script.Parent.Batiments.Casino),
+	Train = require(script.Parent.Batiments.Train),
+}
 
-function Carte.construireBijouterie(): Plan
+function Carte.construireCasse(lieu: string): Plan
 	local o = ORIGINE_BIJOUTERIE
 	local modele = Instance.new("Model")
-	modele.Name = "Bijouterie"
+	modele.Name = "LieuDuCasse"
 
 	local function L(x: number, y: number, z: number): Vector3
 		return o + Vector3.new(x, y, z)
@@ -404,149 +355,6 @@ function Carte.construireBijouterie(): Plan
 		Color3.fromRGB(120, 120, 120),
 		Enum.Material.Concrete
 	)
-
-	-- Sol et toit du bâtiment
-	bloc(
-		modele,
-		"Sol",
-		Vector3.new(90, 1, 70),
-		CFrame.new(L(0, 0, 35)),
-		Color3.fromRGB(225, 220, 210),
-		Enum.Material.Marble
-	)
-	bloc(
-		modele,
-		"Toit",
-		Vector3.new(92, 1, 72),
-		CFrame.new(L(0, SOL + HAUTEUR_MUR + 0.5, 35)),
-		Color3.fromRGB(70, 70, 75),
-		Enum.Material.Concrete
-	)
-
-	-- Enseigne
-	local enseigne = bloc(
-		modele,
-		"Enseigne",
-		Vector3.new(30, 4, 0.5),
-		CFrame.lookAt(L(0, SOL + HAUTEUR_MUR - 1, -1), L(0, SOL + HAUTEUR_MUR - 1, -10)),
-		Color3.fromRGB(30, 20, 40)
-	)
-	texteSurface(enseigne, Enum.NormalId.Front, "BIJOUTERIE ÉCLAT", Color3.fromRGB(255, 210, 120))
-
-	-- Murs extérieurs : entrée principale devant, porte de service derrière
-	mur(modele, o, -45, 0, 45, 0, { { -5, 5 } })
-	mur(modele, o, -45, 70, 45, 70, { { 30, 36 } })
-	mur(modele, o, -45, 0, -45, 70)
-	mur(modele, o, 45, 0, 45, 70)
-	-- Murs intérieurs
-	mur(modele, o, -45, 40, 20, 40, { { -2, 4 } }) -- fond de la boutique
-	mur(modele, o, 20, 0, 20, 40, { { 17, 23 } }) -- salle de sécurité (porte côté boutique)
-	mur(modele, o, 20, 25, 45, 25) -- fond de la salle de sécurité
-	mur(modele, o, -45, 48, -15, 48, { { -33, -27 } }) -- salle du coffre
-	mur(modele, o, -15, 48, -15, 70)
-
-	-- Éclairage intérieur
-	local lumieres: { PointLight } = {}
-	for _, p in
-		{
-			L(-25, 0, 12),
-			L(0, 0, 12),
-			L(-25, 0, 30),
-			L(0, 0, 30),
-			L(32, 0, 12),
-			L(10, 0, 55),
-			L(35, 0, 40),
-			L(-30, 0, 60),
-		}
-	do
-		local plafonnier = bloc(
-			modele,
-			"Plafonnier",
-			Vector3.new(3, 0.3, 3),
-			CFrame.new(p + Vector3.new(0, SOL + HAUTEUR_MUR - 0.3, 0)),
-			Color3.fromRGB(255, 240, 210),
-			Enum.Material.Neon
-		)
-		plafonnier.CanQuery = false
-		local lumiere = Instance.new("PointLight")
-		lumiere.Range = 26
-		lumiere.Brightness = 1.2
-		lumiere.Color = Color3.fromRGB(255, 240, 210)
-		lumiere.Parent = plafonnier
-		table.insert(lumieres, lumiere)
-	end
-
-	-- Comptoir d'accueil
-	bloc(
-		modele,
-		"Comptoir",
-		Vector3.new(12, 3.5, 2),
-		CFrame.new(L(-12, SOL + 1.75, 6)),
-		Color3.fromRGB(90, 60, 40),
-		Enum.Material.Wood
-	)
-
-	-- Vitrines
-	local vitrines = {}
-	for _, p in { L(-35, 0, 14), L(-22, 0, 14), L(8, 0, 14), L(-35, 0, 30), L(-22, 0, 30), L(8, 0, 30) } do
-		table.insert(vitrines, vitrine(modele, p))
-	end
-
-	-- Salle de sécurité : bureau, écrans, terminal du hacker
-	bloc(
-		modele,
-		"Bureau",
-		Vector3.new(4, 3, 10),
-		CFrame.new(L(41, SOL + 1.5, 12)),
-		Color3.fromRGB(50, 50, 60),
-		Enum.Material.Metal
-	)
-	local ecrans = bloc(
-		modele,
-		"Ecrans",
-		Vector3.new(0.4, 5, 10),
-		CFrame.lookAt(L(44.2, SOL + 6, 12), L(0, SOL + 6, 12)),
-		Color3.fromRGB(20, 30, 40)
-	)
-	texteSurface(ecrans, Enum.NormalId.Front, "SÉCURITÉ", Color3.fromRGB(120, 200, 255))
-	local terminal = bloc(
-		modele,
-		"Terminal",
-		Vector3.new(1.5, 1.2, 2),
-		CFrame.new(L(40.5, SOL + 3.6, 12)),
-		Color3.fromRGB(80, 200, 255),
-		Enum.Material.Neon
-	)
-
-	-- Salle du coffre : porte blindée, clavier, piles d'or
-	local porteCoffre = bloc(
-		modele,
-		"PorteCoffre",
-		Vector3.new(6, HAUTEUR_PORTE, 1.6),
-		CFrame.new(L(-30, SOL + HAUTEUR_PORTE / 2, 48)),
-		Color3.fromRGB(110, 115, 125),
-		Enum.Material.DiamondPlate
-	)
-	local clavier = bloc(
-		modele,
-		"Clavier",
-		Vector3.new(1.2, 1.6, 0.3),
-		CFrame.new(L(-25.5, SOL + 4.5, 47.3)),
-		Color3.fromRGB(255, 80, 80),
-		Enum.Material.Neon
-	)
-	local pilesOr: { BasePart } = {}
-	for _, p in { L(-38, 0, 58), L(-28, 0, 58), L(-38, 0, 65), L(-22, 0, 65) } do
-		local pile = bloc(
-			modele,
-			"PileOr",
-			Vector3.new(3, 1.6, 2),
-			CFrame.new(p + Vector3.new(0, SOL + 0.8, 0)),
-			Color3.fromRGB(255, 200, 40),
-			Enum.Material.Foil
-		)
-		table.insert(pilesOr, pile)
-	end
 
 	-- Zone où se gare le van de l'équipe
 	local zoneFuite = bloc(
@@ -629,21 +437,6 @@ function Carte.construireBijouterie(): Plan
 			grille.Name = "PorteCage"
 			porteCellule = grille
 		end
-	end
-
-	-- Téléphones d'urgence : un civil qui en atteint un appelle la police
-	local telephones: { BasePart } = {}
-	for _, p in { L(-12, SOL + 4.1, 6), L(40, SOL + 4, 68.6) } do
-		local tel = bloc(
-			modele,
-			"Telephone",
-			Vector3.new(1.2, 1.2, 0.6),
-			CFrame.new(p),
-			Color3.fromRGB(200, 30, 30),
-			Enum.Material.Neon
-		)
-		tel.CanCollide = false
-		table.insert(telephones, tel)
 	end
 
 	-- Route de fuite : une avenue qui part de la rue vers la sortie de la ville
@@ -751,46 +544,6 @@ function Carte.construireBijouterie(): Plan
 	)
 	texteSurface(panneauSortie, Enum.NormalId.Front, "AUTOROUTE - SORTIE DE LA VILLE", Color3.new(1, 1, 1))
 
-	-- Rondes des gardes (dans l'ordre où on les ajoute quand l'équipe grandit)
-	local function route(points: { { number } }): { Vector3 }
-		local r = {}
-		for _, pt in points do
-			table.insert(r, L(pt[1], SOL, pt[2]))
-		end
-		return r
-	end
-	local routes = {
-		route({ { -40, 5 }, { 14, 5 }, { 14, 35 }, { -40, 35 } }), -- tour de la boutique
-		route({ { -10, 44 }, { 40, 44 }, { 40, 66 }, { -10, 66 } }), -- couloir arrière
-		route({ { -60, -12 }, { 60, -12 } }), -- devant, dans la rue
-		route({ { -40, 22 }, { 14, 22 } }), -- allée centrale
-		route({ { 24, 4 }, { 24, 21 } }), -- salle de sécurité
-		route({ { -41, 52 }, { -19, 52 } }), -- salle du coffre
-		route({ { -60, 82 }, { 60, 82 } }), -- derrière le bâtiment
-		route({ { -60, -12 }, { -60, 82 } }), -- côté gauche
-	}
-
-	-- Trajets des civils (agents d'entretien de nuit)
-	local routesCivils = {
-		route({ { -40, 20 }, { -28, 22 }, { -10, 22 }, { -28, 37 } }),
-		route({ { 0, 55 }, { 35, 55 }, { 35, 62 }, { 0, 62 } }),
-	}
-
-	-- Caméras : position au plafond et point visé au centre de leur balayage
-	local function camera(x: number, z: number, cx: number, cz: number)
-		return { Position = L(x, SOL + 12, z), Cible = L(cx, SOL + 1, cz) }
-	end
-	local cameras = {
-		camera(-44, 1, 0, 25), -- boutique, coin avant gauche
-		camera(44, 41, 5, 60), -- couloir arrière
-		camera(-44, 69, -25, 50), -- coffre
-		camera(19, 1, -25, 25), -- boutique, coin avant droit
-		camera(44, 24, 25, 5), -- salle de sécurité
-		camera(-44, 39, 0, 15), -- boutique, fond
-		camera(-14, 69, 25, 45), -- couloir arrière, autre angle
-		camera(0, -1.2, 0, -30), -- façade
-	}
-
 	-- Points d'arrivée de l'équipe (dans la rue, côté gauche)
 	local departs = {}
 	for i = 0, 7 do
@@ -798,25 +551,29 @@ function Carte.construireBijouterie(): Plan
 		table.insert(departs, CFrame.lookAt(p, L(0, SOL + 3, 0)))
 	end
 
-	local decor = Decor.bijouterie(modele, L, SOL, HAUTEUR_MUR)
+	local construire = BATIMENTS[lieu] or BATIMENTS.Bijouterie
+	local b = construire(modele, L)
+	Decor.rue(modele, L, not b.SansVoisins)
 
 	modele.Parent = Workspace
 
 	return {
 		Modele = modele,
 		Origine = o,
-		AlarmesMurales = decor.AlarmesMurales,
-		Trappe = decor.Trappe,
-		Grille = decor.Grille,
-		SortieTrappe = decor.SortieTrappe,
-		SortieGrille = decor.SortieGrille,
-		Routes = routes,
-		Cameras = cameras,
-		Vitrines = vitrines,
-		PorteCoffre = porteCoffre,
-		Clavier = clavier,
-		Terminal = terminal,
-		PilesOr = pilesOr,
+		Nom = b.Nom,
+		Objectifs = b.Objectifs,
+		AlarmesMurales = b.AlarmesMurales,
+		Trappe = b.Trappe,
+		Grille = b.Grille,
+		SortieTrappe = b.SortieTrappe,
+		SortieGrille = b.SortieGrille,
+		Routes = b.Routes,
+		Cameras = b.Cameras,
+		Vitrines = b.Vitrines,
+		PorteCoffre = b.PorteCoffre,
+		Clavier = b.Clavier,
+		Terminal = b.Terminal,
+		PilesOr = b.PilesOr,
 		ZoneFuite = zoneFuite,
 		ParkingVan = CFrame.new(L(30, SOL, -24)),
 		DepartVan = CFrame.new(L(0, SOL, -420)),
@@ -830,16 +587,22 @@ function Carte.construireBijouterie(): Plan
 			return rue or route
 		end,
 		Departs = departs,
-		Lumieres = lumieres,
+		Lumieres = b.Lumieres,
 		Cellule = CFrame.new(centreCage + Vector3.new(0, 3, 0)),
 		PorteCellule = porteCellule,
 		SortieCellule = CFrame.new(centreCage + Vector3.new(9, 3, 0)),
-		RoutesCivils = routesCivils,
-		Telephones = telephones,
-		estDansLeBatiment = function(position: Vector3): boolean
-			local rel = position - o
-			return rel.X > -45 and rel.X < 45 and rel.Z > 0 and rel.Z < 70 and rel.Y < SOL + HAUTEUR_MUR
-		end,
+		RoutesCivils = b.RoutesCivils,
+		NbCivils = b.NbCivils,
+		Telephones = b.Telephones,
+		estDansLeBatiment = b.estDansLeBatiment,
+		Lasers = b.Lasers,
+		Disjoncteur = b.Disjoncteur,
+		MachinesASous = b.MachinesASous,
+		Perceuse = b.Perceuse,
+		DepartTrain = b.DepartTrain,
+		Train = b.Train,
+		Quai = b.Quai,
+		GardesBonus = b.GardesBonus,
 	}
 end
 

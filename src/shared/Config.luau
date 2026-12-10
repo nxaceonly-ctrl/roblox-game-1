@@ -4,7 +4,7 @@
 
 local Config = {
 	GameName = "Opération Minuit", -- nom de travail, pas encore définitif
-	Version = "0.8.0",
+	Version = "0.9.0",
 
 	-- Équipe
 	MinJoueurs = 3,
@@ -87,6 +87,8 @@ local Config = {
 		Verre = "",
 		Explosion = "",
 		Pluie = "",
+		Jackpot = "",
+		Perceuse = "",
 	},
 
 	-- Rôles
@@ -99,6 +101,32 @@ local Config = {
 	ValeurBijoux = 2000,
 	ValeurOr = 5000,
 	BonusSilencieux = 0.25, -- +25 % si l'alarme n'a jamais atteint Alerte
+
+	-- Lieux de casse (lot 6)
+	Perceuse = { -- banque : perçage de la salle forte après le bon code
+		Duree = 45, -- secondes de perçage effectif
+		BlocageMin = 10, -- la perceuse se bloque toutes les 10 à 18 s
+		BlocageMax = 18,
+		Relance = 3, -- secondes pour la relancer
+		BruitParSeconde = 0.4, -- alarme ajoutée pendant qu'elle tourne
+	},
+	Lasers = { -- musée
+		Alarme = 45, -- alarme ajoutée quand on traverse un laser
+		Coupure = 75, -- secondes de lasers coupés après le disjoncteur
+		Recharge = 20, -- délai avant de pouvoir recouper
+	},
+	Lourd = { -- tableaux du musée : on les porte à deux
+		DistanceAide = 10, -- un coéquipier à moins de 10 studs aide à porter
+		MalusSeul = 0.65, -- -65 % de vitesse si on le porte seul
+	},
+	Jackpot = { -- casino : diversion
+		Rayon = 80, -- les gardes en ronde dans ce rayon viennent voir
+		Duree = 6,
+	},
+	Train = {
+		Depart = 6 * 60, -- secondes avant que le train reparte
+		Avertissement = 60,
+	},
 }
 
 return table.freeze(Config)

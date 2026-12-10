@@ -1,5 +1,5 @@
 --!strict
--- Décor de la bijouterie et de sa rue : tout ce qui rend le lieu vivant mais ne sert pas
+-- Décor de la bijouterie (intérieur, façade, toit) et de la rue commune à tous les lieux : tout ce qui rend le lieu vivant mais ne sert pas
 -- directement au gameplay (colonnes, lustres, plantes, bâtiments voisins, flaques...).
 -- Contient aussi l'accès par le toit : échelle, trappe et conduit d'aération.
 
@@ -450,11 +450,29 @@ function Decor.bijouterie(modele: Model, L: (number, number, number) -> Vector3,
 			Enum.Material.Foil
 		)
 	end
+	return {
+		AlarmesMurales = alarmes,
+		Trappe = trappe,
+		Grille = grille,
+		SortieTrappe = CFrame.new(L(10, sol + 3, 58)),
+		SortieGrille = CFrame.new(L(10, toitY + 3.5, 62)),
+	}
+end
+
+-- Décor de la rue, commun à tous les lieux : bâtiments voisins, lampadaires, feu, voitures, flaques.
+function Decor.rue(modele: Model, L: (number, number, number) -> Vector3, avecVoisins: boolean)
+	local dossier = Instance.new("Folder")
+	dossier.Name = "DecorRue"
+	dossier.Parent = modele
+
 	-- Bâtiments voisins avec enseignes néon
 	local voisins = {
 		{ X = -86, Couleur = Color3.fromRGB(70, 55, 60), Texte = "CAFÉ LUNA", Neon = Color3.fromRGB(255, 120, 200) },
 		{ X = 82, Couleur = Color3.fromRGB(55, 65, 70), Texte = "PHARMACIE +", Neon = Color3.fromRGB(80, 255, 120) },
 	}
+	if not avecVoisins then
+		voisins = {}
+	end
 	for _, v in voisins do
 		local batiment =
 			bloc(dossier, "Voisin", Vector3.new(36, 26, 60), CFrame.new(L(v.X, 13, 35)), v.Couleur, Enum.Material.Brick)
@@ -551,14 +569,6 @@ function Decor.bijouterie(modele: Model, L: (number, number, number) -> Vector3,
 		flaque.Reflectance = 0.6
 		flaque.Transparency = 0.2
 	end
-
-	return {
-		AlarmesMurales = alarmes,
-		Trappe = trappe,
-		Grille = grille,
-		SortieTrappe = CFrame.new(L(10, sol + 3, 58)),
-		SortieGrille = CFrame.new(L(10, toitY + 3.5, 62)),
-	}
 end
 
 return Decor

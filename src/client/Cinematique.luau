@@ -90,7 +90,7 @@ function Cinematique.demarrer()
 		end
 		gui.Enabled = true
 		local nb = etat:GetAttribute("NbJoueursCasse") or 0
-		sousTitre.Text = `Bijouterie Éclat  ·  minuit  ·  équipe de {nb}`
+		sousTitre.Text = `{etat:GetAttribute("NomLieu") or "Bijouterie Éclat"}  ·  minuit  ·  équipe de {nb}`
 		local info = TweenInfo.new(0.8)
 		TweenService:Create(haut, info, { Size = UDim2.new(1, 0, 0.12, 0) }):Play()
 		TweenService:Create(bas, info, { Size = UDim2.new(1, 0, 0.12, 0) }):Play()

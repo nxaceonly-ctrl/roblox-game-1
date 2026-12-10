@@ -412,6 +412,21 @@ function Gardes.creer(routes: { { Vector3 } }, nombre: number, parent: Instance)
 	)
 end
 
+-- Diversion (jackpot d'une machine à sous...) : les gardes en ronde dans le rayon viennent voir.
+-- Renvoie le nombre de gardes attirés.
+function Gardes.attirer(position: Vector3, rayon: number): number
+	local n = 0
+	for _, g in liste do
+		if (g.Etat == "Ronde" or g.Etat == "Retour") and distancePlate(g.Agent.Position, position) <= rayon then
+			g.DernierePosition = position
+			g.SansVoir = 0
+			changerEtat(g, "Enquete")
+			n += 1
+		end
+	end
+	return n
+end
+
 function Gardes.detruire()
 	for _, g in liste do
 		lacherCorps(g)

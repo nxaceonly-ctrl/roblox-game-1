@@ -197,7 +197,10 @@ function Minimap.demarrer()
 				placerForme(f)
 			end
 		end
-		titre.Text = if phase == "Fuite" then "FUITE" else "BIJOUTERIE"
+		local nomLieu = etat:GetAttribute("NomLieu")
+		titre.Text = if phase == "Fuite"
+			then "FUITE"
+			else string.upper(if typeof(nomLieu) == "string" then nomLieu else "")
 
 		local centre = racine.Position
 		toile.Position = UDim2.fromOffset(TAILLE / 2 - centre.X * echelle, TAILLE / 2 - centre.Z * echelle)

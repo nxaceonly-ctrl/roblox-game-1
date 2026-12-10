@@ -381,7 +381,8 @@ function Interface.demarrer()
 		if phase == "Lobby" then
 			local sur = etat:GetAttribute("SurZone") or 0
 			local requis = etat:GetAttribute("Requis") or 3
-			central.Text = `Montez sur la zone verte pour partir en mission ({sur}/{requis})`
+			central.Text =
+				`Cible : {etat:GetAttribute("NomLieu") or "?"}  ·  zone verte pour partir ({sur}/{requis})\n<font size="16">Changez de cible au tableau du fond, achetez au comptoir de droite</font>`
 			codeConnu = nil
 		elseif phase == "Decompte" then
 			central.Text = `Départ dans {etat:GetAttribute("Decompte")} s...`
@@ -434,6 +435,19 @@ function Interface.demarrer()
 		end
 		if etat:GetAttribute("CamerasCoupees") then
 			table.insert(lignes, `<font color="#50c8ff">Caméras coupées</font>`)
+		end
+		local lasers = etat:GetAttribute("LasersCoupes") or -1
+		if lasers > 0 then
+			table.insert(lignes, `<font color="#78ff8c">Lasers coupés : {lasers} s</font>`)
+		end
+		local train = etat:GetAttribute("TempsTrain") or -1
+		if train > 0 then
+			table.insert(
+				lignes,
+				`<font color="#ffaa50"><b>Le train repart dans {string.format("%d:%02d", train // 60, train % 60)}</b></font>`
+			)
+		elseif train == 0 then
+			table.insert(lignes, `<font color="#ff7850">Le train est parti</font>`)
 		end
 		statut.Text = table.concat(lignes, "\n")
 		local objectif = etat:GetAttribute("Objectif")

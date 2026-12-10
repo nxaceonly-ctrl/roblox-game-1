@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Difficulte = require(ReplicatedStorage.Shared.Difficulte)
+local Lieux = require(ReplicatedStorage.Shared.Lieux)
 local Roles = require(ReplicatedStorage.Shared.Roles)
 local Alarme = require(script.Parent.Alarme)
 local Aterre = require(script.Parent.Aterre)
@@ -18,6 +19,7 @@ local Carte = require(script.Parent.Carte)
 local Civils = require(script.Parent.Civils)
 local Deplacement = require(script.Parent.Deplacement)
 local Gardes = require(script.Parent.Gardes)
+local Mecaniques = require(script.Parent.Mecaniques)
 local Police = require(script.Parent.Police)
 local Poses = require(script.Parent.Poses)
 local Progression = require(script.Parent.Progression)
@@ -253,6 +255,7 @@ local function terminer(reussi: boolean, raison: string)
 	Aterre.arreter()
 	Butin.arreter()
 	Capacites.arreter()
+	Mecaniques.arreter()
 	if plan then
 		plan.Modele:Destroy()
 		plan = nil
@@ -483,6 +486,7 @@ local function chaqueFrame(dt: number)
 	Civils.mettreAJour(dt, cibles)
 	Cameras.mettreAJour(dt, cibles, Gardes.corps())
 	Alarme.mettreAJour(dt)
+	Mecaniques.mettreAJour(dt, tempsCasse)
 	if Alarme.niveau() ~= "Calme" then
 		suspicionAtteinte = true
 	end
@@ -560,7 +564,8 @@ local function lancerCasse(equipe: { Player })
 	end
 
 	local code = string.format("%04d", math.random(0, 9999))
-	local p = Carte.construireBijouterie()
+	local lieu = Reseau.lire("Lieu")
+	local p = Carte.construireCasse(if typeof(lieu) == "string" then lieu else "Bijouterie")
 	plan = p
 
 	Alarme.reinitialiser()
@@ -577,8 +582,8 @@ local function lancerCasse(equipe: { Player })
 			return participants
 		end,
 	})
-	Gardes.creer(p.Routes, niveau.Gardes, p.Modele)
-	Civils.creer(p.RoutesCivils, if nb >= 5 then 2 else 1, p.Telephones, p.Modele)
+	Gardes.creer(p.Routes, niveau.Gardes + p.GardesBonus, p.Modele)
+	Civils.creer(p.RoutesCivils, p.NbCivils + (if nb >= 5 then 1 else 0), p.Telephones, p.Modele)
 	Cameras.creer(p.Cameras, niveau.Cameras, p.Modele)
 	Capacites.demarrer(p.Terminal, code)
 	-- Accès par le toit : trappe d'aération <-> grille du couloir arrière
@@ -627,16 +632,20 @@ local function lancerCasse(equipe: { Player })
 		QuandFuite = function(declencheur: Player)
 			demarrerFuite(declencheur)
 		end,
+		Perceuse = p.Perceuse,
 	})
+	Mecaniques.demarrer(p, function()
+		return participants
+	end)
 
-	local objectif = {
-		"1. Le hacker pirate le terminal (salle de sécurité, à gauche en entrant)",
-		"2. Le voleur casse les vitrines et ouvre le coffre (au fond à droite)",
-		"3. Déposez les sacs à l'arrière du van (zone bleue)",
+	local objectif = table.clone(p.Objectifs)
+	table.insert(
+		objectif,
 		if aUnChauffeur
-			then "4. Tout le monde au van : le chauffeur démarre (R) et conduit"
-			else "4. Tout le monde au van, puis « Partir » (R) : tu conduis",
-	}
+			then "Fin : tout le monde au van, le chauffeur démarre (R) et conduit"
+			else "Fin : tout le monde au van, puis « Partir » (R) : tu conduis"
+	)
+	Reseau.definir("NomLieu", p.Nom)
 	Reseau.definir("Objectif", table.concat(objectif, "\n"))
 	Reseau.definir("NbJoueursCasse", nb)
 	Reseau.definir("TempsPolice", -1)
@@ -672,7 +681,7 @@ local function boucleQG()
 		Reseau.definir("SurZone", #sur)
 		Reseau.definir("Requis", requis)
 		qg.Panneau.Text =
-			`OPÉRATION MINUIT\nMontez sur la zone verte pour partir en mission\n{#sur} / {requis} joueur{if requis
+			`OPÉRATION MINUIT · {Lieux.trouver(Reseau.lire("Lieu")).Nom}\nMontez sur la zone verte pour partir en mission\n{#sur} / {requis} joueur{if requis
 					> 1
 				then "s"
 				else ""} minimum`
@@ -737,6 +746,40 @@ function Partie.demarrer()
 	Poses.demarrer()
 	qg = Carte.construireQG()
 	Progression.demarrer(qg.Boutique)
+
+	-- Tableau des cibles : n'importe qui choisit le prochain casse, au QG
+	local function surlignerCible()
+		local choisi = Reseau.lire("Lieu")
+		for _, c in qg.Cibles do
+			local lieu = Lieux.trouver(c.Id)
+			c.Cadre.Color = if c.Id == choisi then lieu.Couleur else Color3.fromRGB(70, 70, 80)
+		end
+	end
+	for _, c in qg.Cibles do
+		local lieu = Lieux.trouver(c.Id)
+		local invite = Instance.new("ProximityPrompt")
+		invite.ActionText = "Choisir ce casse"
+		invite.ObjectText = lieu.Nom
+		invite.HoldDuration = 0.5
+		invite.MaxActivationDistance = 12
+		invite.RequiresLineOfSight = false
+		invite.Parent = c.Panneau
+		invite.Triggered:Connect(function(joueur)
+			local phase = Reseau.lire("Phase")
+			if phase ~= "Lobby" and phase ~= "Decompte" then
+				Reseau.notifier(joueur, "Une mission est déjà en cours.")
+				return
+			end
+			if Reseau.lire("Lieu") == lieu.Id then
+				return
+			end
+			Reseau.definir("Lieu", lieu.Id)
+			Reseau.definir("NomLieu", lieu.Nom)
+			surlignerCible()
+			Reseau.notifierTous(`{joueur.DisplayName} a choisi la cible : {lieu.Nom}`, lieu.Couleur)
+		end)
+	end
+	surlignerCible()
 	Players.PlayerAdded:Connect(nouveauJoueur)
 	for _, j in Players:GetPlayers() do
 		nouveauJoueur(j)
