@@ -1,0 +1,141 @@
+--!strict
+-- Sauvegarde de la partie avec le DataStore de Roblox.
+-- Dans Studio, il faut activer « Accès aux services API » (Paramètres du jeu > Sécurité)
+-- pour que la sauvegarde marche. Sans ça, la partie démarre quand même, sans sauvegarde.
+
+local DataStoreService = game:GetService("DataStoreService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Catalogue = require(ReplicatedStorage.Shared.Catalogue)
+
+export type Video = {
+	Titre: string,
+	Format: string,
+	Etoiles: number,
+	Buzz: boolean,
+	VuesJour1: number, -- vues prévues pour la première nuit
+	Age: number, -- nombre de nuits déjà passées
+	VuesTotales: number,
+	Jour: number, -- jour de publication
+}
+
+export type Commande = {
+	Id: string,
+	JourLivraison: number,
+}
+
+export type Partie = {
+	Version: number,
+	Argent: number,
+	Abonnes: number,
+	VuesTotales: number,
+	Jour: number,
+	Heure: number,
+	Energie: number,
+	Possedes: { string }, -- objets installés dans l'appart
+	Commandes: { Commande }, -- payées, pas encore livrées
+	Cartons: { string }, -- livrés devant la porte, pas encore ouverts
+	Videos: { Video }, -- vidéos qui font encore des vues
+	NombreVideos: number,
+	IntroVue: boolean,
+	Tuto: number, -- étape du tutoriel
+	MeilleureVideo: number,
+}
+
+local Donnees = {}
+
+function Donnees.Nouvelle(): Partie
+	return {
+		Version = 1,
+		Argent = Config.ArgentDeDepart,
+		Abonnes = 0,
+		VuesTotales = 0,
+		Jour = 1,
+		Heure = Config.HeureReveil,
+		Energie = Config.EnergieMax,
+		Possedes = Catalogue.ObjetsDeDepart(),
+		Commandes = {},
+		Cartons = {},
+		Videos = {},
+		NombreVideos = 0,
+		IntroVue = false,
+		Tuto = 1,
+		MeilleureVideo = 0,
+	}
+end
+
+-- Complète une sauvegarde ancienne avec les champs ajoutés depuis
+local function completer(brute: any): Partie
+	local partie: any = Donnees.Nouvelle()
+	if type(brute) == "table" then
+		for cle, valeur in brute do
+			if partie[cle] ~= nil and type(partie[cle]) == type(valeur) then
+				partie[cle] = valeur
+			end
+		end
+	end
+	-- Ne garder que des objets qui existent encore dans le catalogue
+	local valides = {}
+	for _, id in partie.Possedes do
+		if Catalogue.Obtenir(id) and not table.find(valides, id) then
+			table.insert(valides, id)
+		end
+	end
+	partie.Possedes = valides
+	return partie
+end
+
+local store: DataStore? = nil
+do
+	local ok, resultat = pcall(function()
+		return DataStoreService:GetDataStore(Config.NomDataStore)
+	end)
+	if ok then
+		store = resultat
+	else
+		warn("[Sauvegarde] DataStore indisponible, la partie ne sera pas sauvegardée :", resultat)
+	end
+end
+
+local function cle(userId: number): string
+	return "joueur_" .. tostring(userId)
+end
+
+-- Renvoie la partie du joueur, et si elle peut être sauvegardée sans risque
+function Donnees.Charger(userId: number): (Partie, boolean)
+	if not store then
+		return Donnees.Nouvelle(), false
+	end
+	for essai = 1, 3 do
+		local ok, resultat = pcall(function()
+			return (store :: DataStore):GetAsync(cle(userId))
+		end)
+		if ok then
+			return completer(resultat), true
+		end
+		warn(`[Sauvegarde] Échec du chargement (essai {essai}) :`, resultat)
+		task.wait(1 + essai)
+	end
+	-- On ne sauvegarde pas pour ne pas écraser une vraie sauvegarde par une partie vide
+	return Donnees.Nouvelle(), false
+end
+
+function Donnees.Sauvegarder(userId: number, partie: Partie): boolean
+	if not store then
+		return false
+	end
+	for essai = 1, 3 do
+		local ok, erreur = pcall(function()
+			(store :: DataStore):SetAsync(cle(userId), partie)
+		end)
+		if ok then
+			return true
+		end
+		warn(`[Sauvegarde] Échec de la sauvegarde (essai {essai}) :`, erreur)
+		task.wait(1 + essai)
+	end
+	return false
+end
+
+return Donnees

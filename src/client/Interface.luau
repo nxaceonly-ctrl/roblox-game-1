@@ -1,0 +1,461 @@
+--!strict
+-- L'interface : barre d'infos, objectif du moment, notifications, rapport du matin, lettre.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Niveaux = require(ReplicatedStorage.Shared.Niveaux)
+
+local joueur = Players.LocalPlayer
+
+export type EtatClient = {
+	Argent: number,
+	Abonnes: number,
+	VuesTotales: number,
+	Niveau: number,
+	TitreNiveau: string,
+	Progression: number,
+	Jour: number,
+	Heure: number,
+	Energie: number,
+	EnergieMax: number,
+	Gammes: { [string]: number },
+	Cartons: number,
+	Commandes: number,
+	Tuto: number,
+	IntroVue: boolean,
+	NombreVideos: number,
+	Videos: { { Titre: string, Etoiles: number, Vues: number, Buzz: boolean } },
+}
+
+local COULEURS = {
+	Fond = Color3.fromRGB(14, 11, 31),
+	Carte = Color3.fromRGB(28, 23, 54),
+	Texte = Color3.fromRGB(255, 255, 255),
+	Doux = Color3.fromRGB(169, 163, 201),
+	Rouge = Color3.fromRGB(255, 59, 92),
+	Violet = Color3.fromRGB(139, 108, 255),
+	Turquoise = Color3.fromRGB(46, 211, 183),
+	Or = Color3.fromRGB(255, 200, 69),
+	Orange = Color3.fromRGB(255, 138, 61),
+}
+
+local Interface = {}
+Interface.Couleurs = COULEURS
+
+local ecran: ScreenGui
+local labels: { [string]: TextLabel } = {}
+local barreNiveau: Frame
+local barreEnergie: Frame
+local objectifTexte: TextLabel
+local pileNotifs: Frame
+local fondu: Frame
+
+-- ---------------------------------------------------------------- outils
+
+local function coins(parent: GuiObject, rayon: number?)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, rayon or 10)
+	c.Parent = parent
+end
+
+local function cadre(nom: string, taille: UDim2, position: UDim2, parent: Instance, couleur: Color3?): Frame
+	local f = Instance.new("Frame")
+	f.Name = nom
+	f.Size = taille
+	f.Position = position
+	f.BackgroundColor3 = couleur or COULEURS.Carte
+	f.BorderSizePixel = 0
+	f.Parent = parent
+	coins(f)
+	return f
+end
+
+local function texte(
+	nom: string,
+	contenu: string,
+	taille: UDim2,
+	position: UDim2,
+	parent: Instance,
+	police: number?,
+	couleur: Color3?
+): TextLabel
+	local t = Instance.new("TextLabel")
+	t.Name = nom
+	t.Text = contenu
+	t.Size = taille
+	t.Position = position
+	t.BackgroundTransparency = 1
+	t.TextColor3 = couleur or COULEURS.Texte
+	t.Font = Enum.Font.GothamMedium
+	t.TextSize = police or 16
+	t.TextXAlignment = Enum.TextXAlignment.Left
+	t.TextYAlignment = Enum.TextYAlignment.Center
+	t.TextWrapped = true
+	t.RichText = true
+	t.Parent = parent
+	return t
+end
+
+local function bouton(contenu: string, taille: UDim2, position: UDim2, parent: Instance, couleur: Color3?): TextButton
+	local b = Instance.new("TextButton")
+	b.Text = contenu
+	b.Size = taille
+	b.Position = position
+	b.BackgroundColor3 = couleur or COULEURS.Rouge
+	b.TextColor3 = COULEURS.Texte
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 18
+	b.AutoButtonColor = true
+	b.BorderSizePixel = 0
+	b.Parent = parent
+	coins(b, 8)
+	return b
+end
+
+Interface.Cadre = cadre
+Interface.Texte = texte
+Interface.Bouton = bouton
+Interface.Coins = coins
+
+local function formatNombre(n: number): string
+	n = math.floor(n)
+	if n >= 1000000 then
+		return (string.format("%.1f M", n / 1000000):gsub("%.0 M", " M"))
+	elseif n >= 10000 then
+		return string.format("%d k", math.floor(n / 1000))
+	elseif n >= 1000 then
+		return (string.format("%.1f k", n / 1000):gsub("%.0 k", " k"))
+	end
+	return tostring(n)
+end
+Interface.FormatNombre = formatNombre
+
+local function formatHeure(h: number): string
+	local heures = math.floor(h)
+	local minutes = math.floor((h - heures) * 60 + 0.5)
+	return string.format("%dh%02d", heures, minutes)
+end
+
+-- ---------------------------------------------------------------- création
+
+function Interface.Creer(): ScreenGui
+	ecran = Instance.new("ScreenGui")
+	ecran.Name = "ZeroAbonne"
+	ecran.ResetOnSpawn = false
+	ecran.IgnoreGuiInset = true
+	ecran.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	ecran.Parent = joueur:WaitForChild("PlayerGui")
+
+	-- Barre d'infos en haut à gauche
+	local infos = cadre("Infos", UDim2.fromOffset(300, 196), UDim2.fromOffset(16, 56), ecran)
+	infos.BackgroundTransparency = 0.08
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 14)
+	pad.PaddingRight = UDim.new(0, 14)
+	pad.PaddingTop = UDim.new(0, 10)
+	pad.Parent = infos
+
+	labels.Jour = texte("Jour", "Jour 1 · 8h00", UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 0), infos, 18)
+	labels.Jour.Font = Enum.Font.GothamBold
+	labels.Abonnes =
+		texte("Abonnes", "0 abonné", UDim2.new(1, 0, 0, 30), UDim2.fromOffset(0, 26), infos, 26, COULEURS.Rouge)
+	labels.Abonnes.Font = Enum.Font.GothamBlack
+	labels.Niveau = texte(
+		"Niveau",
+		"Niveau 1 · Débutant",
+		UDim2.new(1, 0, 0, 18),
+		UDim2.fromOffset(0, 60),
+		infos,
+		14,
+		COULEURS.Or
+	)
+
+	local fondNiveau = cadre("FondNiveau", UDim2.new(1, 0, 0, 8), UDim2.fromOffset(0, 82), infos, COULEURS.Fond)
+	barreNiveau = cadre("BarreNiveau", UDim2.fromScale(0, 1), UDim2.fromScale(0, 0), fondNiveau, COULEURS.Or)
+
+	labels.Argent =
+		texte("Argent", "300 €", UDim2.new(1, 0, 0, 24), UDim2.fromOffset(0, 98), infos, 20, COULEURS.Turquoise)
+	labels.Argent.Font = Enum.Font.GothamBold
+	labels.Energie = texte(
+		"Energie",
+		"Énergie 100 / 100",
+		UDim2.new(1, 0, 0, 18),
+		UDim2.fromOffset(0, 128),
+		infos,
+		14,
+		COULEURS.Doux
+	)
+	local fondEnergie = cadre("FondEnergie", UDim2.new(1, 0, 0, 8), UDim2.fromOffset(0, 150), infos, COULEURS.Fond)
+	barreEnergie = cadre("BarreEnergie", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), fondEnergie, COULEURS.Violet)
+	labels.Colis = texte("Colis", "", UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 164), infos, 13, COULEURS.Orange)
+
+	-- Objectif en haut à droite
+	local objectif = cadre("Objectif", UDim2.fromOffset(320, 84), UDim2.new(1, -336, 0, 56), ecran)
+	objectif.BackgroundTransparency = 0.08
+	texte("Titre", "OBJECTIF", UDim2.new(1, -28, 0, 18), UDim2.fromOffset(14, 8), objectif, 13, COULEURS.Rouge).Font =
+		Enum.Font.GothamBold
+	objectifTexte = texte("Texte", "", UDim2.new(1, -28, 0, 50), UDim2.fromOffset(14, 28), objectif, 15)
+	objectifTexte.TextYAlignment = Enum.TextYAlignment.Top
+
+	-- Notifications en bas au centre
+	pileNotifs = Instance.new("Frame")
+	pileNotifs.Name = "Notifs"
+	pileNotifs.BackgroundTransparency = 1
+	pileNotifs.Size = UDim2.fromOffset(560, 300)
+	pileNotifs.AnchorPoint = Vector2.new(0.5, 1)
+	pileNotifs.Position = UDim2.new(0.5, 0, 1, -110)
+	pileNotifs.Parent = ecran
+	local liste = Instance.new("UIListLayout")
+	liste.VerticalAlignment = Enum.VerticalAlignment.Bottom
+	liste.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	liste.Padding = UDim.new(0, 8)
+	liste.SortOrder = Enum.SortOrder.LayoutOrder
+	liste.Parent = pileNotifs
+
+	-- Écran noir (sommeil, intro)
+	fondu = Instance.new("Frame")
+	fondu.Name = "Fondu"
+	fondu.Size = UDim2.fromScale(1, 1)
+	fondu.BackgroundColor3 = Color3.new(0, 0, 0)
+	fondu.BackgroundTransparency = 1
+	fondu.ZIndex = 50
+	fondu.Parent = ecran
+
+	return ecran
+end
+
+function Interface.Ecran(): ScreenGui
+	return ecran
+end
+
+-- ---------------------------------------------------------------- mises à jour
+
+local OBJECTIFS = {
+	"Filme ta première vidéo : va au bureau du coin setup.",
+	"Va dormir dans ton lit pour voir combien de vues elle fait.",
+	"Traverse la rue et achète quelque chose au magasin d'en face.",
+	"Va dormir : ta commande arrive demain matin devant ta porte.",
+	"Ouvre le carton devant ta porte.",
+	"Atteins 50 abonnés pour passer au niveau 2.",
+}
+
+function Interface.MettreAJour(etat: EtatClient)
+	labels.Jour.Text = `Jour {etat.Jour} · {formatHeure(etat.Heure)}`
+	labels.Abonnes.Text = if etat.Abonnes <= 1
+		then `{etat.Abonnes} abonné`
+		else `{formatNombre(etat.Abonnes)} abonnés`
+	labels.Niveau.Text = `Niveau {etat.Niveau} · {etat.TitreNiveau}`
+	labels.Argent.Text = `{formatNombre(etat.Argent)} €`
+	labels.Energie.Text = `Énergie {math.floor(etat.Energie)} / {etat.EnergieMax}`
+	local morceaux = {}
+	if etat.Cartons > 0 then
+		table.insert(morceaux, `{etat.Cartons} carton(s) devant la porte`)
+	end
+	if etat.Commandes > 0 then
+		table.insert(morceaux, `{etat.Commandes} livré(s) demain`)
+	end
+	labels.Colis.Text = table.concat(morceaux, " · ")
+
+	TweenService:Create(barreNiveau, TweenInfo.new(0.5), { Size = UDim2.fromScale(etat.Progression, 1) }):Play()
+	TweenService:Create(
+		barreEnergie,
+		TweenInfo.new(0.5),
+		{ Size = UDim2.fromScale(math.clamp(etat.Energie / etat.EnergieMax, 0, 1), 1) }
+	):Play()
+
+	if etat.Tuto <= #OBJECTIFS then
+		objectifTexte.Text = OBJECTIFS[etat.Tuto]
+	else
+		local suivant = Niveaux.Suivant(etat.Niveau)
+		objectifTexte.Text = if suivant
+			then `Atteins {formatNombre(suivant.Abonnes)} abonnés pour le niveau {suivant.Numero} : {suivant.Debloque}.`
+			else "Tu es une légende. Continue de battre tes records !"
+	end
+end
+
+-- ---------------------------------------------------------------- notifications
+
+local COULEUR_NOTIF: { [string]: Color3 } = {
+	info = COULEURS.Violet,
+	erreur = COULEURS.Rouge,
+	video = COULEURS.Rouge,
+	achat = COULEURS.Or,
+	argent = COULEURS.Turquoise,
+	carton = COULEURS.Orange,
+}
+
+local ordre = 0
+function Interface.Notifier(message: string, genre: string)
+	ordre += 1
+	local carte = cadre("Notif", UDim2.fromOffset(540, 0), UDim2.fromOffset(0, 0), pileNotifs)
+	carte.AutomaticSize = Enum.AutomaticSize.Y
+	carte.LayoutOrder = ordre
+	local trait = Instance.new("UIStroke")
+	trait.Color = COULEUR_NOTIF[genre] or COULEURS.Violet
+	trait.Thickness = 2
+	trait.Parent = carte
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 14)
+	pad.PaddingRight = UDim.new(0, 14)
+	pad.PaddingTop = UDim.new(0, 10)
+	pad.PaddingBottom = UDim.new(0, 10)
+	pad.Parent = carte
+	local t = texte("Message", message, UDim2.fromScale(1, 0), UDim2.fromOffset(0, 0), carte, 16)
+	t.AutomaticSize = Enum.AutomaticSize.Y
+	t.TextXAlignment = Enum.TextXAlignment.Center
+
+	task.delay(5, function()
+		if carte.Parent then
+			TweenService:Create(carte, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
+			TweenService:Create(t, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
+			TweenService:Create(trait, TweenInfo.new(0.4), { Transparency = 1 }):Play()
+			task.wait(0.45)
+			carte:Destroy()
+		end
+	end)
+end
+
+-- ---------------------------------------------------------------- fondu
+
+function Interface.Fondu(versNoir: boolean, duree: number?)
+	local tween =
+		TweenService:Create(fondu, TweenInfo.new(duree or 1), { BackgroundTransparency = if versNoir then 0 else 1 })
+	tween:Play()
+	tween.Completed:Wait()
+end
+
+-- Texte centré sur l'écran noir (intro)
+function Interface.TexteNoir(message: string, duree: number)
+	local t = texte("TexteIntro", message, UDim2.new(0.7, 0, 0, 120), UDim2.new(0.15, 0, 0.42, 0), ecran, 28)
+	t.TextXAlignment = Enum.TextXAlignment.Center
+	t.ZIndex = 51
+	t.TextTransparency = 1
+	TweenService:Create(t, TweenInfo.new(0.6), { TextTransparency = 0 }):Play()
+	task.wait(duree)
+	local fin = TweenService:Create(t, TweenInfo.new(0.6), { TextTransparency = 1 })
+	fin:Play()
+	fin.Completed:Wait()
+	t:Destroy()
+end
+
+-- Sous-titre en bas de l'écran (intro)
+function Interface.SousTitre(message: string, duree: number)
+	local fond = cadre("SousTitre", UDim2.new(0.6, 0, 0, 0), UDim2.new(0.2, 0, 1, -170), ecran, Color3.new(0, 0, 0))
+	fond.AutomaticSize = Enum.AutomaticSize.Y
+	fond.BackgroundTransparency = 0.35
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 12)
+	pad.PaddingBottom = UDim.new(0, 12)
+	pad.PaddingLeft = UDim.new(0, 18)
+	pad.PaddingRight = UDim.new(0, 18)
+	pad.Parent = fond
+	local t = texte("Texte", message, UDim2.fromScale(1, 0), UDim2.fromOffset(0, 0), fond, 22)
+	t.AutomaticSize = Enum.AutomaticSize.Y
+	t.TextXAlignment = Enum.TextXAlignment.Center
+	task.wait(duree)
+	fond:Destroy()
+end
+
+-- ---------------------------------------------------------------- lettre
+
+local lettreOuverte = false
+function Interface.Lettre(): RBXScriptSignal
+	local fini = Instance.new("BindableEvent")
+	if lettreOuverte then
+		return fini.Event
+	end
+	lettreOuverte = true
+	local papier = cadre(
+		"Lettre",
+		UDim2.fromOffset(520, 420),
+		UDim2.new(0.5, -260, 0.5, -210),
+		ecran,
+		Color3.fromRGB(250, 246, 235)
+	)
+	papier.ZIndex = 60
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 30)
+	pad.PaddingRight = UDim.new(0, 30)
+	pad.PaddingTop = UDim.new(0, 24)
+	pad.Parent = papier
+	local corps = texte(
+		"Corps",
+		"Mon grand,\n\nOn y est : on part enfin au soleil ! L'appartement est à toi maintenant. Il est un peu vide, on sait… mais c'est chez toi.\n\nOn t'a laissé 300 € sur ton compte et notre vieux téléphone. Il est fêlé, mais il filme encore.\n\nTu nous parles de tes vidéos depuis des années. Alors lance-toi. On regardera toutes tes vidéos (même si on ne comprend rien).\n\nOn t'aime,\nPapa et Maman\n\nPS : le magasin d'en face livre le lendemain, devant la porte.",
+		UDim2.new(1, 0, 1, -80),
+		UDim2.fromOffset(0, 0),
+		papier,
+		17,
+		Color3.fromRGB(50, 40, 35)
+	)
+	corps.Font = Enum.Font.Gotham
+	corps.TextYAlignment = Enum.TextYAlignment.Top
+	corps.ZIndex = 61
+	local ok = bouton("Prendre les clés", UDim2.fromOffset(220, 44), UDim2.new(0.5, -110, 1, -64), papier)
+	ok.ZIndex = 61
+	ok.Activated:Connect(function()
+		papier:Destroy()
+		lettreOuverte = false
+		fini:Fire()
+	end)
+	return fini.Event
+end
+
+-- ---------------------------------------------------------------- rapport du matin
+
+function Interface.Rapport(r: any)
+	local fondRapport = cadre("Rapport", UDim2.fromOffset(460, 0), UDim2.new(0.5, -230, 0.22, 0), ecran, COULEURS.Fond)
+	fondRapport.AutomaticSize = Enum.AutomaticSize.Y
+	fondRapport.ZIndex = 40
+	local trait = Instance.new("UIStroke")
+	trait.Color = if r.Buzz then COULEURS.Rouge else COULEURS.Violet
+	trait.Thickness = 2
+	trait.Parent = fondRapport
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 24)
+	pad.PaddingRight = UDim.new(0, 24)
+	pad.PaddingTop = UDim.new(0, 20)
+	pad.PaddingBottom = UDim.new(0, 20)
+	pad.Parent = fondRapport
+	local liste = Instance.new("UIListLayout")
+	liste.Padding = UDim.new(0, 8)
+	liste.SortOrder = Enum.SortOrder.LayoutOrder
+	liste.Parent = fondRapport
+
+	local n = 0
+	local function ligne(contenu: string, taille: number, couleur: Color3?)
+		n += 1
+		local t =
+			texte("Ligne" .. n, contenu, UDim2.new(1, 0, 0, 0), UDim2.fromOffset(0, 0), fondRapport, taille, couleur)
+		t.AutomaticSize = Enum.AutomaticSize.Y
+		t.LayoutOrder = n
+		t.ZIndex = 41
+		return t
+	end
+
+	ligne(`Jour {r.Jour} · Bonjour !`, 26, COULEURS.Texte).Font = Enum.Font.GothamBlack
+	if r.Buzz then
+		ligne(`🔥 Ta vidéo « {r.Buzz} » est en train de buzzer !`, 20, COULEURS.Rouge).Font = Enum.Font.GothamBold
+	end
+	ligne(`Cette nuit : <b>{formatNombre(r.Vues)}</b> vues`, 18)
+	ligne(`<b>+{formatNombre(r.Abonnes)}</b> abonnés`, 18, COULEURS.Rouge)
+	ligne(`<b>+{formatNombre(r.Argent)} €</b> de pub`, 18, COULEURS.Turquoise)
+	if r.Colis > 0 then
+		ligne(`📦 {r.Colis} carton(s) livré(s) devant ta porte`, 18, COULEURS.Orange)
+	end
+	if r.NiveauApres > r.NiveauAvant then
+		ligne(`Niveau {r.NiveauApres} : {r.TitreNiveau} ! Débloqué : {r.Debloque}.`, 18, COULEURS.Or).Font =
+			Enum.Font.GothamBold
+	end
+
+	n += 1
+	local b = bouton("Commencer la journée", UDim2.new(1, 0, 0, 44), UDim2.fromOffset(0, 0), fondRapport)
+	b.LayoutOrder = n
+	b.ZIndex = 41
+	b.Activated:Connect(function()
+		fondRapport:Destroy()
+	end)
+end
+
+return Interface

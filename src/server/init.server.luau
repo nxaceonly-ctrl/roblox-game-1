@@ -1,9 +1,11 @@
 --!strict
--- Point d'entrée côté serveur (ServerScriptService > Server).
--- Le gameplay n'est pas encore écrit : ce script vérifie juste que la synchro Rojo marche.
+-- Point d'entrée du serveur : construit la ville et lance la partie.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Partie = require(script.Partie)
 
-print(`[Serveur] {Config.GameName} v{Config.Version} démarré`)
+Partie.Demarrer()
+
+print(`[Serveur] {Config.NomDuJeu} v{Config.Version} démarré`)
