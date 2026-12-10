@@ -4,7 +4,7 @@
 
 local Config = {
 	GameName = "Opération Minuit", -- nom de travail, pas encore définitif
-	Version = "0.5.0",
+	Version = "0.6.0",
 
 	-- Équipe
 	MinJoueurs = 3,

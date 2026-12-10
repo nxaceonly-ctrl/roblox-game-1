@@ -17,7 +17,7 @@ Pas de mode solo : personne ne peut réussir seul.
   | 7       | + Médecin                                                 |
   | 8       | + Tireur d'élite (le guetteur et le tireur se séparent)   |
 
-- **La bijouterie** (construite par le code, rien à modéliser) : vitrines, salle de sécurité, coffre, camion de fuite.
+- **La bijouterie** (construite par le code, rien à modéliser) : vitrines, salle de sécurité, coffre, van de fuite.
 - **Gardes** qui font leur ronde (leur lampe montre où ils regardent) et **caméras** qui balaient les pièces.
   Un garde qui te voit s'arrête et te fixe (`?`). En Suspicion, il vient voir et fouille l'endroit.
   En Alerte, il te court après (`!`) et te frappe à la matraque : 15 dégâts par coup. Sans sac tu peux le semer, avec un sac il te rattrape.
@@ -31,8 +31,8 @@ Pas de mode solo : personne ne peut réussir seul.
 - **Civils** : des agents d'entretien travaillent de nuit. S'ils te voient, ils courent vers un téléphone d'urgence (rouge) pour appeler la police.
   Intimide-les (E) avant : ils lèvent les mains et ne bougent plus. L'infiltré passe pour un collègue.
 - **Jauge d'alarme à 3 niveaux** : Calme, Suspicion (`?` au-dessus du garde), Alerte (`!`, lumières rouges, la police arrive).
-- **Butin** : vitrines (bijoux) et coffre (or). Un sac ralentit et empêche de sauter. Il faut le déposer dans le camion.
-- **Fuite** : tout le monde dans la zone bleue du camion, puis « Partir ! ». On n'abandonne personne.
+- **Butin** : vitrines (bijoux) et coffre (or). Un sac ralentit et empêche de sauter. Il faut le déposer à l'arrière du van.
+- **Fuite** : tout le monde dans la zone bleue du van, puis « Partir ! » et on conduit jusqu'à la sortie de la ville. On n'abandonne personne.
 - **Difficulté croissante** : plus de gardes, plus de caméras et moins de temps avant la police quand l'équipe grandit, mais un butin multiplié.
 
 ### Ce que fait chaque rôle
@@ -42,11 +42,20 @@ Pas de mode solo : personne ne peut réussir seul.
 | Hacker          | Voit les caméras à travers les murs. Pirate le terminal : caméras coupées 60 s + code du coffre. |
 | Voleur          | Voit le butin à travers les murs. Casse et ramasse 2 fois plus vite. Seul à pouvoir taper le code. |
 | Guetteur        | Voit les gardes à travers les murs. **F** : marque un garde pour toute l'équipe.                 |
-| Chauffeur       | Seul à pouvoir démarrer le camion.                                                               |
+| Chauffeur       | Seul à pouvoir démarrer le van, et c'est lui qui conduit pendant la fuite.                       |
 | Artificier      | Peut faire sauter la porte du coffre (sans code, mais l'alarme passe en Alerte).                 |
 | Infiltré        | Gardes et civils ne se méfient pas de lui (les caméras, si). Avec un sac, il redevient suspect.  |
 | Médecin         | Relève les joueurs à terre 3 fois plus vite et les soigne entièrement.                           |
 | Tireur d'élite  | Peut aussi marquer les gardes.                                                                   |
+
+### Van, fuite et police
+
+- **Cinématique d'arrivée** : l'équipe arrive dans un van de « Nettoyage Éclair » (sa couverture), la caméra tourne autour, puis les portes arrière s'ouvrent.
+- **Le van** : portes arrière, phares, sièges. Chaque sac déposé à l'arrière s'y empile.
+- **Fuite au volant** : « Partir ! » (R) installe tout le monde dans le van. Le chauffeur (ou celui qui a donné le départ) conduit
+  avec Z/Q/S/D ou W/A/S/D (manette et tactile aussi) jusqu'au portique de **sortie de la ville**, au bout de l'avenue. Les chocs abîment le van.
+- **Police** : si l'alarme a sonné pendant le casse, des voitures de police (gyrophares rouge et bleu) vous prennent en chasse
+  et deux **barrages** bloquent l'avenue, avec un seul passage étroit. Si le van est détruit, le casse est raté. Un casse silencieux se termine par une fuite tranquille.
 
 ### Personnages
 
@@ -93,10 +102,10 @@ Studio ouvre une fenêtre par joueur : faire monter les 3 personnages sur la zon
 1. Monter sur la zone verte et attendre le décompte.
 2. Arrivé dans la rue : lire sa carte de rôle (en haut à gauche) et les objectifs (en haut à droite).
 3. Entrer, aller dans la **salle de sécurité** (porte sur le côté gauche de la boutique) et maintenir **E** sur le terminal bleu : les caméras s'éteignent et le code s'affiche sur la carte de rôle.
-4. Casser une vitrine, porter le sac jusqu'au **camion** (zone bleue dans la rue) et le déposer.
+4. Casser une vitrine, porter le sac jusqu'à l'arrière du **van** (zone bleue dans la rue) et le déposer.
 5. Aller au fond, taper le code sur le **clavier rouge** à gauche de la porte du coffre (au fond à droite du bâtiment), prendre l'or.
 6. Se faire voir exprès par un garde : il te fixe, vient voir quand la jauge passe en Suspicion, puis te poursuit et te frappe en Alerte.
-7. Tout le monde dans la zone bleue, puis **R** sur le camion pour partir. Les résultats s'affichent, puis retour au QG.
+7. Tout le monde dans la zone bleue, puis **R** à l'arrière du van pour partir. Conduis jusqu'au portique « Sortie de la ville ». Les résultats s'affichent, puis retour au QG.
 
 ## Réglages
 
@@ -124,5 +133,5 @@ stylua src     # met le code en forme
 
 ## Pas encore fait (prochaines étapes)
 
-Phase de repérage, véhicule qui roule, police en vagues,
+Phase de repérage,
 progression (QG, niveaux de rôle, notoriété), autres lieux (banque, musée…), vrais modèles 3D et sons.

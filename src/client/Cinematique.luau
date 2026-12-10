@@ -81,9 +81,7 @@ function Cinematique.demarrer()
 	end
 
 	local function lancer()
-		if
-			#string.split(tostring(joueur:GetAttribute("Roles") or ""), ",") == 0 or not joueur:GetAttribute("Roles")
-		then
+		if not joueur:GetAttribute("Roles") then
 			return -- pas dans l'équipe
 		end
 		local camera = Workspace.CurrentCamera
