@@ -27,6 +27,12 @@ export type EtatClient = {
 	IntroVue: boolean,
 	NombreVideos: number,
 	Videos: { { Titre: string, Etoiles: number, Vues: number, Buzz: boolean } },
+	Ville: {
+		Defis: { { Texte: string, Fait: boolean } },
+		Inspiration: number,
+		Forme: number,
+		Idees: number,
+	}?,
 }
 
 local COULEURS = {
@@ -49,6 +55,8 @@ local labels: { [string]: TextLabel } = {}
 local barreNiveau: Frame
 local barreEnergie: Frame
 local objectifTexte: TextLabel
+local defisLignes: { TextLabel } = {}
+local defisInfo: TextLabel
 local pileNotifs: Frame
 local fondu: Frame
 
@@ -199,6 +207,18 @@ function Interface.Creer(): ScreenGui
 	objectifTexte = texte("Texte", "", UDim2.new(1, -28, 0, 50), UDim2.fromOffset(14, 28), objectif, 15)
 	objectifTexte.TextYAlignment = Enum.TextYAlignment.Top
 
+	-- Défis du jour, sous l'objectif
+	local defis = cadre("Defis", UDim2.fromOffset(320, 132), UDim2.new(1, -336, 0, 148), ecran)
+	defis.BackgroundTransparency = 0.08
+	texte("Titre", "DÉFIS DU JOUR", UDim2.new(1, -28, 0, 18), UDim2.fromOffset(14, 8), defis, 13, COULEURS.Or).Font =
+		Enum.Font.GothamBold
+	for i = 1, 3 do
+		local l = texte("Defi" .. i, "", UDim2.new(1, -28, 0, 22), UDim2.fromOffset(14, 6 + i * 24), defis, 14)
+		l.TextTruncate = Enum.TextTruncate.AtEnd
+		defisLignes[i] = l
+	end
+	defisInfo = texte("Info", "", UDim2.new(1, -28, 0, 18), UDim2.fromOffset(14, 106), defis, 13, COULEURS.Turquoise)
+
 	-- Notifications en bas au centre
 	pileNotifs = Instance.new("Frame")
 	pileNotifs.Name = "Notifs"
@@ -265,6 +285,25 @@ function Interface.MettreAJour(etat: EtatClient)
 		{ Size = UDim2.fromScale(math.clamp(etat.Energie / etat.EnergieMax, 0, 1), 1) }
 	):Play()
 
+	local ville = etat.Ville
+	if ville then
+		for i, l in defisLignes do
+			local d = ville.Defis[i]
+			if d then
+				l.Text = (if d.Fait then "✓ " else "○ ") .. d.Texte
+				l.TextColor3 = if d.Fait then COULEURS.Turquoise else COULEURS.Texte
+			else
+				l.Text = ""
+			end
+		end
+		local infos = { `💡 Inspiration {ville.Inspiration}` }
+		if ville.Forme > 0 then
+			table.insert(infos, `💪 Forme {ville.Forme}/10`)
+		end
+		table.insert(infos, `{ville.Idees} idée(s) cachée(s)`)
+		defisInfo.Text = table.concat(infos, "  ·  ")
+	end
+
 	if etat.Tuto <= #OBJECTIFS then
 		objectifTexte.Text = OBJECTIFS[etat.Tuto]
 	else
@@ -284,6 +323,9 @@ local COULEUR_NOTIF: { [string]: Color3 } = {
 	achat = COULEURS.Or,
 	argent = COULEURS.Turquoise,
 	carton = COULEURS.Orange,
+	defi = COULEURS.Or,
+	quete = COULEURS.Turquoise,
+	idee = COULEURS.Or,
 }
 
 local ordre = 0
@@ -313,6 +355,57 @@ function Interface.Notifier(message: string, genre: string)
 			TweenService:Create(trait, TweenInfo.new(0.4), { Transparency = 1 }):Play()
 			task.wait(0.45)
 			carte:Destroy()
+		end
+	end)
+end
+
+-- ---------------------------------------------------------------- dialogue des voisins
+
+local bulleDialogue: Frame? = nil
+function Interface.Dialogue(nom: string, message: string)
+	if bulleDialogue then
+		bulleDialogue:Destroy()
+	end
+	local fond = cadre("Dialogue", UDim2.new(0, 620, 0, 0), UDim2.new(0.5, -310, 1, -250), ecran, COULEURS.Fond)
+	fond.AutomaticSize = Enum.AutomaticSize.Y
+	fond.BackgroundTransparency = 0.05
+	bulleDialogue = fond
+	local trait = Instance.new("UIStroke")
+	trait.Color = COULEURS.Turquoise
+	trait.Thickness = 2
+	trait.Parent = fond
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 12)
+	pad.PaddingBottom = UDim.new(0, 14)
+	pad.PaddingLeft = UDim.new(0, 18)
+	pad.PaddingRight = UDim.new(0, 18)
+	pad.Parent = fond
+	local liste = Instance.new("UIListLayout")
+	liste.Padding = UDim.new(0, 6)
+	liste.SortOrder = Enum.SortOrder.LayoutOrder
+	liste.Parent = fond
+	local n = texte("Nom", nom, UDim2.new(1, 0, 0, 20), UDim2.fromOffset(0, 0), fond, 16, COULEURS.Turquoise)
+	n.Font = Enum.Font.GothamBold
+	n.LayoutOrder = 1
+	local t = texte("Texte", "", UDim2.fromScale(1, 0), UDim2.fromOffset(0, 0), fond, 19)
+	t.AutomaticSize = Enum.AutomaticSize.Y
+	t.LayoutOrder = 2
+	-- le texte s'écrit lettre par lettre
+	task.spawn(function()
+		local lettres = utf8.len(message) or #message
+		for i = 1, lettres do
+			if fond.Parent == nil then
+				return
+			end
+			local fin = utf8.offset(message, i + 1)
+			t.Text = if fin then message:sub(1, fin - 1) else message
+			task.wait(0.015)
+		end
+	end)
+	task.delay(4 + #message / 30, function()
+		if bulleDialogue == fond then
+			fond:Destroy()
+			bulleDialogue = nil
 		end
 	end)
 end
@@ -360,7 +453,7 @@ end
 
 -- Cache ou montre l'interface de jeu (pendant les cinématiques)
 function Interface.Visible(visible: boolean)
-	for _, nom in { "Infos", "Objectif" } do
+	for _, nom in { "Infos", "Objectif", "Defis" } do
 		local f = ecran:FindFirstChild(nom)
 		if f and f:IsA("GuiObject") then
 			f.Visible = visible

@@ -70,10 +70,12 @@ local dossierTrafic: Folder
 local GENRES = { "Citadine", "Berline", "Citadine", "Berline", "Camionnette" }
 local LIMITE = 260
 
-local function nouvelleAuto(sens: number)
+local function nouvelleAuto(sens: number, police: boolean?)
 	local genre = GENRES[math.random(1, #GENRES)] :: any
 	local couleur = Voiture.Couleurs[math.random(1, #Voiture.Couleurs)]
-	local m = Voiture.Construire(genre, couleur, if genre == "Camionnette" then "TRANSPORTS DUVAL" else nil)
+	local m = if police
+		then Voiture.Police()
+		else Voiture.Construire(genre, couleur, if genre == "Camionnette" then "TRANSPORTS DUVAL" else nil)
 	for _, p in m:GetDescendants() do
 		if p:IsA("BasePart") then
 			p.CanCollide = false
@@ -92,7 +94,7 @@ local function nouvelleAuto(sens: number)
 		end
 	end
 	m.Parent = dossierTrafic
-	local max = 34 + math.random() * 10
+	local max = if police then 24 else 34 + math.random() * 10
 	table.insert(
 		autos,
 		{ Modele = m, X = -LIMITE * sens, Sens = sens, Vitesse = max, Max = max, Roues = roues, Angle = 0 }
@@ -137,10 +139,39 @@ local function majTrafic(dt: number)
 end
 
 local function boucleTrafic()
+	local prochainePolice = os.clock() + 20
 	while true do
 		task.wait(3 + math.random() * 6)
 		if #autos < 10 then
-			nouvelleAuto(if math.random() < 0.5 then 1 else -1)
+			-- la police passe en patrouille de temps en temps
+			local police = os.clock() > prochainePolice
+			if police then
+				prochainePolice = os.clock() + 50 + math.random() * 40
+			end
+			nouvelleAuto(if math.random() < 0.5 then 1 else -1, police)
+		end
+	end
+end
+
+-- gyrophares qui clignotent et idées qui flottent
+local function majClignotants(t: number)
+	local phase = math.floor(t * 4) % 2 == 0
+	for _, a in autos do
+		local bleu = a.Modele:FindFirstChild("Gyro_Bleu") :: BasePart?
+		local rouge = a.Modele:FindFirstChild("Gyro_Rouge") :: BasePart?
+		if bleu and rouge then
+			bleu.Transparency = if phase then 0 else 0.8
+			rouge.Transparency = if phase then 0.8 else 0
+		end
+	end
+	for _, ampoule in CollectionService:GetTagged("Idee") do
+		if ampoule:IsA("BasePart") then
+			local base = ampoule:GetAttribute("Base") :: CFrame?
+			if not base then
+				base = ampoule.CFrame
+				ampoule:SetAttribute("Base", base)
+			end
+			ampoule.CFrame = (base :: CFrame) * CFrame.new(0, math.sin(t * 2) * 0.4, 0) * CFrame.Angles(0, t, 0)
 		end
 	end
 end
@@ -296,6 +327,7 @@ function Vie.Demarrer()
 			cumul = 0
 		end
 		majDetails(dt)
+		majClignotants(os.clock())
 	end)
 end
 

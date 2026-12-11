@@ -580,7 +580,7 @@ local function structure()
 	Outils.Mur(d, "GauchePlatre", "Z", -23.2, -55.4, -22.6, SOL, PLAFOND, 0.4, BLANC_CHAUD, M.Plaster)
 
 	-- Mur de droite (fenêtre de la chambre)
-	local ouverturesDroite = { { De = -51, A = -44, Bas = SOL + 3.2, Haut = SOL + 10.6 } }
+	local ouverturesDroite = { { De = -54.5, A = -49.5, Bas = SOL + 3.2, Haut = SOL + 10.6 } }
 	Outils.Mur(d, "DroiteBrique", "Z", 23.7, -56, -22, 0, HAUT, 0.6, BRIQUE, M.Brick, ouverturesDroite)
 	Outils.Mur(d, "DroitePlatre", "Z", 23.2, -55.4, -22.6, SOL, PLAFOND, 0.4, BLANC_CHAUD, M.Plaster, ouverturesDroite)
 
@@ -615,7 +615,7 @@ local function structure()
 	fenetre(d, "X", 15.8, 4.5, 10.5, 4.2, 10.6, -1, { Colonnes = 4 })
 	fenetre(d, "X", 15.8, 18.5, 21.5, 7, 10.2, -1, { Depoli = true, Colonnes = 2 })
 	fenetre(d, "X", -15.8, 10.5, 19.5, 3.2, 10.6, 1, { Rideaux = true, Colonnes = 5 })
-	fenetre(d, "Z", 22.8, -12, -5, 3.2, 10.6, -1, { Rideaux = true, Colonnes = 4 })
+	fenetre(d, "Z", 22.8, -15.5, -10.5, 3.2, 10.6, -1, { Colonnes = 3 })
 
 	-- Radiateurs en fonte noirs (chambre et cuisine)
 	local function radiateur(x: number, z: number, axe: "X" | "Z")
@@ -755,7 +755,7 @@ local function cloisons()
 	Outils.Mur(d, "CloisonChambre", "X", -41, 6, 11.5, SOL, PLAFOND, 0.5, BLANC_CHAUD, M.Plaster, porteChambre)
 	verriere(d, -2, 11.5, 23)
 	chambranle(d, "X", -2, 8, 11, 7.6, 0.5, CHENE_FONCE)
-	porteOuverte(d, V(8, 0, -2.4), -90, 3)
+	porteOuverte(d, V(8.15, 0, -2.3), 90, 3) -- s'ouvre côté chambre, contre la cloison
 	peinture(d, "X", -16, 6, 23, 0, 12, 1, ARGILE)
 	peinture(d, "Z", 6, -16, -2, 0, 12, 1, ARGILE)
 	plinthe(d, "X", -2, 11.5, 23, -1)
@@ -766,7 +766,7 @@ local function cloisons()
 	local porteSdb = { { De = 15.5, A = 18.5, Bas = SOL, Haut = SOL + 7.6 } }
 	Outils.Mur(d, "CloisonSdb", "X", -37, 13.25, 23, SOL, PLAFOND, 0.5, BLANC_CHAUD, M.Plaster, porteSdb)
 	chambranle(d, "X", 2, 15.5, 18.5, 7.6, 0.5, CHENE_FONCE)
-	porteOuverte(d, V(18.5, 0, 2.4), 90, 3)
+	porteOuverte(d, V(15.65, 0, 2.3), -90, 3) -- s'ouvre côté salle de bain
 	plinthe(d, "X", 2, 13.25, 15.5, -1)
 	plinthe(d, "X", 2, 18.5, 23, -1)
 end
@@ -941,13 +941,13 @@ local function entree()
 	b("Interrupteur", V(0.35, 0.5, 0.05), A(3, 4.2, 15.75), BLANC, M.SmoothPlastic, d)
 
 	-- cartons laissés par le déménagement des parents (petite touche d'histoire)
-	local c1 = b("VieuxCarton", V(2.4, 2, 2), A(-2.0, 1, -3.0), RGB(185, 145, 100), M.Cardboard, d, ry(8))
+	local c1 = b("VieuxCarton", V(2.4, 2, 2), A(-4.3, 1, -6.6), RGB(185, 145, 100), M.Cardboard, d, ry(8))
 	Outils.Texte(c1, Enum.NormalId.Front, "AFFAIRES\nDE PAPA", RGB(40, 30, 20), Enum.Font.PermanentMarker)
-	b("VieuxCarton", V(2, 1.6, 1.8), A(-2.2, 2.8, -3.0), RGB(195, 155, 110), M.Cardboard, d, ry(20))
+	b("VieuxCarton", V(2, 1.6, 1.8), A(-4.4, 2.8, -6.6), RGB(195, 155, 110), M.Cardboard, d, ry(20))
 	b(
 		"Vinyles",
 		V(1.2, 1.2, 0.3),
-		A(-0.6, 0.6, -3.4),
+		A(-2.6, 0.6, -7.3),
 		RGB(30, 30, 30),
 		M.SmoothPlastic,
 		d,
@@ -1195,7 +1195,7 @@ local function chambre()
 		b("PoigneeArmoire", V(0.1, 2.0, 0.1), A(20.15, 5.0, -8.85 + i * 2.25 + 0.95), LAITON, M.Metal, d)
 	end
 	-- banc au pied du lit, panier de linge, miroir posé
-	cyl("PanierLinge", 1.6, 1.4, A(8.0, 0.8, -14.6), RGB(200, 180, 140), M.Fabric, d)
+	cyl("PanierLinge", 1.6, 1.4, A(21.6, 0.8, -14.8), RGB(200, 180, 140), M.Fabric, d)
 	local miroir = b(
 		"Miroir",
 		V(0.12, 6.5, 2.4),
@@ -1208,7 +1208,7 @@ local function chambre()
 	miroir.Reflectance = 0.55
 	b("CadreMiroir", V(0.1, 6.7, 2.6), A(6.45, 3.3, -6.0), CHENE_FONCE, M.Wood, d, CFrame.Angles(0, 0, math.rad(-6)))
 	b("TapisChambre", V(9, 0.05, 5.5), A(15, 0.03, -9.5), RGB(214, 204, 186), M.Fabric, d)
-	plantePot(d, A(8.2, 0, -3.6), 4.0, RGB(196, 120, 84))
+	plantePot(d, A(7.6, 0, -14.6), 4.0, RGB(196, 120, 84))
 	cadre(d, "Z", 6, -12, 7, 1, 3.6, 2.6, { RGB(240, 200, 160), RGB(160, 90, 70), RGB(230, 170, 120) })
 	-- suspension en papier (boule) au centre
 	local boulePapier = boule("Lanterne", 2.2, A(15, 9.4, -9.5), RGB(248, 240, 226), M.Fabric, d)

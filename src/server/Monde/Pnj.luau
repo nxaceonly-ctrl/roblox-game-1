@@ -2,8 +2,10 @@
 -- Les personnages non joueurs : Marco le vendeur, les passants qui se promènent,
 -- et les modèles des parents et du livreur (utilisés par les cinématiques du client).
 
+local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
 
 local Outils = require(ReplicatedStorage.Shared.Outils)
 local Lieux = require(ReplicatedStorage.Shared.Lieux)
@@ -190,20 +192,76 @@ local LOOKS_PASSANTS: { Look } = {
 	{ Peau = RGB(180, 130, 95), Haut = RGB(90, 70, 140), Bas = RGB(30, 30, 35), Cheveux = RGB(30, 20, 15) },
 }
 
-local function promeneur(parent: Instance, look: Look, z: number, depart: number)
-	local m = Pnj.Creer("Passant", look)
-	if not m then
+-- ---------------------------------------------------------------- collisions
+
+-- Les PNJ ne se cognent ni entre eux ni contre le joueur (sinon ils s'envolent) :
+-- ils marchent chacun dans leur couloir et s'arrêtent quand le joueur est devant eux.
+local GROUPE_PNJ = "Pnj"
+local GROUPE_JOUEUR = "Joueurs"
+local groupesPrets = false
+local function preparerGroupes()
+	if groupesPrets then
 		return
 	end
-	m:PivotTo(CFrame.new(depart, Lieux.HauteurTrottoir + 3, z))
-	m.Parent = parent
-	local h = m:FindFirstChildOfClass("Humanoid") :: Humanoid
-	local racine = m:FindFirstChild("HumanoidRootPart") :: BasePart
-	h.WalkSpeed = 6 + math.random() * 2
+	groupesPrets = true
 	pcall(function()
-		racine:SetNetworkOwner(nil)
+		PhysicsService:RegisterCollisionGroup(GROUPE_PNJ)
+		PhysicsService:RegisterCollisionGroup(GROUPE_JOUEUR)
+		PhysicsService:CollisionGroupSetCollidable(GROUPE_PNJ, GROUPE_PNJ, false)
+		PhysicsService:CollisionGroupSetCollidable(GROUPE_PNJ, GROUPE_JOUEUR, false)
 	end)
+end
 
+local function mettreDansGroupe(m: Instance, groupe: string)
+	for _, p in m:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.CollisionGroup = groupe
+		end
+	end
+	m.DescendantAdded:Connect(function(p)
+		if p:IsA("BasePart") then
+			p.CollisionGroup = groupe
+		end
+	end)
+end
+
+local function suivreJoueurs()
+	local function perso(c: Model)
+		mettreDansGroupe(c, GROUPE_JOUEUR)
+	end
+	local function joueurArrive(j: Player)
+		if j.Character then
+			perso(j.Character)
+		end
+		j.CharacterAdded:Connect(perso)
+	end
+	Players.PlayerAdded:Connect(joueurArrive)
+	for _, j in Players:GetPlayers() do
+		joueurArrive(j)
+	end
+end
+
+-- distance du joueur le plus proche à un segment [a, b] (à plat)
+local function joueurSurLeChemin(a: Vector3, b: Vector3): boolean
+	for _, j in Players:GetPlayers() do
+		local c = j.Character
+		local r = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if r then
+			local p = r.Position * Vector3.new(1, 0, 1)
+			local a0, b0 = a * Vector3.new(1, 0, 1), b * Vector3.new(1, 0, 1)
+			local ab = b0 - a0
+			local t = if ab.Magnitude > 0 then math.clamp((p - a0):Dot(ab) / ab:Dot(ab), 0, 1) else 0
+			if (a0 + ab * t - p).Magnitude < 3.2 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- ---------------------------------------------------------------- passants
+
+local function animerMarche(h: Humanoid)
 	local marche: AnimationTrack? = nil
 	Anims.Jouer(h, "idle", true)
 	h.Running:Connect(function(vitesse)
@@ -216,27 +274,61 @@ local function promeneur(parent: Instance, look: Look, z: number, depart: number
 			marche = nil
 		end
 	end)
+end
 
+-- Un PNJ qui fait l'aller-retour entre deux points (en ligne droite, par petits bouts)
+local function marcheur(parent: Instance, nom: string, look: Look, a: Vector3, b: Vector3, vitesse: number?): Model?
+	local m = Pnj.Creer(nom, look)
+	if not m then
+		return nil
+	end
+	local depart = a:Lerp(b, math.random())
+	m:PivotTo(CFrame.new(depart + V(0, 3, 0)))
+	mettreDansGroupe(m, GROUPE_PNJ)
+	m.Parent = parent
+	local h = m:FindFirstChildOfClass("Humanoid") :: Humanoid
+	local racine = m:FindFirstChild("HumanoidRootPart") :: BasePart
+	h.WalkSpeed = vitesse or (6 + math.random() * 2)
+	pcall(function()
+		racine:SetNetworkOwner(nil)
+	end)
+	animerMarche(h)
 	task.spawn(function()
-		local sens = if math.random() < 0.5 then 1 else -1
+		local cible = if math.random() < 0.5 then a else b
 		while m.Parent do
-			local x = racine.Position.X
-			local cible = x + sens * (14 + math.random() * 8)
-			if math.abs(cible) > 150 then
-				sens = -sens
-				cible = x + sens * 16
+			local ici = racine.Position * V(1, 0, 1) + V(0, a.Y, 0)
+			local vers = cible - ici
+			local reste = (vers * V(1, 0, 1)).Magnitude
+			if reste < 1.5 then
+				cible = if cible == a then b else a
+				if math.random() < 0.5 then
+					task.wait(1 + math.random() * 3)
+				end
+				continue
 			end
-			h:MoveTo(V(cible, Lieux.HauteurTrottoir, z + (math.random() - 0.5) * 1.2))
+			local pas = math.min(8, reste)
+			local prochain = ici + (vers * V(1, 0, 1)).Unit * pas
+			if joueurSurLeChemin(ici, prochain) then
+				-- le joueur est devant : on s'arrête poliment
+				h:MoveTo(racine.Position)
+				task.wait(1)
+				continue
+			end
+			h:MoveTo(V(prochain.X, a.Y, prochain.Z))
 			h.MoveToFinished:Wait()
-			if math.random() < 0.15 then
-				task.wait(2 + math.random() * 4) -- s'arrête regarder une vitrine
+			if math.random() < 0.04 then
+				task.wait(2 + math.random() * 3) -- s'arrête regarder une vitrine
 			end
 		end
 	end)
+	return m
 end
+Pnj.Marcheur = marcheur
 
 function Pnj.Installer(parent: Instance)
 	local dossier = Outils.Dossier("Personnages", parent)
+	preparerGroupes()
+	suivreJoueurs()
 
 	-- Marco, le vendeur, derrière la caisse
 	local m = Pnj.Creer("Marco", {
@@ -291,10 +383,95 @@ function Pnj.Installer(parent: Instance)
 		end
 	end
 
-	-- Les passants
-	for i, look in LOOKS_PASSANTS do
-		local z = if i % 2 == 0 then 16.8 else -16.6
-		promeneur(dossier, look, z, -100 + i * 32)
+	-- Les passants, chacun dans son couloir sur les trottoirs
+	local T = Lieux.HauteurTrottoir
+	local XT = 70
+	local couloirs: { { Vector3 } } = {
+		{ V(-56, T, -16.2), V(50, T, -16.2) },
+		{ V(-56, T, -18.8), V(50, T, -18.8) },
+		{ V(-34, T, 16.2), V(54, T, 16.2) },
+		{ V(-34, T, 18.8), V(54, T, 18.8) },
+		{ V(90, T, -17.5), V(250, T, -17.5) },
+		{ V(-250, T, 17.5), V(-90, T, 17.5) },
+		{ V(XT + 15.5, T, -30), V(XT + 15.5, T, -235) },
+		{ V(XT - 15.5, T, -30), V(XT - 15.5, T, -235) },
+		{ V(-XT - 15.5, T, -30), V(-XT - 15.5, T, -235) },
+		{ V(-XT + 15.5, T, 30), V(-XT + 15.5, T, 150) },
+		{ V(XT + 15.5, T, 30), V(XT + 15.5, T, 150) },
+		{ V(-195, T, -128.5), V(-160, T, -128.5) },
+		{ V(-128, T, -131.5), V(-92, T, -131.5) },
+		{ V(-145.5, T, -195), V(-145.5, T, -146) },
+		{ V(-142.5, T, -114), V(-142.5, T, -65) },
+	}
+	for i, c in couloirs do
+		local look = LOOKS_PASSANTS[(i - 1) % #LOOKS_PASSANTS + 1]
+		marcheur(dossier, "Passant", look, c[1], c[2])
+	end
+
+	-- La police municipale patrouille à pied
+	local policier: Look = {
+		Peau = RGB(200, 150, 115),
+		Haut = RGB(30, 45, 90),
+		Bas = RGB(25, 30, 50),
+		Casquette = RGB(25, 35, 70),
+		Badge = "POLICE",
+	}
+	marcheur(dossier, "Policier", policier, V(-56, T, -17.5), V(50, T, -17.5), 5)
+	local policiere: Look = {
+		Peau = RGB(120, 85, 60),
+		Haut = RGB(30, 45, 90),
+		Bas = RGB(25, 30, 50),
+		Cheveux = RGB(20, 15, 10),
+		CheveuxLongs = true,
+		Casquette = RGB(25, 35, 70),
+		Badge = "POLICE",
+	}
+	marcheur(dossier, "Policiere", policiere, V(XT + 17, T, -30), V(XT + 17, T, -240), 5)
+end
+
+-- ---------------------------------------------------------------- voisins
+
+export type Voisin = { Id: string, Nom: string, Look: Look, Lieu: CFrame, Assis: boolean?, Taille: number? }
+
+-- Un voisin immobile avec qui on peut parler (le serveur gère le dialogue et les quêtes)
+function Pnj.Voisin(parent: Instance, v: Voisin): Model?
+	local m = Pnj.Creer(v.Nom, v.Look)
+	if not m then
+		return nil
+	end
+	if v.Taille then
+		m:ScaleTo(v.Taille)
+	end
+	mettreDansGroupe(m, GROUPE_PNJ)
+	planter(m, v.Lieu, parent)
+	local h = m:FindFirstChildOfClass("Humanoid")
+	if v.Assis and h then
+		Anims.Jouer(h, "sit", true)
+	end
+	local tete = m:FindFirstChild("Head") :: BasePart?
+	if tete then
+		Outils.Etiquette(tete, v.Nom, V(0, 2, 0), 40)
+		local pp = Instance.new("ProximityPrompt")
+		pp.ActionText = "Parler"
+		pp.ObjectText = v.Nom
+		pp.HoldDuration = 0
+		pp.RequiresLineOfSight = false
+		pp.MaxActivationDistance = 9
+		pp:SetAttribute("Activite", "voisin_" .. v.Id)
+		pp.Parent = tete
+		CollectionService:AddTag(pp, "Activite")
+	end
+	return m
+end
+
+-- Joue une animation sur un voisin (salut, rire…)
+function Pnj.Geste(m: Model?, animation: string)
+	local h = m and m:FindFirstChildOfClass("Humanoid")
+	if h then
+		local piste = Anims.Jouer(h, animation, false)
+		if piste then
+			piste.Priority = Enum.AnimationPriority.Action
+		end
 	end
 end
 

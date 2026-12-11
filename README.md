@@ -31,6 +31,16 @@ La vision complète est dans la présentation `zero-abonne-concept.pptx` (dossie
 
 **Remplacer par de vrais modèles 3D** : mets un modèle dans `ReplicatedStorage.ModelesPerso` nommé avec l'Id de l'objet (ex. `pc_gamer`), et il remplace le modèle construit par le code.
 
+## Nouveau dans la v0.4 : une vraie ville et 15+ choses à faire
+
+- **Une grande ville** : deux rues transversales (Avenue du Parc, Rue des Lilas) avec carrefours et passages piétons, un parc (fontaine, terrain de basket, barres de sport, aire de jeux, kiosque à glaces), un mur de graffitis avec rampe de skate, 8 maisons de voisins avec jardins, la Résidence des Glycines, des immeubles, le Café des Créateurs (intérieur complet, borne d'arcade) et le commissariat.
+- **La vie de la ville** : une quinzaine de passants sur leurs trottoirs, une patrouille de police à pied et en voiture (gyrophares). Les passants ne se rentrent plus dedans et s'arrêtent si tu es sur leur chemin (fini les persos qui volent).
+- **7 mini-jeux de tournage**, tirés au hasard selon le format (jamais deux fois le même d'affilée) : bulles d'idées, répondre au chat, cadrage, mémoire, esquive du lag, rythme (touches 1/2/3), timing.
+- **Nouveau format : le vlog**, à filmer dehors (parc, café, graffitis) avec une caméra selfie.
+- **7 voisins avec dialogues et quêtes** : le chat perdu de Mme Lefèvre, le colis de M. Diallo, le vlog au café d'Inès, le défi basket de Jules, le vélo volé (agente Moreau), le vlog graffiti de Sami, les conseils d'Albert sur son banc.
+- **Défis du jour** (3 par jour, avec récompense), **ampoules d'idées** cachées en ville (+ inspiration = meilleures vidéos), **forme** (sport = plus d'énergie max), café, croque, glace, frigo, arcade.
+- **L'appart arrangé** : les portes de la chambre et de la salle de bain s'ouvrent vers l'intérieur et ne bloquent plus le passage, meubles déplacés pour libérer les passages.
+
 ## Aperçu 3D sans Studio
 
 Le dossier `outils/apercu` construit l'appart avec le vrai code et en fait des images (voir son `LISEZMOI.md`).

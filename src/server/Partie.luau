@@ -12,14 +12,24 @@ local Formats = require(ReplicatedStorage.Shared.Formats)
 local Lieux = require(ReplicatedStorage.Shared.Lieux)
 local Donnees = require(script.Parent.Donnees)
 local Monde = require(script.Parent.Monde)
+local Activites = require(script.Parent.Activites)
 
 type Partie = Donnees.Partie
 type Session = {
 	Partie: Partie,
 	PeutSauver: boolean,
 	Occupe: boolean,
-	Tournage: { Format: string, Debut: number }?,
+	Tournage: { Format: string, Debut: number, Lieu: string? }?,
 	AttendReveil: BindableEvent?,
+	DernierJeu: string?,
+	MiniJeu: { Jeton: number, Fin: BindableEvent, Score: number }?,
+}
+
+-- Les mini-jeux possibles pour chaque format (tirés au hasard, jamais deux fois le même de suite)
+local JEUX_PAR_FORMAT: { [string]: { string } } = {
+	short = { "bulles", "chat", "cadrage", "memoire" },
+	vlog = { "cadrage", "chat", "bulles" },
+	gaming = { "esquive", "rythme", "memoire" },
 }
 
 local Remotes = Instance.new("Folder")
@@ -38,6 +48,8 @@ local Scene = remote("Scene")
 local DebutTournage = remote("DebutTournage")
 local FinTournage = remote("FinTournage")
 local IntroFinie = remote("IntroFinie")
+local MiniJeu = remote("MiniJeu")
+local Dialogue = remote("Dialogue")
 Remotes.Parent = ReplicatedStorage
 
 local sessions: { [Player]: Session } = {}
@@ -62,7 +74,7 @@ end
 
 local function energieMax(p: Partie): number
 	local gammeLit = Catalogue.MeilleureGamme(p.Possedes, "Lit")
-	return Config.EnergieMax + (Catalogue.ConfortLit[gammeLit] or 0)
+	return Config.EnergieMax + (Catalogue.ConfortLit[gammeLit] or 0) + p.Forme * 2
 end
 
 local function gammes(p: Partie): { [string]: number }
@@ -111,6 +123,7 @@ local function envoyerEtat(joueur: Player)
 		IntroVue = p.IntroVue,
 		NombreVideos = p.NombreVideos,
 		Videos = videos,
+		Ville = Activites.EtatClient(p),
 	})
 	if not session.Occupe then
 		Monde.ReglerHeure(p.Heure)
@@ -146,7 +159,7 @@ end
 
 -- ---------------------------------------------------------------- filmer
 
-local function filmer(joueur: Player, formatId: string)
+local function filmer(joueur: Player, formatId: string, lieu: string?)
 	local session = sessions[joueur]
 	if not session or session.Occupe then
 		return
@@ -172,24 +185,35 @@ local function filmer(joueur: Player, formatId: string)
 	end
 
 	session.Occupe = true
-	session.Tournage = { Format = formatId, Debut = os.clock() }
-	-- le joueur s'assoit au bureau
+	session.Tournage = { Format = formatId, Debut = os.clock(), Lieu = lieu }
+	-- au bureau, le joueur s'assoit (le vlog se tourne debout, là où il est)
 	local perso = joueur.Character
 	local humanoide = perso and perso:FindFirstChildOfClass("Humanoid")
 	local siege = Monde.Siege()
-	if humanoide and siege and siege.Occupant ~= humanoide then
+	if formatId ~= "vlog" and humanoide and siege and siege.Occupant ~= humanoide then
 		siege:Sit(humanoide)
 	end
 	-- Un bon micro et une bonne lumière rendent le mini-jeu plus facile
 	local g = gammes(p)
 	local facilite = math.clamp(((g.Micro or 0) + (g.Lumiere or 0) - 2) / 6, 0, 1)
-	DebutTournage:FireClient(joueur, formatId, facilite)
+	-- un mini-jeu différent de la dernière fois
+	local jeux = table.clone(JEUX_PAR_FORMAT[formatId] or { "bulles" })
+	local k = table.find(jeux, session.DernierJeu or "")
+	if k and #jeux > 1 then
+		table.remove(jeux, k)
+	end
+	local jeu = jeux[math.random(1, #jeux)]
+	session.DernierJeu = jeu
+	DebutTournage:FireClient(joueur, formatId, facilite, jeu)
 end
 
-local function calculerEtoiles(p: Partie, formatId: string, score: number): number
+local function calculerEtoiles(p: Partie, formatId: string, score: number, bonus: number): number
 	local g = gammes(p)
 	local setup = ((g.Camera or 0) + (g.Micro or 0) + (g.Lumiere or 0) + (g.Ordinateur or 0)) / 16
-	local etoiles = 0.5 + 2.5 * score + 2 * setup + math.min(0.5, Catalogue.Style(p.Possedes) * 0.05)
+	local etoiles = 0.5 + 2.5 * score + 2 * setup + math.min(0.5, Catalogue.Style(p.Possedes) * 0.05) + bonus
+	if formatId == "vlog" then
+		etoiles += 0.25 -- la ville fait un beau décor, même avec un petit setup
+	end
 	if formatId == "gaming" then
 		etoiles += math.max(0, (g.Ecran or 1) - 1) * 0.15
 	end
@@ -222,7 +246,7 @@ local function finTournage(joueur: Player, scoreRecu: unknown)
 	p.Heure += heures
 	p.Energie = math.max(0, p.Energie - format.Energie)
 
-	local etoiles = calculerEtoiles(p, format.Id, score)
+	local etoiles = calculerEtoiles(p, format.Id, score, Activites.ConsommerInspiration(p))
 	local buzz = false
 	if etoiles >= Config.Buzz.EtoilesMin then
 		local chance = (
@@ -252,6 +276,7 @@ local function finTournage(joueur: Player, scoreRecu: unknown)
 	if p.Tuto == 1 then
 		p.Tuto = 2
 	end
+	Activites.ApresVideo(joueur, p, format.Id, tournage.Lieu, etoiles)
 
 	notifier(
 		joueur,
@@ -331,6 +356,7 @@ local function travailler(joueur: Player)
 	task.wait(3.2)
 	Monde.Vendeur("cheer")
 	session.Occupe = false
+	Activites.Compter(joueur, p, "travail")
 	notifier(
 		joueur,
 		`Tu as tenu la caisse avec Marco : +{Config.Boulot.Paye} €. Il est {formatHeure(p.Heure)}.`,
@@ -459,6 +485,7 @@ local function dormir(joueur: Player)
 	p.Jour += 1
 	p.Heure = Config.HeureReveil
 	p.Energie = energieMax(p)
+	Activites.Preparer(joueur, p)
 
 	-- Livraisons du matin
 	local livres = 0
@@ -533,6 +560,7 @@ local function joueurArrive(joueur: Player)
 	end
 	Monde.AfficherAppart(partie.Possedes)
 	Monde.AfficherCartons(partie.Cartons)
+	Activites.Preparer(joueur, partie)
 	if not peutSauver then
 		notifier(joueur, "Sauvegarde indisponible : ta partie ne sera pas gardée cette fois.", "erreur")
 	end
@@ -554,6 +582,71 @@ function Partie.Demarrer()
 	})
 
 	FinTournage.OnServerEvent:Connect(finTournage)
+
+	-- les activités de la ville (café, sport, voisins, idées…)
+	Activites.Initialiser({
+		Partie = function(joueur)
+			local s = sessions[joueur]
+			return s and s.Partie
+		end,
+		Occupe = function(joueur)
+			local s = sessions[joueur]
+			return s == nil or s.Occupe
+		end,
+		SetOccupe = function(joueur, occupe)
+			local s = sessions[joueur]
+			if s then
+				s.Occupe = occupe
+			end
+		end,
+		Depenser = depenser,
+		Avancer = function(_joueur, p, heures, energie)
+			p.Heure += heures
+			p.Energie = math.max(0, p.Energie - energie)
+		end,
+		EnergieMax = energieMax,
+		Notifier = notifier,
+		EnvoyerEtat = envoyerEtat,
+		Filmer = filmer,
+		MiniJeu = function(joueur, titre, jeu, facilite)
+			local s = sessions[joueur]
+			if not s then
+				return 0
+			end
+			local fin = Instance.new("BindableEvent")
+			local jeton = math.random(1, 1e9)
+			local attente = { Jeton = jeton, Fin = fin, Score = 0 }
+			s.MiniJeu = attente
+			MiniJeu:FireClient(joueur, jeton, titre, jeu, facilite)
+			local debut = os.clock()
+			task.delay(40, function()
+				fin:Fire()
+			end)
+			fin.Event:Wait()
+			s.MiniJeu = nil
+			fin:Destroy()
+			-- un score rendu trop vite est ignoré
+			if os.clock() - debut < Config.Tournage.DureeSecondes - 2 then
+				return 0
+			end
+			return attente.Score
+		end,
+		Dialogue = function(joueur, nom, texte)
+			Dialogue:FireClient(joueur, nom, texte)
+		end,
+		Geste = Monde.Geste,
+		Points = function()
+			return Monde.Points
+		end,
+	})
+	MiniJeu.OnServerEvent:Connect(function(joueur, jeton, score)
+		local s = sessions[joueur]
+		local attente = s and s.MiniJeu
+		if attente and jeton == attente.Jeton then
+			attente.Score = if type(score) == "number" and score == score then math.clamp(score, 0, 1) else 0
+			attente.Fin:Fire()
+		end
+	end)
 	Reveil.OnServerEvent:Connect(function(joueur)
 		local session = sessions[joueur]
 		if session and session.AttendReveil then

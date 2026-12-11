@@ -41,6 +41,14 @@ export type Partie = {
 	IntroVue: boolean,
 	Tuto: number, -- étape du tutoriel
 	MeilleureVideo: number,
+	-- ajouté en v0.4 : la vie en ville
+	Inspiration: number, -- idées en réserve : bonus d'étoiles sur la prochaine vidéo
+	Forme: number, -- sport : +2 d'énergie max par point (10 au plus)
+	Defis: { Jour: number, Ids: { string }, Faits: { string } },
+	Compteurs: { [string]: number }, -- compteurs du jour (vidéos, idées, cafés…)
+	Journee: { [string]: boolean }, -- ce qui ne se fait qu'une fois par jour
+	IdeesJour: { number }, -- idées encore à ramasser aujourd'hui
+	Quetes: { [string]: number }, -- étape de chaque quête de voisin
 }
 
 local Donnees = {}
@@ -62,6 +70,13 @@ function Donnees.Nouvelle(): Partie
 		IntroVue = false,
 		Tuto = 1,
 		MeilleureVideo = 0,
+		Inspiration = 0,
+		Forme = 0,
+		Defis = { Jour = 0, Ids = {}, Faits = {} },
+		Compteurs = {},
+		Journee = {},
+		IdeesJour = {},
+		Quetes = {},
 	}
 end
 

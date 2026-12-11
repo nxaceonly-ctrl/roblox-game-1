@@ -34,12 +34,12 @@ for(const p of data.parts){
 const opt=JSON.parse(decodeURIComponent(location.hash.slice(1)||'{}'));
 scene.add(new THREE.HemisphereLight(0xdfe8ff,0x8a7a66,opt.amb??0.6));
 const sun=new THREE.DirectionalLight(0xfff1dc,opt.sun??2.2); sun.position.set(-60,90,40); sun.target.position.set(0,0,-39);
-sun.castShadow=true; sun.shadow.mapSize.set(4096,4096); Object.assign(sun.shadow.camera,{left:-60,right:60,top:60,bottom:-60,far:300}); sun.shadow.bias=-0.0005;
+sun.castShadow=true; sun.shadow.mapSize.set(4096,4096); const SR=opt.sr??60; Object.assign(sun.shadow.camera,{left:-SR,right:SR,top:SR,bottom:-SR,far:900}); sun.position.set(-60+(opt.at?opt.at[0]:0),300,40+(opt.at?opt.at[2]:-39)); sun.target.position.set(...(opt.at??[0,0,-39])); sun.shadow.bias=-0.0005;
 scene.add(sun,sun.target);
 let n=0;
 for(const l of data.lights){ if(n++>80) break;
   const L=new THREE.PointLight(new THREE.Color().setRGB(...l.col,THREE.SRGBColorSpace),l.b*(opt.lk??25),l.r*1.2,1.4); L.position.set(...l.p); scene.add(L);}
-const cam=new THREE.PerspectiveCamera(opt.fov??70,W/H,0.1,2000);
+const cam=new THREE.PerspectiveCamera(opt.fov??70,W/H,0.5,4000);
 cam.position.set(...(opt.pos??[0,40,0])); cam.lookAt(...(opt.at??[0,0,-39]));
 if(opt.cut){ // enlever le plafond et ce qui est au dessus
   scene.traverse(o=>{ if(o.isMesh){const y=o.matrix.elements[13]; const h=o.geometry.parameters?.height; if(y>opt.cut) o.visible=false;}});

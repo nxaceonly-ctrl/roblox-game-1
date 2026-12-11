@@ -1,6 +1,6 @@
 --!strict
--- Les formats de vidéo. Le prototype a le Short et la vidéo gaming ;
--- vlog, test de matériel, live et collab arriveront dans les lots suivants.
+-- Les formats de vidéo : Short et gaming au bureau, vlog dans les coins sympas de la ville.
+-- Test de matériel, live et collab arriveront dans les lots suivants.
 
 export type Format = {
 	Id: string,
@@ -37,6 +37,27 @@ local LISTE: { Format } = {
 			"Visite de mon appart (il est vide)",
 			"Ce que personne ne dit sur le fait de vivre seul",
 			"J'ai parlé au voisin pour la première fois",
+		},
+	},
+	{
+		Id = "vlog",
+		Nom = "Vlog en ville",
+		Niveau = 1,
+		Heures = 1.5,
+		Energie = 20,
+		BesoinOrdinateur = false,
+		MontageHeuresBase = 0,
+		MultVues = 1.0,
+		MultArgent = 0.7,
+		MultBuzz = 1.6,
+		Titres = {
+			"Je teste le café le plus stylé du quartier",
+			"Une journée au parc (il s'est passé un truc)",
+			"Je demande aux voisins leur meilleur conseil",
+			"Visite de ma nouvelle ville",
+			"Le mur de graffitis caché du quartier",
+			"J'ai suivi la police du quartier (rien ne s'est passé)",
+			"Je joue au basket contre un enfant de 10 ans",
 		},
 	},
 	{

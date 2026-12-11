@@ -1,19 +1,15 @@
 --!strict
 -- Mini-jeu de tournage, vu à travers la caméra posée sur le bureau (viseur « REC »).
--- Des bulles apparaissent pendant 15 secondes : clique les bonnes idées, évite les bafouillages.
+-- Le mini-jeu change selon la vidéo (voir MiniJeux) ; le même cadre sert à la borne d'arcade et au basket.
 -- Le score (0 à 1) part au serveur, qui calcule les étoiles de la vidéo.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local Formats = require(ReplicatedStorage.Shared.Formats)
 local Interface = require(script.Parent.Interface)
+local MiniJeux = require(script.Parent.MiniJeux)
 
 local C = Interface.Couleurs
-
-local BONNES = { "Bonne idée !", "Blague", "Moment fort", "Réaction", "Anecdote", "Défi", "Punchline" }
-local MAUVAISES = { "Euh…", "Bafouillage", "Silence gênant", "Hors sujet", "Trou de mémoire" }
 
 local Tournage = {}
 
@@ -30,8 +26,7 @@ local function coinViseur(parent: Instance, ancre: Vector2)
 	end
 end
 
-function Tournage.Jouer(formatId: string, facilite: number): number
-	local format = Formats.Obtenir(formatId)
+function Tournage.Jouer(titreJeu: string, jeu: string, facilite: number, avecRec: boolean): number
 	local ecran = Interface.Ecran()
 
 	-- viseur plein écran, transparent : on voit le joueur filmé derrière
@@ -41,19 +36,32 @@ function Tournage.Jouer(formatId: string, facilite: number): number
 	viseur.Size = UDim2.new(1, -80, 1, -80)
 	viseur.Position = UDim2.fromOffset(40, 40)
 	viseur.ZIndex = 30
+	if not avecRec then
+		-- écran de jeu (borne, basket) : fond sombre pour bien voir
+		viseur.BackgroundColor3 = C.Fond
+		viseur.BackgroundTransparency = 0.15
+		Interface.Coins(viseur, 18)
+	end
 	viseur.Parent = ecran
 	for _, a in { Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(0, 1), Vector2.new(1, 1) } do
 		coinViseur(viseur, a)
 	end
 
-	local rec =
-		Interface.Texte("Rec", "● REC", UDim2.fromOffset(120, 34), UDim2.fromOffset(24, 18), viseur, 26, C.Rouge)
+	local rec = Interface.Texte(
+		"Rec",
+		if avecRec then "● REC" else "▶ JEU",
+		UDim2.fromOffset(120, 34),
+		UDim2.fromOffset(24, 18),
+		viseur,
+		26,
+		C.Rouge
+	)
 	rec.Font = Enum.Font.GothamBlack
 	rec.ZIndex = 31
 	local titre = Interface.Texte(
 		"Format",
-		if format then format.Nom:upper() else "VIDÉO",
-		UDim2.fromOffset(300, 24),
+		`{titreJeu:upper()} · {(MiniJeux.Noms[jeu] or ""):upper()}`,
+		UDim2.fromOffset(600, 24),
 		UDim2.fromOffset(24, 52),
 		viseur,
 		16,
@@ -89,16 +97,6 @@ function Tournage.Jouer(formatId: string, facilite: number): number
 	zone.ZIndex = 31
 	zone.Parent = viseur
 
-	local reussies, ratees, bonnesApparues = 0, 0, 0
-	local duree = Config.Tournage.DureeSecondes
-	local vieBulle = 1.1 + facilite * 0.9
-	local debut = os.clock()
-
-	local function majCompteur()
-		compteur.Text = `Bonnes idées : {reussies}   Erreurs : {ratees}`
-	end
-	majCompteur()
-
 	-- le point REC clignote
 	task.spawn(function()
 		while viseur.Parent do
@@ -107,73 +105,21 @@ function Tournage.Jouer(formatId: string, facilite: number): number
 		end
 	end)
 
-	local function bulle()
-		local bonne = math.random() < 0.72
-		if bonne then
-			bonnesApparues += 1
-		end
-		local liste = if bonne then BONNES else MAUVAISES
-		local b = Instance.new("TextButton")
-		b.Size = UDim2.fromOffset(150, 50)
-		b.AnchorPoint = Vector2.new(0.5, 0.5)
-		b.Position = UDim2.fromScale(0.08 + math.random() * 0.84, 0.08 + math.random() * 0.84)
-		b.BackgroundColor3 = if bonne then C.Turquoise else C.Rouge
-		b.Text = liste[math.random(1, #liste)]
-		b.TextColor3 = if bonne then C.Fond else C.Texte
-		b.Font = Enum.Font.GothamBold
-		b.TextSize = 17
-		b.ZIndex = 32
-		b.AutoButtonColor = false
-		b.Parent = zone
-		Interface.Coins(b, 25)
-		local trait = Instance.new("UIStroke")
-		trait.Color = Color3.new(1, 1, 1)
-		trait.Thickness = 2
-		trait.Transparency = 0.3
-		trait.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		trait.Parent = b
-		local echelle = Instance.new("UIScale")
-		echelle.Scale = 0.3
-		echelle.Parent = b
-		TweenService:Create(echelle, TweenInfo.new(0.18, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-
-		local clique = false
-		b.Activated:Connect(function()
-			if clique then
-				return
-			end
-			clique = true
-			if bonne then
-				reussies += 1
-			else
-				ratees += 1
-			end
-			majCompteur()
-			TweenService:Create(echelle, TweenInfo.new(0.12), { Scale = 1.3 }):Play()
-			TweenService:Create(b, TweenInfo.new(0.12), { BackgroundTransparency = 1, TextTransparency = 1 }):Play()
-			task.delay(0.13, function()
-				b:Destroy()
-			end)
-		end)
-		task.delay(vieBulle, function()
-			if b.Parent and not clique then
-				TweenService:Create(echelle, TweenInfo.new(0.15), { Scale = 0 }):Play()
-				task.wait(0.16)
-				b:Destroy()
-			end
-		end)
-	end
-
-	while os.clock() - debut < duree do
-		local reste = math.max(0, math.ceil(duree - (os.clock() - debut)))
-		chrono.Text = string.format("00:%02d", reste)
-		bulle()
-		task.wait(0.55 + math.random() * 0.25)
-	end
-	zone:ClearAllChildren()
-	chrono.Text = "COUPEZ !"
-
-	local score = math.clamp((reussies - ratees * 0.5) / math.max(1, bonnesApparues * 0.8), 0, 1)
+	local score = MiniJeux.Jouer(jeu, {
+		Zone = zone,
+		Facilite = facilite,
+		Duree = Config.Tournage.DureeSecondes,
+		Aide = function(t: string)
+			aide.Text = t
+		end,
+		Compteur = function(t: string)
+			compteur.Text = t
+		end,
+		Chrono = function(reste: number)
+			chrono.Text = string.format("00:%02d", math.ceil(reste))
+		end,
+	})
+	chrono.Text = if avecRec then "COUPEZ !" else "FIN !"
 	local resultat = Interface.Texte(
 		"Resultat",
 		`Prise terminée : {math.floor(score * 100)} %`,

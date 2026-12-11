@@ -15,6 +15,7 @@ local Ville = require(script.Ville)
 local Appart = require(script.Appart)
 local Magasin = require(script.Magasin)
 local Pnj = require(script.Pnj)
+local Quartiers = require(script.Quartiers)
 
 type Objet = Catalogue.Objet
 
@@ -36,6 +37,9 @@ local dossierObjets: Folder
 local dossierCartons: Folder
 local actions: Actions
 local etiquettes: { [string]: Magasin.Etiquette } = {}
+
+Monde.Points = nil :: Quartiers.Points?
+Monde.Voisins = {} :: { [string]: Model }
 
 -- ---------------------------------------------------------------- objets du joueur
 
@@ -241,8 +245,118 @@ function Monde.Construire(actionsDuJeu: Actions)
 	dossierObjets = Outils.Dossier("ObjetsDuJoueur", racine)
 	dossierCartons = Outils.Dossier("Cartons", racine)
 
+	-- le reste de la ville, les points d'activité et les voisins
+	local points, reperes = Quartiers.Construire(racine)
+	Monde.Points = points
+	Quartiers.Point(racine, Lieux.A(9.6, 4, 2.85), "frigo", "Manger un morceau", "Frigo", 0.4, 7)
+
 	Pnj.Installer(racine)
+	local dossierVoisins = Outils.Dossier("Voisins", racine)
+	local voisins: { Pnj.Voisin } = {
+		{
+			Id = "lefevre",
+			Nom = "Mme Lefèvre",
+			Look = {
+				Peau = RGB(240, 205, 180),
+				Haut = RGB(150, 90, 160),
+				Bas = RGB(60, 60, 80),
+				Cheveux = RGB(200, 200, 205),
+				CheveuxLongs = true,
+				Lunettes = true,
+			},
+			Lieu = reperes.Maisons[1],
+		},
+		{
+			Id = "diallo",
+			Nom = "M. Diallo",
+			Look = {
+				Peau = RGB(100, 70, 50),
+				Haut = RGB(230, 150, 50),
+				Bas = RGB(60, 70, 90),
+				Cheveux = RGB(20, 15, 10),
+			},
+			Lieu = reperes.Maisons[2],
+		},
+		{
+			Id = "jules",
+			Nom = "Jules",
+			Look = {
+				Peau = RGB(245, 210, 180),
+				Haut = RGB(220, 60, 60),
+				Bas = RGB(50, 80, 150),
+				Casquette = RGB(40, 120, 200),
+			},
+			Lieu = (reperes.Parc.Basket or CFrame.identity)
+				* CFrame.new(-4, 3, 13)
+				* CFrame.Angles(0, math.rad(180), 0),
+			Taille = 0.75,
+		},
+		{
+			Id = "albert",
+			Nom = "Albert",
+			Look = {
+				Peau = RGB(235, 200, 175),
+				Haut = RGB(110, 90, 70),
+				Bas = RGB(80, 75, 70),
+				Cheveux = RGB(235, 235, 235),
+				Lunettes = true,
+			},
+			Lieu = (reperes.Parc.BancAlbert or CFrame.identity) * CFrame.new(0, 2.4, 0.2),
+			Assis = true,
+		},
+		{
+			Id = "ines",
+			Nom = "Inès",
+			Look = {
+				Peau = RGB(200, 150, 115),
+				Haut = RGB(40, 90, 70),
+				Bas = RGB(40, 40, 45),
+				Cheveux = RGB(40, 25, 15),
+				CheveuxLongs = true,
+				Badge = "INÈS",
+			},
+			Lieu = reperes.Barista,
+		},
+		{
+			Id = "moreau",
+			Nom = "Agente Moreau",
+			Look = {
+				Peau = RGB(225, 185, 150),
+				Haut = RGB(30, 45, 90),
+				Bas = RGB(25, 30, 50),
+				Cheveux = RGB(150, 90, 40),
+				CheveuxLongs = true,
+				Casquette = RGB(25, 35, 70),
+				Badge = "POLICE",
+			},
+			Lieu = reperes.Agente,
+		},
+		{
+			Id = "sami",
+			Nom = "Sami",
+			Look = {
+				Peau = RGB(190, 140, 100),
+				Haut = RGB(60, 60, 70),
+				Bas = RGB(90, 110, 150),
+				Cheveux = RGB(25, 20, 15),
+			},
+			Lieu = reperes.Glycines,
+		},
+	}
+	Monde.Voisins = {} :: { [string]: Model }
+	for _, v in voisins do
+		task.spawn(function()
+			local m = Pnj.Voisin(dossierVoisins, v)
+			if m then
+				Monde.Voisins[v.Id] = m
+			end
+		end)
+	end
 	Ambiance.AllerA(8, 0)
+end
+
+function Monde.Geste(idVoisin: string, animation: string)
+	Pnj.Geste(Monde.Voisins and Monde.Voisins[idVoisin], animation)
 end
 
 return Monde

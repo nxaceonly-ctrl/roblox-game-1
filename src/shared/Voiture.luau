@@ -233,4 +233,45 @@ function Voiture.Construire(genre: Genre, couleur: Color3, texte: string?): Mode
 	return m
 end
 
+-- Voiture de police : berline blanche, bande bleue, rampe de gyrophares (Gyro_Bleu, Gyro_Rouge)
+function Voiture.Police(): Model
+	local m = Voiture.Construire("Berline", RGB(245, 246, 248))
+	m.Name = "VoiturePolice"
+	for _, x in { -2.63, 2.63 } do
+		local bande = Outils.P({
+			Nom = "Bande",
+			Taille = V(0.05, 0.5, 11.6),
+			Pos = V(x, 2.2, 0),
+			Couleur = RGB(30, 70, 170),
+			Parent = m,
+		})
+		Outils.Texte(
+			bande,
+			if x < 0 then Enum.NormalId.Left else Enum.NormalId.Right,
+			"POLICE",
+			RGB(255, 255, 255),
+			Enum.Font.GothamBlack
+		)
+	end
+	Outils.P({ Nom = "Rampe", Taille = V(3.6, 0.3, 0.9), Pos = V(0, 4.6, -0.6), Couleur = RGB(30, 30, 34), Parent = m })
+	Outils.P({
+		Nom = "Gyro_Bleu",
+		Taille = V(1.5, 0.4, 0.8),
+		Pos = V(-0.9, 4.9, -0.6),
+		Couleur = RGB(40, 90, 255),
+		Mat = M.Neon,
+		Parent = m,
+	})
+	Outils.P({
+		Nom = "Gyro_Rouge",
+		Taille = V(1.5, 0.4, 0.8),
+		Pos = V(0.9, 4.9, -0.6),
+		Couleur = RGB(255, 40, 50),
+		Mat = M.Neon,
+		Parent = m,
+	})
+	m.WorldPivot = CFrame.identity
+	return m
+end
+
 return Voiture

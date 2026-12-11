@@ -207,12 +207,38 @@ end
 
 -- ---------------------------------------------------------------- tournage
 
-function Scenes.Tournage(formatId: string, facilite: number): number
+function Scenes.Tournage(formatId: string, facilite: number, jeu: string): number
+	if formatId == "vlog" then
+		-- vlog en ville : le joueur se filme au téléphone, caméra face à lui
+		local _, h, racine = perso()
+		Cinematique.Debut(false)
+		if racine and h then
+			local devant = racine.CFrame * CFrame.new(0.6, 1.6, -5.5)
+			Cinematique.Placer({ devant.Position, racine.Position + V(0, 1.6, 0) }, 55)
+			Anims.Jouer(h, "wave", false)
+		end
+		local score = Tournage.Jouer("Vlog en ville", jeu, facilite, true)
+		if racine then
+			local cote = racine.CFrame * CFrame.new(-7, 3, -4)
+			Cinematique.Bandes(true)
+			Cinematique.Mouvement(
+				{ cote.Position, racine.Position + V(0, 1.5, 0) },
+				{ (racine.CFrame * CFrame.new(7, 4, -5)).Position, racine.Position + V(0, 1.5, 0) },
+				2.6,
+				55,
+				50
+			)
+		end
+		Interface.Progression("Montage sur le téléphone", 1.4)
+		Interface.Progression("Mise en ligne", 1.0)
+		Cinematique.Fin()
+		return score
+	end
 	task.wait(0.4) -- le temps de s'asseoir
 	Cinematique.Debut(false)
 	Cinematique.Placer(CAM.Webcam, 48)
 	Cinematique.Mise(3.4, 2)
-	local score = Tournage.Jouer(formatId, facilite)
+	local score = Tournage.Jouer(if formatId == "gaming" then "Vidéo gaming" else "Short", jeu, facilite, true)
 
 	-- montage : vue par-dessus l'épaule, vers les écrans
 	Cinematique.Bandes(true)

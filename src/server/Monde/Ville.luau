@@ -22,6 +22,17 @@ local racine: Folder
 local TROTTOIR = Lieux.HauteurTrottoir
 local LONGUEUR = 560 -- longueur de la rue
 
+-- Deux rues transversales coupent la rue principale en x = ±70 (chaussée de 20, trottoirs de 8)
+Ville.XTransversale = 70
+local SEGMENTS = { { -380, -80 }, { -60, 60 }, { 80, 380 } }
+
+-- vrai si x est dans un carrefour (rien à poser là : lampadaire, arbre, voiture garée…)
+local function carrefour(x: number, marge: number?): boolean
+	local ecart = math.abs(math.abs(x) - Ville.XTransversale)
+	return ecart < 10 + (marge or 6)
+end
+Ville.Carrefour = carrefour
+
 -- ---------------------------------------------------------------- sol, route, trottoirs
 
 local function sol()
@@ -98,24 +109,52 @@ local function sol()
 	for _, cote in { -1, 1 } do
 		local zBord = 12 * cote
 		local zCentre = 17 * cote
-		P({
-			Nom = "Trottoir",
-			Taille = V(LONGUEUR + 200, TROTTOIR, 10),
-			Pos = V(0, TROTTOIR / 2, zCentre),
-			Couleur = RGB(178, 176, 170),
-			Mat = M.Pavement,
-			Parent = d,
-		})
-		P({
-			Nom = "Bordure",
-			Taille = V(LONGUEUR + 200, TROTTOIR + 0.05, 0.6),
-			Pos = V(0, TROTTOIR / 2 + 0.02, zBord + 0.3 * cote),
-			Couleur = RGB(150, 150, 148),
-			Mat = M.Concrete,
-			Parent = d,
-		})
+		-- le trottoir est coupé aux deux rues transversales (x = ±70)
+		for _, segment in SEGMENTS do
+			local x0, x1 = segment[1], segment[2]
+			P({
+				Nom = "Trottoir",
+				Taille = V(x1 - x0, TROTTOIR, 10),
+				Pos = V((x0 + x1) / 2, TROTTOIR / 2, zCentre),
+				Couleur = RGB(178, 176, 170),
+				Mat = M.Pavement,
+				Parent = d,
+			})
+			P({
+				Nom = "Bordure",
+				Taille = V(x1 - x0, TROTTOIR + 0.05, 0.6),
+				Pos = V((x0 + x1) / 2, TROTTOIR / 2 + 0.02, zBord + 0.3 * cote),
+				Couleur = RGB(150, 150, 148),
+				Mat = M.Concrete,
+				Parent = d,
+			})
+		end
+		for _, xc in { -Ville.XTransversale, Ville.XTransversale } do
+			P({
+				Nom = "Carrefour",
+				Taille = V(20, 1, 10),
+				Pos = V(xc, -0.5, zCentre),
+				Couleur = RGB(52, 52, 56),
+				Mat = M.Asphalt,
+				Parent = d,
+			})
+			-- passage piéton sur la rue principale, devant le carrefour
+			for i = 0, 10 do
+				P({
+					Nom = "PassagePieton",
+					Taille = V(1.1, 0.05, 7),
+					Pos = V(xc - 11 + i * 2.2, 0.03, 18.5 * cote),
+					Couleur = RGB(245, 245, 245),
+					Parent = d,
+					Collision = false,
+				})
+			end
+		end
 		-- joints de dalles
 		for x = -LONGUEUR / 2, LONGUEUR / 2, 6 do
+			if carrefour(x, 0) then
+				continue
+			end
 			P({
 				Nom = "Joint",
 				Taille = V(0.08, 0.02, 9.4),
@@ -279,11 +318,15 @@ end
 local function mobilier()
 	local d = Outils.Dossier("Mobilier", racine)
 	for x = -LONGUEUR / 2 + 10, LONGUEUR / 2 - 10, 26 do
-		lampadaire(d, x, -1)
-		lampadaire(d, x + 13, 1)
+		if not carrefour(x) then
+			lampadaire(d, x, -1)
+		end
+		if not carrefour(x + 13) then
+			lampadaire(d, x + 13, 1)
+		end
 	end
 	for x = -LONGUEUR / 2 + 20, LONGUEUR / 2 - 20, 26 do
-		if math.abs(x - 0) > 14 then
+		if math.abs(x - 0) > 14 and not carrefour(x + 6) and not carrefour(x - 6) then
 			arbre(d, x + 6, -14.6, 0.9 + hasard:NextNumber() * 0.25)
 			arbre(d, x - 6, 14.6, 0.9 + hasard:NextNumber() * 0.25)
 		end
@@ -340,7 +383,7 @@ local function voituresGarees()
 	for _, cote in { -1, 1 } do
 		local x = -LONGUEUR / 2 + 20
 		while x < LONGUEUR / 2 - 20 do
-			local loin = math.abs(x) > 24
+			local loin = math.abs(x) > 24 and not carrefour(x, 10)
 			if loin and hasard:NextNumber() < 0.55 then
 				local genre = genres[hasard:NextInteger(1, #genres)]
 				local couleur = Voiture.Couleurs[hasard:NextInteger(1, #Voiture.Couleurs)]
@@ -532,8 +575,28 @@ local function quartier()
 	for _, cote in { -1, 1 } do
 		for _, sens in { -1, 1 } do
 			local x = if cote < 0 then 25.5 else 23.5 -- bord de l'immeuble de l'appart / du magasin
+			if cote < 0 and sens > 0 then
+				x = 51 -- le Café des Créateurs occupe le début (voir Quartiers)
+			elseif cote > 0 and sens > 0 then
+				x = 23.5
+			end
 			while x < LONGUEUR / 2 - 10 do
 				local largeur = hasard:NextInteger(20, 30)
+				-- on laisse la place à la rue transversale (de 52 à 88)
+				if x >= 52 - 1 and x < 88 then
+					x = 88
+					if cote > 0 and sens > 0 then
+						x = 120 -- le commissariat occupe le coin (voir Quartiers)
+					end
+					continue
+				end
+				if x + largeur > 52 and x < 52 then
+					largeur = 52 - x
+					if largeur < 12 then
+						x = 88
+						continue
+					end
+				end
 				local centre = (x + largeur / 2) * sens
 				local facade = FACADES[hasard:NextInteger(1, #FACADES)]
 				local etages = hasard:NextInteger(2, 5)
@@ -550,23 +613,6 @@ local function quartier()
 			end
 		end
 	end
-
-	-- Le café des créateurs, juste à côté de l'immeuble de l'appart (ouvre au niveau 3)
-	local cafe = P({
-		Nom = "PancarteCafe",
-		Taille = V(5, 2.4, 0.2),
-		Pos = V(31, TROTTOIR + 3, -20.6),
-		Couleur = RGB(30, 25, 20),
-		Mat = M.Wood,
-		Parent = d,
-	})
-	Outils.Texte(
-		cafe,
-		Enum.NormalId.Back,
-		"LE CAFÉ DES CRÉATEURS\nOuverture bientôt",
-		RGB(255, 220, 160),
-		Enum.Font.GothamBold
-	)
 
 	-- Arrière-cour derrière l'immeuble de l'appart : pelouse, arbres, palissade
 	local cour = Outils.Dossier("Cour", racine)

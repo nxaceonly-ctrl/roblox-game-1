@@ -10,11 +10,20 @@ local monde = roblox.Instance.new("Folder"); monde.Name = "Monde"; monde.Parent 
 local Appart = H.req(H.SSS.Server.Monde.Appart)
 local ok, err = pcall(function() Appart.Construire(monde) end)
 if not ok then print("ERREUR Appart", err) end
+if mode == "ville" then
+	for _, nom in { "Ville", "Quartiers", "Magasin" } do
+		local okv, errv = pcall(function()
+			local mod = H.req(H.SSS.Server.Monde[nom])
+			if nom == "Magasin" then mod.Construire(monde, { Acheter = function() end, Travailler = function() end }) else mod.Construire(monde) end
+		end)
+		if not okv then print("ERREUR", nom, errv) end
+	end
+end
 -- installer les objets
 local Catalogue = H.req(H.RS.Shared.Catalogue)
 local Objets = H.req(H.RS.Shared.Objets)
 local objs = roblox.Instance.new("Folder"); objs.Name = "Objets"; objs.Parent = monde
-if mode == "plein" then
+if mode == "plein" or mode == "ville" then
 	local vus = {}
 	for _, o in Catalogue.Liste do
 		local cle = o.Categorie
@@ -49,5 +58,5 @@ for _, d in monde:GetDescendants() do
 		table.insert(lights, { k = kind, p = { p.X, p.Y, p.Z }, col = { d.Color.R, d.Color.G, d.Color.B }, b = (pcall(function() return d.Brightness end)) and d.Brightness or 1, r = (pcall(function() return d.Range end)) and d.Range or 8, e = true })
 	end
 end
-fs.writeFile("scene.json", serde.encode("json", { parts = out, lights = lights }))
+fs.writeFile("/tmp/apercu/scene.json", serde.encode("json", { parts = out, lights = lights }))
 print(#out, "parts", #lights, "lights")
