@@ -18,6 +18,8 @@ local Pnj = require(script.Pnj)
 local Quartiers = require(script.Quartiers)
 local Createurs = require(ReplicatedStorage.Shared.Createurs)
 
+local reperesMonde: Quartiers.Reperes? = nil
+
 type Objet = Catalogue.Objet
 
 export type Actions = {
@@ -248,8 +250,20 @@ function Monde.Construire(actionsDuJeu: Actions)
 	-- le reste de la ville, les points d'activité et les voisins
 	local points, reperes = Quartiers.Construire(racine)
 	Monde.Points = points
+	reperesMonde = reperes
 	Quartiers.Point(racine, Lieux.A(9.6, 4, 2.85), "frigo", "Manger un morceau", "Frigo", 0.4, 7)
 	Quartiers.Point(racine, Lieux.A(10.6, 4, 11.4), "cuisine", "Tourner une vidéo cuisine", "Ta cuisine", 0.4, 7)
+
+	-- point du meet-up de fans, devant la fontaine
+	Quartiers.Point(
+		racine,
+		((reperes.Parc.Fontaine or CFrame.identity) * CFrame.new(0, 2.5, 16)).Position,
+		"meetup",
+		"Commencer le meet-up",
+		"Meet-up de fans",
+		0.4,
+		10
+	)
 
 	-- d'autres lieux de tournage en ville
 	local T = Lieux.HauteurTrottoir
@@ -367,6 +381,7 @@ function Monde.Construire(actionsDuJeu: Actions)
 		lina = reperes.Arcade * CFrame.new(2.8, 3, 3.6) * CFrame.Angles(0, math.rad(200), 0),
 		zoe = (reperes.Parc.AireDeJeux or CFrame.identity) * CFrame.new(16, 3, 16) * CFrame.Angles(0, math.rad(45), 0),
 		prof = CFrame.new(-16, T + 3, 17.5),
+		kevin = CFrame.new(84, T + 3, 64) * CFrame.Angles(0, math.rad(90), 0),
 		max = CFrame.new(-44, T, -86) * CFrame.Angles(0, math.rad(-90), 0) * CFrame.new(9, 3, 7),
 	}
 	for _, c in Createurs.Liste do
@@ -397,6 +412,42 @@ function Monde.Construire(actionsDuJeu: Actions)
 		end)
 	end
 	Ambiance.AllerA(8, 0)
+end
+
+-- La foule du meet-up autour de la fontaine (0 : elle repart)
+local dossierFoule: Folder? = nil
+function Monde.Foule(combien: number)
+	if dossierFoule then
+		dossierFoule:Destroy()
+		dossierFoule = nil
+	end
+	if combien <= 0 or not reperesMonde then
+		return
+	end
+	local fontaine = reperesMonde.Parc.Fontaine or CFrame.identity
+	local d = Instance.new("Folder")
+	d.Name = "FouleMeetUp"
+	d.Parent = workspace:FindFirstChild("Monde") or workspace
+	dossierFoule = d
+	local centre = fontaine.Position
+	for i = 1, combien do
+		task.spawn(function()
+			local angle = math.rad(-40 + (i - 1) * (80 / math.max(1, combien - 1))) + math.pi / 2
+			local rayon = 15 + (i % 3) * 3
+			local pos = centre + Vector3.new(math.cos(angle) * rayon, 3, math.sin(angle) * rayon)
+			local cf = CFrame.lookAt(pos, Vector3.new(centre.X, pos.Y, centre.Z))
+			local m = Pnj.Figurant(d, "Fan", nil, cf, false)
+			local tete = m and m:FindFirstChild("Head") :: BasePart?
+			if tete and i % 3 == 0 then
+				Outils.Etiquette(
+					tete,
+					if i % 2 == 0 then "❤ ON T'AIME ❤" else "📸 SELFIE ?",
+					Vector3.new(0, 2.2, 0),
+					30
+				)
+			end
+		end)
+	end
 end
 
 function Monde.Geste(idVoisin: string, animation: string)

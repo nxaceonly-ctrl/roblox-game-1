@@ -19,6 +19,7 @@ export type Createur = {
 	CheveuxLongs: boolean?,
 	Casquette: Color3?,
 	Lunettes: boolean?,
+	Rival: boolean?, -- Kévin Buzz : le rival (dramas)
 }
 
 local RGB = Color3.fromRGB
@@ -150,6 +151,31 @@ local LISTE: { Createur } = {
 		Bas = RGB(30, 30, 35),
 		Cheveux = RGB(25, 20, 15),
 		Casquette = RGB(20, 20, 20),
+	},
+	{
+		Id = "kevin",
+		Nom = "Kévin Buzz",
+		Chaine = "KÉVIN BUZZ",
+		Niche = "reaction",
+		AbonnesBase = 80000,
+		Croissance = 0.02,
+		Ou = "rue des Lilas, côté sud",
+		Rival = true,
+		Service = {
+			Texte = "Gagne son respect : règle un drama en l'appelant, ou dépasse ses abonnés",
+			Cle = "kevin_respect",
+		},
+		Repliques = {
+			"T'es qui, toi ? Ah oui, le petit nouveau. Mignon.",
+			"Tu crois que tu peux me rattraper ? Continue de rêver.",
+			"Bon. Ok. T'es pas si mauvais.",
+			"On fait une réaction ensemble ? Mon public va halluciner.",
+		},
+		Peau = RGB(230, 190, 160),
+		Haut = RGB(255, 210, 0),
+		Bas = RGB(20, 20, 25),
+		Cheveux = RGB(250, 240, 200),
+		Lunettes = true,
 	},
 }
 

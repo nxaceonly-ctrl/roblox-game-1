@@ -28,7 +28,24 @@ export type Video = {
 	Durable: boolean?,
 	Likes: number?,
 	Dislikes: number?,
+	-- ajouté au lot 2 (communauté)
+	Commentaires: { Commentaire }?,
+	Engagement: number?,
 }
+
+export type Commentaire = {
+	Id: number,
+	Auteur: string,
+	Texte: string,
+	Genre: string, -- fan, question, critique, troll, spam, createur, rival
+	Reponses: { string }, -- 3 réponses possibles
+	Bonne: number, -- la meilleure réponse
+	Statut: string, -- "", "repondu", "supprime"
+	Like: boolean,
+	Epingle: boolean,
+}
+
+export type Message = { De: string, Texte: string, Jour: number }
 
 export type Serie = {
 	Id: number,
@@ -88,6 +105,18 @@ export type Partie = {
 	DernierDeballage: number, -- jour du dernier carton ouvert
 	Exploits: { [string]: boolean }, -- choses faites au moins une fois
 	Memes: number, -- vidéos ratées devenues virales
+	-- ajouté au lot 2 : la communauté
+	Lives: { Nombre: number, Record: number, Dernier: number },
+	Selfies: number,
+	MeetUp: { Jour: number, Fait: boolean },
+	MeetUps: number,
+	Rang: number, -- place au classement de la ville hier
+	MeilleurRang: number,
+	VuesSemaine: number,
+	Semaine: number, -- numéro de la semaine en cours
+	Drama: { Id: string, Etape: string, Jour: number, Prochain: number, Faits: { string } },
+	Messages: { Message },
+	ProchainCommentaire: number,
 }
 
 local Donnees = {}
@@ -126,6 +155,17 @@ function Donnees.Nouvelle(): Partie
 		DernierDeballage = 0,
 		Exploits = {},
 		Memes = 0,
+		Lives = { Nombre = 0, Record = 0, Dernier = 0 },
+		Selfies = 0,
+		MeetUp = { Jour = 0, Fait = false },
+		MeetUps = 0,
+		Rang = 0,
+		MeilleurRang = 99,
+		VuesSemaine = 0,
+		Semaine = 1,
+		Drama = { Id = "", Etape = "", Jour = 0, Prochain = 6, Faits = {} },
+		Messages = {},
+		ProchainCommentaire = 1,
 	}
 end
 

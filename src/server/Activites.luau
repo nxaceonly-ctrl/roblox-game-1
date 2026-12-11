@@ -20,6 +20,7 @@ export type Contexte = {
 	EnvoyerEtat: (joueur: Player) -> (),
 	Menu: (joueur: Player, lieu: string) -> (),
 	Parler: (joueur: Player, p: Partie, id: string) -> (),
+	MeetUp: (joueur: Player) -> (),
 	MiniJeu: (joueur: Player, titre: string, jeu: string, facilite: number) -> number,
 	Dialogue: (joueur: Player, nom: string, texte: string) -> (),
 	Geste: (idVoisin: string, animation: string) -> (),
@@ -31,7 +32,7 @@ local ctx: Contexte
 
 -- ---------------------------------------------------------------- défis du jour
 
-type Defi = { Id: string, Texte: string, Cle: string, Objectif: number }
+type Defi = { Id: string, Texte: string, Cle: string, Objectif: number, AbonnesMin: number? }
 
 local DEFIS: { Defi } = {
 	{ Id = "videos2", Texte = "Publier 2 vidéos", Cle = "videos", Objectif = 2 },
@@ -48,6 +49,16 @@ local DEFIS: { Defi } = {
 	{ Id = "createur", Texte = "Parler à un créateur de la ville", Cle = "createurs", Objectif = 1 },
 	{ Id = "tendance", Texte = "Publier une vidéo d'un format en tendance", Cle = "tendance", Objectif = 1 },
 	{ Id = "serie", Texte = "Publier un épisode de série", Cle = "serie", Objectif = 1 },
+	{ Id = "live", Texte = "Faire un live", Cle = "live", Objectif = 1, AbonnesMin = 60 },
+	{
+		Id = "reponses",
+		Texte = "Répondre gentiment à 3 commentaires",
+		Cle = "reponses",
+		Objectif = 3,
+		AbonnesMin = 10,
+	},
+	{ Id = "moderation", Texte = "Supprimer 2 trolls ou spams", Cle = "moderation", Objectif = 2, AbonnesMin = 10 },
+	{ Id = "selfies", Texte = "Faire 2 selfies avec des fans", Cle = "selfies", Objectif = 2, AbonnesMin = 150 },
 	{ Id = "miniature", Texte = "Faire une miniature à 8 % de clics", Cle = "miniature8", Objectif = 1 },
 }
 local DEFIS_PAR_ID: { [string]: Defi } = {}
@@ -59,7 +70,12 @@ local RECOMPENSE_DEFI = { Argent = 25, Abonnes = 5 }
 local BONUS_TOUS = 50
 
 local function tirerDefis(p: Partie)
-	local pioche = table.clone(DEFIS)
+	local pioche = {}
+	for _, d in DEFIS do
+		if p.Abonnes >= (d.AbonnesMin or 0) then
+			table.insert(pioche, d)
+		end
+	end
 	local choisis = {}
 	-- le premier jour, des défis faciles qui font découvrir la ville
 	if p.Jour <= 1 then
@@ -535,6 +551,11 @@ function Activites.Declencher(joueur: Player, id: string)
 
 	if id:sub(1, 5) == "vlog_" or id == "cuisine" then
 		ctx.Menu(joueur, id)
+		return
+	end
+
+	if id == "meetup" then
+		ctx.MeetUp(joueur)
 		return
 	end
 

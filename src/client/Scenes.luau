@@ -360,6 +360,95 @@ end
 
 -- ---------------------------------------------------------------- magasin
 
+-- ---------------------------------------------------------------- communauté
+
+local function flash()
+	local f = Instance.new("Frame")
+	f.BackgroundColor3 = Color3.new(1, 1, 1)
+	f.Size = UDim2.fromScale(1, 1)
+	f.ZIndex = 80
+	f.Parent = Interface.Ecran()
+	TweenService:Create(f, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
+	task.delay(0.7, function()
+		f:Destroy()
+	end)
+end
+
+-- Selfie avec un fan : vue du téléphone tenu à bout de bras, clic, flash
+function Scenes.Selfie(donnees: { Fan: Model? })
+	local _, h, racine = perso()
+	if not racine then
+		return
+	end
+	Cinematique.Debut(false)
+	local fan = donnees.Fan
+	local fanRacine = fan and fan:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local milieu = if fanRacine then (racine.Position + fanRacine.Position) / 2 else racine.Position
+	local face = racine.CFrame.LookVector
+	local cam = milieu + face * 5 + V(0, 2.2, 0)
+	Cinematique.Placer({ cam, milieu + V(0, 1.8, 0) }, 60)
+	if h then
+		Anims.Jouer(h, "cheer", false)
+	end
+	geste(fan, "wave")
+	local cadre =
+		Ui.Boite(Interface.Ecran(), UDim2.fromScale(0.5, 0.7), UDim2.fromScale(0.25, 0.15), Color3.new(0, 0, 0), 24)
+	cadre.BackgroundTransparency = 1
+	cadre.ZIndex = 70
+	Ui.Contour(cadre, Color3.new(1, 1, 1), 4)
+	local t = Ui.Texte(
+		cadre,
+		"📸 3… 2… 1…",
+		UDim2.new(1, 0, 0, 40),
+		UDim2.new(0, 0, 1, 10),
+		24,
+		Color3.new(1, 1, 1),
+		true
+	)
+	t.TextXAlignment = Enum.TextXAlignment.Center
+	task.wait(1.6)
+	flash()
+	t.Text = "📸 Clic ! Le fan est aux anges."
+	task.wait(1.2)
+	cadre:Destroy()
+	Cinematique.Fin()
+end
+
+-- Photo de groupe à la fin du meet-up
+function Scenes.PhotoGroupe(_donnees: any)
+	local _, h, racine = perso()
+	if not racine then
+		return
+	end
+	Cinematique.Debut(true)
+	local devant = racine.CFrame * CFrame.new(0, 4, -16)
+	Cinematique.Mouvement(
+		{ devant.Position + V(0, 6, 0), racine.Position + V(0, 2, 0) },
+		{ devant.Position, racine.Position + V(0, 2.5, 0) },
+		2,
+		60,
+		50
+	)
+	if h then
+		Anims.Jouer(h, "cheer", false)
+	end
+	local monde = workspace:FindFirstChild("Monde")
+	local foule = monde and monde:FindFirstChild("FouleMeetUp")
+	if foule then
+		for _, m in foule:GetChildren() do
+			if m:IsA("Model") then
+				geste(m, "cheer")
+			end
+		end
+	end
+	sousTitre("Tout le monde dit « ZÉRO ABONNÉ » !", 2)
+	task.wait(1.4)
+	flash()
+	Interface.Confettis()
+	task.wait(1.5)
+	Cinematique.Fin()
+end
+
 function Scenes.Achat(donnees: { Nom: string, Prix: number })
 	Cinematique.Debut()
 	Cinematique.Placer(CAM.Comptoir, 45)

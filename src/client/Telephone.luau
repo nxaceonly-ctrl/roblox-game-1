@@ -340,6 +340,217 @@ Telephone.App({
 	end,
 })
 
+-- ---------------------------------------------------------------- applis du lot 2 (communauté)
+
+local ActionTel = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ActionTel") :: RemoteEvent
+
+-- une rangée de boutons dans une carte
+local function rangee(carte: Frame, ordre: number, boutons: { { Texte: string, Couleur: Color3?, Action: () -> () } })
+	local r = Instance.new("Frame")
+	r.BackgroundTransparency = 1
+	r.Size = UDim2.new(1, 0, 0, 30)
+	r.LayoutOrder = ordre
+	r.Parent = carte
+	local l = Instance.new("UIListLayout")
+	l.FillDirection = Enum.FillDirection.Horizontal
+	l.Padding = UDim.new(0, 6)
+	l.Parent = r
+	for _, b in boutons do
+		local bouton = Ui.Bouton(r, b.Texte, UDim2.fromOffset(0, 28), UDim2.new(), b.Couleur or C.Fond, 13)
+		bouton.AutomaticSize = Enum.AutomaticSize.X
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft = UDim.new(0, 8)
+		pad.PaddingRight = UDim.new(0, 8)
+		pad.Parent = bouton
+		bouton.Activated:Connect(b.Action)
+	end
+end
+
+local reponseOuverte: number? = nil
+
+Telephone.App({
+	Id = "commentaires",
+	Nom = "Commentaires",
+	Emoji = "💬",
+	Couleur = Color3.fromRGB(60, 120, 230),
+	Construire = function(page, e)
+		local com = e.Communaute
+		Telephone.Carte(page, 0, "Ta communauté te parle", {
+			"❤ et réponses gentilles : plus d'engagement = plus de vues.",
+			"🗑 les trolls et spams. Mais supprimer une critique juste, ça se voit…",
+			"📌 épingle le meilleur commentaire.",
+		})
+		if not com or #com.Commentaires == 0 then
+			Telephone.Carte(page, 1, "Pas encore de commentaires", { "Ils arrivent la nuit après une vidéo." })
+			return
+		end
+		local ordre = 1
+		for _, v in com.Commentaires do
+			ordre += 1
+			Telephone.Carte(
+				page,
+				ordre,
+				`🎬 {v.Titre}`,
+				{ `Engagement : {v.Engagement}` },
+				Color3.fromRGB(40, 34, 80)
+			)
+			for _, c in v.Liste do
+				if c.Statut == "supprime" then
+					continue
+				end
+				ordre += 1
+				local carte = Telephone.Carte(
+					page,
+					ordre,
+					`{if c.Epingle then "📌 " else ""}{c.Auteur}`,
+					{ c.Texte .. (if c.Statut == "repondu" then '  <font color="#2ED3B7">✓ répondu</font>' else "") }
+				)
+				local boutons = {}
+				if not c.Like then
+					table.insert(boutons, {
+						Texte = "❤",
+						Action = function()
+							ActionTel:FireServer("like", c.Id)
+						end,
+					})
+				end
+				if c.Statut == "" then
+					table.insert(boutons, {
+						Texte = "💬 Répondre",
+						Action = function()
+							reponseOuverte = if reponseOuverte == c.Id then nil else c.Id
+							Telephone.MettreAJour(e)
+						end,
+					})
+				end
+				if not c.Epingle then
+					table.insert(boutons, {
+						Texte = "📌",
+						Action = function()
+							ActionTel:FireServer("epingler", c.Id)
+						end,
+					})
+				end
+				table.insert(boutons, {
+					Texte = "🗑",
+					Couleur = Color3.fromRGB(110, 30, 40),
+					Action = function()
+						ActionTel:FireServer("supprimer", c.Id)
+					end,
+				})
+				rangee(carte, 50, boutons)
+				if reponseOuverte == c.Id then
+					for k, rep in c.Reponses do
+						rangee(carte, 50 + k, {
+							{
+								Texte = rep,
+								Couleur = C.Violet,
+								Action = function()
+									reponseOuverte = nil
+									ActionTel:FireServer("repondre", c.Id, k)
+								end,
+							},
+						})
+					end
+				end
+			end
+		end
+	end,
+})
+
+Telephone.App({
+	Id = "classement",
+	Nom = "Classement",
+	Emoji = "🏆",
+	Couleur = Color3.fromRGB(230, 170, 30),
+	Construire = function(page, e)
+		local com = e.Communaute
+		if not com then
+			return
+		end
+		Telephone.Carte(page, 0, `Tu es {com.Rang}e de la ville`, {
+			`Meilleur classement : {if com.MeilleurRang < 99 then com.MeilleurRang .. "e" else "—"}`,
+			`Vues cette semaine : {Interface.FormatNombre(com.VuesSemaine)}`,
+			"Primes de la mairie : top 10, top 5, podium et n°1 !",
+		}, Color3.fromRGB(80, 60, 20))
+		for i, ligne in com.Classement do
+			local medaille = if i == 1 then "🥇" elseif i == 2 then "🥈" elseif i == 3 then "🥉" else `{i}.`
+			local carte = Telephone.Carte(
+				page,
+				i,
+				`{medaille} {ligne.Nom}{if ligne.Joueur then "  (toi)" else ""}`,
+				{ `{Interface.FormatNombre(ligne.Abonnes)} abonnés` },
+				if ligne.Joueur then Color3.fromRGB(120, 40, 60) else nil
+			)
+			if ligne.Joueur then
+				Ui.Contour(carte, C.Rouge, 2)
+			end
+		end
+	end,
+})
+
+Telephone.App({
+	Id = "messages",
+	Nom = "Messages",
+	Emoji = "✉",
+	Couleur = Color3.fromRGB(70, 190, 90),
+	Construire = function(page, e)
+		local com = e.Communaute
+		if not com or #com.Messages == 0 then
+			Telephone.Carte(page, 0, "Aucun message", { "Tu es encore un inconnu… pour l'instant." })
+			return
+		end
+		for i, m in com.Messages do
+			Telephone.Carte(page, i, `{m.De} · jour {m.Jour}`, { m.Texte })
+		end
+	end,
+})
+
+Telephone.App({
+	Id = "communaute",
+	Nom = "Communauté",
+	Emoji = "👥",
+	Couleur = Color3.fromRGB(200, 80, 160),
+	Construire = function(page, e)
+		local com = e.Communaute
+		if not com then
+			return
+		end
+		Telephone.Carte(page, 0, "📊 Tes fans", {
+			`📸 Selfies avec des fans : {com.Selfies}`,
+			`🔴 Lives : {com.Lives.Nombre} · record {com.Lives.Record} viewers`,
+			`🎤 Meet-ups organisés : {com.MeetUps}`,
+			"Plus tu es connu, plus on te reconnaît dans la rue !",
+		})
+		local m = com.MeetUp
+		local carte = Telephone.Carte(page, 1, "🎤 Meet-up au parc", {
+			if m.Jour == e.Jour and not m.Fait
+				then "C'est aujourd'hui ! Va à la fontaine du parc entre 14 h et 20 h."
+				elseif m.Jour > e.Jour then "Prévu demain, de 14 h à 20 h, à la fontaine."
+				else "Rassemble tes fans au parc : abonnés, confiance et idées en plus. Ne les fais pas attendre !",
+			if com.Niveau < 3 then "🔒 Niveau 3 requis" else "",
+		})
+		if com.Niveau >= 3 and m.Jour < e.Jour then
+			rangee(carte, 50, {
+				{
+					Texte = "📢 Annoncer un meet-up demain",
+					Couleur = C.Rouge,
+					Action = function()
+						ActionTel:FireServer("meetup")
+					end,
+				},
+			})
+		end
+		if com.Drama ~= "" and com.Drama ~= "fini" then
+			Telephone.Carte(page, 2, "🔥 Drama en cours avec Kévin Buzz", {
+				if com.Drama == "reponse"
+					then "Publie une vidéo pour répondre calmement."
+					else "Ça chauffe sur les réseaux…",
+			}, Color3.fromRGB(110, 40, 30))
+		end
+	end,
+})
+
 function Telephone.Demarrer()
 	local b = Ui.Bouton(Interface.Ecran(), "📱", UDim2.fromOffset(56, 56), UDim2.new(0, 16, 1, -76), C.Carte, 28)
 	b.Name = "BoutonTel"

@@ -14,6 +14,9 @@ local Donnees = require(script.Parent.Donnees)
 local Monde = require(script.Parent.Monde)
 local Activites = require(script.Parent.Activites)
 local Studio = require(script.Parent.Studio)
+local Communaute = require(script.Parent.Communaute)
+local Live = require(script.Parent.Live)
+local Fans = require(script.Parent.Fans)
 
 type Partie = Donnees.Partie
 type Session = {
@@ -43,6 +46,9 @@ local MenuTournage = remote("MenuTournage")
 local IntroFinie = remote("IntroFinie")
 local MiniJeu = remote("MiniJeu")
 local Dialogue = remote("Dialogue")
+local LiveRemote = remote("Live")
+local ChoixRemote = remote("Choix")
+local ActionTel = remote("ActionTel")
 Remotes.Parent = ReplicatedStorage
 
 local sessions: { [Player]: Session } = {}
@@ -131,6 +137,7 @@ local function envoyerEtat(joueur: Player)
 		Videos = videos,
 		Ville = Activites.EtatClient(p),
 		Studio = Studio.EtatClient(p),
+		Communaute = Communaute.EtatClient(p, joueur.DisplayName),
 	})
 	if not session.Occupe then
 		Monde.ReglerHeure(p.Heure)
@@ -350,6 +357,9 @@ local function dormir(joueur: Player)
 		if video.VuesTotales > p.MeilleureVideo then
 			p.MeilleureVideo = video.VuesTotales
 		end
+		if video.Age == 0 then
+			Communaute.Commenter(p, video, vues)
+		end
 		video.Age += 1
 		local duree = if video.Durable then #Studio.CourbeDurable else #Config.Vues.Courbe
 		if video.Age < duree then
@@ -368,6 +378,7 @@ local function dormir(joueur: Player)
 	p.Energie = energieMax(p)
 	Activites.Preparer(joueur, p)
 	Studio.Matin(joueur, p)
+	Communaute.Matin(joueur, p, vuesNuit)
 
 	-- Livraisons du matin
 	local livres = 0
@@ -418,6 +429,7 @@ local function dormir(joueur: Player)
 	lever(joueur)
 	session.Occupe = false
 	envoyerEtat(joueur)
+	task.delay(1.5, Communaute.ApresReveil, joueur, p)
 end
 
 -- ---------------------------------------------------------------- joueurs
@@ -444,6 +456,7 @@ local function joueurArrive(joueur: Player)
 	Monde.AfficherAppart(partie.Possedes)
 	Monde.AfficherCartons(partie.Cartons)
 	Activites.Preparer(joueur, partie)
+	Monde.Foule(if partie.MeetUp.Jour == partie.Jour and not partie.MeetUp.Fait then 12 else 0)
 	if not peutSauver then
 		notifier(joueur, "Sauvegarde indisponible : ta partie ne sera pas gardée cette fois.", "erreur")
 	end
@@ -495,7 +508,12 @@ function Partie.Demarrer()
 			end
 		end,
 		ConsommerInspiration = Activites.ConsommerInspiration,
-		ApresVideo = Activites.ApresVideo,
+		ApresVideo = function(joueur, p, formatId, lieu, etoiles)
+			Activites.ApresVideo(joueur, p, formatId, lieu, etoiles)
+			Communaute.ApresVideo(joueur, p)
+		end,
+		Live = Live.Lancer,
+		LiveRaison = Live.Raison,
 		Compter = Activites.Compter,
 		Dialogue = function(joueur, nom, texte)
 			Dialogue:FireClient(joueur, nom, texte)
@@ -510,6 +528,129 @@ function Partie.Demarrer()
 	})
 
 	-- les activités de la ville (café, sport, voisins, idées…)
+	-- fenêtre de choix (drama, meet-up…) : renvoie l'option choisie (0 si pas de réponse)
+	local attentesChoix: { [Player]: { Jeton: number, Fin: BindableEvent, Index: number } } = {}
+	local function choix(
+		joueur: Player,
+		titre: string,
+		texte: string,
+		options: { string },
+		bloques: { boolean }?
+	): number
+		local fin = Instance.new("BindableEvent")
+		local a = { Jeton = math.random(1, 1e9), Fin = fin, Index = 0 }
+		attentesChoix[joueur] = a
+		ChoixRemote:FireClient(joueur, a.Jeton, titre, texte, options, bloques or {})
+		task.delay(90, function()
+			fin:Fire()
+		end)
+		fin.Event:Wait()
+		attentesChoix[joueur] = nil
+		fin:Destroy()
+		if bloques and bloques[a.Index] then
+			return 0
+		end
+		return a.Index
+	end
+	ChoixRemote.OnServerEvent:Connect(function(joueur, jeton, index)
+		local a = attentesChoix[joueur]
+		if a and jeton == a.Jeton and type(index) == "number" then
+			a.Index = math.floor(index)
+			a.Fin:Fire()
+		end
+	end)
+	local function partieDe(joueur: Player): Partie?
+		local s = sessions[joueur]
+		return s and s.Partie
+	end
+	local function occupe(joueur: Player): boolean
+		local s = sessions[joueur]
+		return s == nil or s.Occupe
+	end
+	local function setOccupe(joueur: Player, o: boolean)
+		local s = sessions[joueur]
+		if s then
+			s.Occupe = o
+		end
+	end
+	local function avancer(_joueur: Player, p: Partie, heures: number, energie: number)
+		p.Heure += heures
+		p.Energie = math.max(0, p.Energie - energie)
+	end
+	local function scene(joueur: Player, nom: string, donnees: any)
+		Scene:FireClient(joueur, nom, donnees)
+	end
+	local function dialogue(joueur: Player, nom: string, texte: string)
+		Dialogue:FireClient(joueur, nom, texte)
+	end
+	local function miniJeu(joueur: Player, titre: string, jeu: string, facilite: number): number
+		local s = sessions[joueur]
+		if not s then
+			return 0
+		end
+		local fin = Instance.new("BindableEvent")
+		local attente = { Jeton = math.random(1, 1e9), Fin = fin, Score = 0 }
+		s.MiniJeu = attente
+		MiniJeu:FireClient(joueur, attente.Jeton, titre, jeu, facilite)
+		local debut = os.clock()
+		task.delay(40, function()
+			fin:Fire()
+		end)
+		fin.Event:Wait()
+		s.MiniJeu = nil
+		fin:Destroy()
+		if os.clock() - debut < Config.Tournage.DureeSecondes - 2 then
+			return 0
+		end
+		return attente.Score
+	end
+	Communaute.Initialiser({
+		Partie = partieDe,
+		Occupe = occupe,
+		SetOccupe = setOccupe,
+		Depenser = depenser,
+		Avancer = avancer,
+		Notifier = notifier,
+		EnvoyerEtat = envoyerEtat,
+		Dialogue = dialogue,
+		Choix = choix,
+		MiniJeu = miniJeu,
+		Scene = scene,
+		Compter = Activites.Compter,
+		Foule = Monde.Foule,
+	})
+	Live.Initialiser({
+		Partie = partieDe,
+		SetOccupe = setOccupe,
+		Depenser = depenser,
+		Avancer = avancer,
+		Notifier = notifier,
+		EnvoyerEtat = envoyerEtat,
+		Gammes = gammes,
+		Asseoir = function(joueur)
+			local perso = joueur.Character
+			local humanoide = perso and perso:FindFirstChildOfClass("Humanoid")
+			local siege = Monde.Siege()
+			if humanoide and siege and siege.Occupant ~= humanoide then
+				siege:Sit(humanoide)
+			end
+		end,
+		Compter = Activites.Compter,
+		Remote = LiveRemote,
+	})
+	Fans.Demarrer({
+		Partie = partieDe,
+		Occupe = occupe,
+		SetOccupe = setOccupe,
+		Notifier = notifier,
+		EnvoyerEtat = envoyerEtat,
+		Dialogue = dialogue,
+		Scene = scene,
+		Compter = Activites.Compter,
+		Avancer = avancer,
+	}, workspace)
+	ActionTel.OnServerEvent:Connect(Communaute.Action)
+
 	Activites.Initialiser({
 		Partie = function(joueur)
 			local s = sessions[joueur]
@@ -562,6 +703,7 @@ function Partie.Demarrer()
 			Dialogue:FireClient(joueur, nom, texte)
 		end,
 		Geste = Monde.Geste,
+		MeetUp = Communaute.MeetUp,
 		Points = function()
 			return Monde.Points
 		end,

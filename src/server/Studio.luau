@@ -33,6 +33,8 @@ export type Contexte = {
 	ConsommerInspiration: (p: Partie) -> number,
 	ApresVideo: (joueur: Player, p: Partie, formatId: string, lieu: string, etoiles: number) -> (),
 	Compter: (joueur: Player, p: Partie, cle: string, n: number?) -> (),
+	Live: (joueur: Player, heures: unknown) -> (),
+	LiveRaison: (p: Partie) -> string?,
 	Dialogue: (joueur: Player, nom: string, texte: string) -> (),
 	Geste: (id: string, animation: string) -> (),
 	Remotes: {
@@ -179,6 +181,7 @@ function Studio.Menu(joueur: Player, lieu: string)
 		Collab = if c then { Id = c.Id, Nom = c.Nom, Niche = c.Niche } else nil,
 		Drone = if Spots.Genre(lieu) == "ville" then g.Drone or 0 else 0,
 		Inspiration = p.Inspiration,
+		Live = if lieu == "bureau" then { Bloque = ctx.LiveRaison(p) } else nil,
 	})
 end
 
@@ -192,6 +195,12 @@ local function lancer(joueur: Player, choixBrut: unknown)
 		return
 	end
 	local choix = choixBrut :: any
+	if choix.Live ~= nil then
+		if lieu == "bureau" then
+			ctx.Live(joueur, choix.Live)
+		end
+		return
+	end
 	local format = type(choix.Format) == "string" and Formats.Obtenir(choix.Format) or nil
 	if not format then
 		return
@@ -572,7 +581,8 @@ end
 function Studio.Nuit(p: Partie, video: Donnees.Video, gammeAmbiance: number): (number, number)
 	local courbe = if video.Durable then COURBE_DURABLE else Config.Vues.Courbe
 	local part = courbe[video.Age + 1] or 0
-	local vues = math.floor(video.VuesJour1 * part + 0.5)
+	local engagement = math.min(0.4, (video.Engagement or 0) * 0.03)
+	local vues = math.floor(video.VuesJour1 * part * (1 + engagement) + 0.5)
 	local abonnes = vues
 		* Config.Vues.TauxAbonnement
 		* (video.Etoiles / 3)
@@ -627,6 +637,9 @@ local function serviceRendu(p: Partie, cle: string, g: { [string]: number }): bo
 		return (g.Micro or 0) >= 2
 	elseif cle == "forme5" then
 		return p.Forme >= 5
+	elseif cle == "kevin_respect" then
+		local k = Createurs.Obtenir("kevin")
+		return p.Exploits.reconcilie == true or (k ~= nil and p.Abonnes >= Createurs.Abonnes(k, p.Jour))
 	end
 	return p.Exploits[cle] == true
 end

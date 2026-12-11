@@ -10,6 +10,8 @@ local Tournage = require(script.Tournage)
 local Cinematique = require(script.Cinematique)
 local Publication = require(script.Publication)
 local Telephone = require(script.Telephone)
+local Direct = require(script.Direct)
+local Ui = require(script.Ui)
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Etat = Remotes:WaitForChild("Etat") :: RemoteEvent
@@ -19,6 +21,8 @@ local Reveil = Remotes:WaitForChild("Reveil") :: RemoteEvent
 local Scene = Remotes:WaitForChild("Scene") :: RemoteEvent
 local DebutTournage = Remotes:WaitForChild("DebutTournage") :: RemoteEvent
 local MenuTournage = Remotes:WaitForChild("MenuTournage") :: RemoteEvent
+local LiveRemote = Remotes:WaitForChild("Live") :: RemoteEvent
+local ChoixRemote = Remotes:WaitForChild("Choix") :: RemoteEvent
 local FinTournage = Remotes:WaitForChild("FinTournage") :: RemoteEvent
 local IntroFinie = Remotes:WaitForChild("IntroFinie") :: RemoteEvent
 local MiniJeu = Remotes:WaitForChild("MiniJeu") :: RemoteEvent
@@ -81,6 +85,38 @@ MiniJeu.OnClientEvent:Connect(function(jeton: number, titre: string, jeu: string
 	MiniJeu:FireServer(jeton, score)
 end)
 
+-- le live en direct
+LiveRemote.OnClientEvent:Connect(function(donnees)
+	Telephone.Ouvrir(false)
+	local reponse = Direct.Jouer(donnees)
+	LiveRemote:FireServer(donnees.Jeton, reponse)
+end)
+
+-- une décision à prendre (drama, meet-up…)
+ChoixRemote.OnClientEvent:Connect(
+	function(jeton: number, titre: string, texte: string, options: { string }, bloques: { boolean })
+		local fin, attendre = Ui.Attendre()
+		local fenetre, contenu = Ui.Fenetre(titre, 640, 200 + #options * 62, 70)
+		Ui.Texte(contenu, texte, UDim2.new(1, 0, 0, 80), UDim2.new(), 17, Ui.C.Doux).TextYAlignment =
+			Enum.TextYAlignment.Top
+		for i, o in options do
+			local b =
+				Ui.Bouton(contenu, o, UDim2.new(1, 0, 0, 52), UDim2.fromOffset(0, 90 + (i - 1) * 62), Ui.C.Carte, 16)
+			if bloques[i] then
+				b.BackgroundTransparency = 0.6
+				b.Text = "🔒 " .. o
+			else
+				b.Activated:Connect(function()
+					fin(i)
+				end)
+			end
+		end
+		local index: number = attendre()
+		fenetre:Destroy()
+		ChoixRemote:FireServer(jeton, index)
+	end
+)
+
 Dialogue.OnClientEvent:Connect(function(nom: string, texte: string)
 	Interface.Dialogue(nom, texte)
 end)
@@ -100,6 +136,10 @@ Scene.OnClientEvent:Connect(function(nom: string, donnees)
 		Scenes.Deballage(donnees)
 	elseif nom == "Publication" then
 		Publication.Fiche(donnees)
+	elseif nom == "Selfie" then
+		Scenes.Selfie(donnees)
+	elseif nom == "PhotoGroupe" then
+		Scenes.PhotoGroupe(donnees)
 	end
 end)
 

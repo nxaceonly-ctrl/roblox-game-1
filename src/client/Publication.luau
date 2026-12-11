@@ -25,6 +25,7 @@ export type DonneesMenu = {
 	Collab: { Id: string, Nom: string, Niche: string }?,
 	Drone: number,
 	Inspiration: number,
+	Live: { Bloque: string? }?,
 }
 
 local function interrupteur(parent: Instance, y: number, texte: string, actif: boolean, auChangement: (boolean) -> ())
@@ -48,7 +49,7 @@ local function interrupteur(parent: Instance, y: number, texte: string, actif: b
 end
 
 function Publication.Menu(d: DonneesMenu): any?
-	local fin, attendre = Ui.Attendre()
+	local fin: (any) -> (), attendre: () -> any = Ui.Attendre()
 	local fenetre, contenu = Ui.Fenetre(`🎬 Tourner une vidéo · {d.NomLieu}`, 820, 540)
 	if d.Nouveau then
 		Ui.Texte(
@@ -260,6 +261,49 @@ function Publication.Menu(d: DonneesMenu): any?
 			fin(choix)
 		end
 	end)
+
+	-- le live (au bureau seulement)
+	local live = d.Live
+	if live then
+		local bLive = Ui.Bouton(fenetre, "🔴 Live", UDim2.fromOffset(100, 36), UDim2.new(1, -158, 0, 12), C.Rouge, 16)
+		bLive.Activated:Connect(function()
+			for _, c in cartes do
+				Ui.Contour(c, C.Carte, 0)
+			end
+			tourner.Visible = false
+			nom.Text = "🔴 Lancer un live"
+			desc.Text =
+				"Réponds au chat, lis les dons, lance un sondage, bannis les trolls. Un créateur ami peut lancer un raid ! Un live par jour, 15 ⚡ par heure."
+			for _, e in options:GetChildren() do
+				e:Destroy()
+			end
+			if live.Bloque then
+				Ui.Texte(
+					options,
+					`🔒 {live.Bloque}`,
+					UDim2.new(1, 0, 0, 30),
+					UDim2.fromOffset(0, 0),
+					16,
+					C.Orange,
+					true
+				)
+				return
+			end
+			for h = 1, 3 do
+				Ui.Bouton(
+					options,
+					`{h} h de live · -{h * 15} ⚡`,
+					UDim2.new(1, 0, 0, 48),
+					UDim2.fromOffset(0, (h - 1) * 56),
+					C.Carte,
+					16
+				).Activated
+					:Connect(function()
+						fin({ Live = h })
+					end)
+			end
+		end)
+	end
 	local resultat = attendre()
 	fenetre:Destroy()
 	return resultat

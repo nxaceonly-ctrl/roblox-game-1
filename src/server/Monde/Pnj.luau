@@ -473,6 +473,43 @@ function Pnj.Voisin(parent: Instance, v: Voisin): Model?
 	return m
 end
 
+function Pnj.LookAuHasard(): Look
+	local base = LOOKS_PASSANTS[math.random(1, #LOOKS_PASSANTS)]
+	local look = table.clone(base)
+	-- un peu de variété dans les couleurs de vêtements
+	look.Haut = Color3.fromHSV(math.random(), 0.45 + math.random() * 0.4, 0.5 + math.random() * 0.45)
+	return look
+end
+
+-- Un figurant (fan, foule du meet-up…). Mobile : il peut marcher avec Humanoid:MoveTo.
+function Pnj.Figurant(parent: Instance, nom: string, look: Look?, cf: CFrame, mobile: boolean): Model?
+	local m = Pnj.Creer(nom, look or Pnj.LookAuHasard())
+	if not m then
+		return nil
+	end
+	preparerGroupes()
+	mettreDansGroupe(m, GROUPE_PNJ)
+	if mobile then
+		m:PivotTo(cf)
+		m.Parent = parent
+		local h = m:FindFirstChildOfClass("Humanoid")
+		local racine = m:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if racine then
+			racine.Anchored = false
+			pcall(function()
+				racine:SetNetworkOwner(nil)
+			end)
+		end
+		if h then
+			h.WalkSpeed = 10
+			animerMarche(h)
+		end
+	else
+		planter(m, cf, parent)
+	end
+	return m
+end
+
 -- Joue une animation sur un voisin (salut, rire…)
 function Pnj.Geste(m: Model?, animation: string)
 	local h = m and m:FindFirstChildOfClass("Humanoid")

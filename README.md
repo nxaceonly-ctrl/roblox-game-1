@@ -56,6 +56,16 @@ La vision complète est dans la présentation `zero-abonne-concept.pptx` (dossie
 - **Vidéo ratée virale** : une vidéo ratée peut devenir un mème (vues ×7).
 - **Téléphone** (touche P) : Tendances, Mes vidéos, Créateurs, Séries, Repérages.
 
+## Lot 2 (v0.6) : live et communauté
+
+- **Lives** (bouton 🔴 dans le menu du bureau, 1 à 3 h) : chat qui défile, questions du chat avec 3 réponses, dons à lire ou non (attention aux dons de trolls), sondage du chat à suivre, vagues de trolls à bannir 🔨, raid d'un créateur ami, jauge d'ambiance et viewers en direct.
+- **Commentaires** sous chaque vidéo (appli 💬) : liker, répondre (3 réponses), épingler, supprimer. L'engagement fait monter les vues ; supprimer une critique juste fait baisser la confiance.
+- **Fans dans la rue** : plus tu es connu, plus des passants te reconnaissent (selfie, idée, petit cadeau). Ignorer les fans finit par se savoir.
+- **Meet-up au parc** (appli 👥, niveau 3) : annonce-le la veille, la foule t'attend à la fontaine de 14 h à 20 h : discours, séance de dédicaces, photo de groupe.
+- **Classement des créateurs de la ville** (appli 🏆) avec primes de la mairie (top 10, top 5, podium, n°1).
+- **Dramas avec Kévin Buzz**, le rival : 4 dramas différents, 4 façons de réagir (réponse calme, clash, ignorer, l'appeler), suites le lendemain. Le réconcilier ouvre une collab avec lui.
+- **Messages** (appli ✉) et 4 nouveaux défis du jour (live, réponses, modération, selfies).
+
 ## Aperçu 3D sans Studio
 
 Le dossier `outils/apercu` construit l'appart avec le vrai code et en fait des images (voir son `LISEZMOI.md`).
