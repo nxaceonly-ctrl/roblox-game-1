@@ -57,18 +57,18 @@ Lieux.Vendeur = Vector3.new(12, Lieux.SolMagasin, 31.5)
 -- Caméras des cinématiques (position, cible)
 Lieux.Cameras = {
 	IntroRue = { Vector3.new(-34, 9, 6), Vector3.new(0, 5, -24) },
-	IntroRueProche = { Vector3.new(-10, 5.5, -8), Vector3.new(2, 4.5, -20) },
+	IntroRueProche = { Vector3.new(-11, 5.2, -10), Vector3.new(2, 4.5, -20) },
 	IntroVoiture = { Vector3.new(18, 4, 14), Vector3.new(30, 3, -5) },
 	IntroAppart = { Lieux.A(4, 9.5, 14.5), Lieux.A(-16, 3, -10) },
 	IntroAppartFin = { Lieux.A(10, 6, 12), Lieux.A(7, 3, 9) },
 	Webcam = { Lieux.B(1.2, 5.3, 0.4), Lieux.B(0, 5.6, 3.7) },
 	Montage = { Lieux.B(1.6, 7.4, 6.8), Lieux.B(0, 5, -1.2) },
 	Setup = { Lieux.B(-3.5, 8, 9.5), Lieux.B(0.5, 3.5, 0) },
-	LitDessus = { Lieux.A(15, 11, -7.5), Lieux.A(15, 1.5, -12) },
+	LitDessus = { Lieux.A(19, 6.3, -6), Lieux.A(15, 1, -12.5) },
 	Aube = { Vector3.new(-30, 6, 8), Vector3.new(10, 18, -40) },
-	Livraison = { Vector3.new(-12, 5, -6), Vector3.new(0, 3, -20) },
+	Livraison = { Vector3.new(10, 5.5, -2), Vector3.new(-4, 3, -12) },
 	Comptoir = { Vector3.new(8, 6.5, 25), Vector3.new(12, 5, 31.5) },
-	Magasin = { Vector3.new(-14, 9, 25), Vector3.new(6, 3, 44) },
+	Magasin = { Vector3.new(-8, 8, 26), Vector3.new(8, 3, 40) },
 }
 
 return Lieux

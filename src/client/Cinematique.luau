@@ -67,6 +67,85 @@ local function profondeur(): DepthOfFieldEffect
 	return flou :: DepthOfFieldEffect
 end
 
+-- ---------------------------------------------------------------- caméra jamais dans un mur
+
+-- Si un mur (ou un meuble) du décor se trouve entre la cible et la caméra, la caméra avance
+-- juste devant. On ignore les vitres, les petits objets, les persos et tout ce qui n'est pas
+-- dans le décor (voitures et persos des cinématiques, joueur).
+local function compte(p: BasePart): boolean
+	local monde = workspace:FindFirstChild("Monde")
+	if not monde or not p:IsDescendantOf(monde) then
+		return false
+	end
+	if p.Transparency > 0.3 or not p.CanCollide then
+		return false
+	end
+	local t = p.Size
+	if math.max(t.X, t.Y, t.Z) < 2.5 then
+		return false
+	end
+	local modele = p:FindFirstAncestorOfClass("Model")
+	if modele and modele:FindFirstChildOfClass("Humanoid") then
+		return false
+	end
+	return true
+end
+
+function Cinematique.Libre(pos: Vector3, cible: Vector3): Vector3
+	local direction = pos - cible
+	local distance = direction.Magnitude
+	if distance < 0.5 then
+		return pos
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local exclus: { Instance } = {}
+	if joueur.Character then
+		table.insert(exclus, joueur.Character)
+	end
+	local depart = cible
+	for _ = 1, 10 do
+		params.FilterDescendantsInstances = exclus
+		local reste = pos - depart
+		local r = workspace:Raycast(depart, reste, params)
+		if not r then
+			return pos
+		end
+		local p = r.Instance
+		if p:IsA("BasePart") and compte(p) then
+			-- on se met juste devant l'obstacle (côté cible)
+			local unite = direction.Unit
+			local avant = r.Position - unite * 0.8
+			if (avant - cible).Magnitude < 1.5 then
+				return cible + unite * 1.5
+			end
+			return avant
+		end
+		table.insert(exclus, p)
+	end
+	return pos
+end
+
+-- Cherche autour d'une cible la direction la plus dégagée pour la filmer (12 directions).
+-- prefere : direction conseillée (milieu de la pièce), gagne à distance égale.
+function Cinematique.MeilleurPlan(cible: Vector3, distance: number, hauteur: number, prefere: Vector3?): Vector3
+	local meilleur, score = cible + Vector3.new(0, hauteur, distance), -math.huge
+	for i = 0, 11 do
+		local a = math.rad(i * 30)
+		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+		local voulu = cible + dir * distance + Vector3.new(0, hauteur, 0)
+		local libre = Cinematique.Libre(voulu, cible)
+		local s = (libre - cible).Magnitude
+		if prefere and prefere.Magnitude > 0 then
+			s += dir:Dot(prefere.Unit) * 1.5
+		end
+		if s > score then
+			meilleur, score = libre, s
+		end
+	end
+	return meilleur
+end
+
 function Cinematique.Active(): boolean
 	return enCours > 0
 end
@@ -126,9 +205,10 @@ end
 
 function Cinematique.Placer(plan: Plan, fov: number?)
 	local camera = workspace.CurrentCamera
-	camera.CFrame = CFrame.lookAt(plan[1], plan[2])
+	local pos = Cinematique.Libre(plan[1], plan[2])
+	camera.CFrame = CFrame.lookAt(pos, plan[2])
 	camera.FieldOfView = fov or 60
-	Cinematique.Mise((plan[2] - plan[1]).Magnitude)
+	Cinematique.Mise((plan[2] - pos).Magnitude)
 end
 
 -- Mouvement de caméra fluide d'un plan à l'autre (attend la fin)
@@ -147,8 +227,8 @@ function Cinematique.Mouvement(
 	connexion = RunService.RenderStepped:Connect(function()
 		local t = math.clamp((os.clock() - t0) / duree, 0, 1)
 		local k = TweenService:GetValue(t, style or Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-		local pos = de[1]:Lerp(a[1], k)
 		local cible = de[2]:Lerp(a[2], k)
+		local pos = Cinematique.Libre(de[1]:Lerp(a[1], k), cible)
 		camera.CFrame = CFrame.lookAt(pos, cible)
 		camera.FieldOfView = (fovDe or 60) + ((fovA or fovDe or 60) - (fovDe or 60)) * k
 		Cinematique.Mise((cible - pos).Magnitude)
@@ -167,7 +247,8 @@ function Cinematique.Suivre(duree: number, fonction: (t: number) -> (Vector3, Ve
 	local camera = workspace.CurrentCamera
 	local t0 = os.clock()
 	while os.clock() - t0 < duree do
-		local pos, cible = fonction(os.clock() - t0)
+		local brut, cible = fonction(os.clock() - t0)
+		local pos = Cinematique.Libre(brut, cible)
 		camera.CFrame = CFrame.lookAt(pos, cible)
 		Cinematique.Mise((cible - pos).Magnitude)
 		RunService.RenderStepped:Wait()

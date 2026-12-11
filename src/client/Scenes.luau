@@ -141,7 +141,7 @@ function Scenes.Intro()
 	Cinematique.Mouvement({ V(-8, 5.2, -9.5), V(1, 4.6, -19) }, { V(-6.5, 5, -10.5), V(1.5, 4.5, -18.5) }, 3.4, 42, 40)
 
 	-- ils rejoignent la voiture
-	local camSuivi = { V(-4, 6.5, -23.5), V(4, 3.5, -12) }
+	local camSuivi = { V(-6, 6, -19.8), V(4, 3.5, -12) }
 	Cinematique.Placer(camSuivi, 55)
 	local fils = {}
 	if mere then
@@ -159,7 +159,7 @@ function Scenes.Intro()
 	if humanoide then
 		Anims.Jouer(humanoide, "wave", false)
 	end
-	Cinematique.Mouvement(camSuivi, { V(-3, 6, -22.5), V(6, 3.5, -11) }, 2.4, 55, 50)
+	Cinematique.Mouvement(camSuivi, { V(-4.5, 5.6, -19.2), V(6, 3.5, -11) }, 2.4, 55, 50)
 	for _, m in { mere, pere } do
 		if m then
 			m:Destroy()
@@ -477,7 +477,7 @@ function Scenes.Travail(donnees: { Heures: number, Paye: number })
 	Cinematique.Placer(CAM.Magasin, 60)
 	Interface.Fondu(false, 0.6)
 	sousTitre("Marco : « Bon boulot ! Les rayons n'ont jamais été aussi bien rangés. »", 2.6)
-	Cinematique.Mouvement(CAM.Magasin, { V(-10, 7, 30), V(10, 4, 31) }, 2.4, 60, 55)
+	Cinematique.Mouvement(CAM.Magasin, { V(-6, 7.2, 28), V(9, 3.5, 38) }, 2.4, 60, 55)
 	Cinematique.Fin()
 end
 
@@ -537,7 +537,7 @@ local function livraison()
 		local h = livreur:FindFirstChildOfClass("Humanoid")
 		local depart = V(-4, Lieux.HauteurTrottoir, -12.8)
 		local porte = V(0.5, Lieux.HauteurTrottoir, -17.6)
-		Cinematique.Placer({ V(-9, 5.5, -9), V(-1, 3.5, -17) }, 50)
+		Cinematique.Placer({ V(6, 5, -8), V(-1.5, 3.5, -15) }, 50)
 		marcher(livreur, depart, porte, 9)
 		suivi:Disconnect()
 		carton:Destroy()
@@ -675,18 +675,40 @@ function Scenes.Deballage(donnees: { Id: string, Nom: string, Carton: CFrame, Ci
 	task.wait(0.3)
 
 	-- on va voir l'objet installé
+	-- (l'objet est souvent contre un mur : on le filme depuis le milieu de la pièce)
+	-- on vise le vrai objet installé (sa boîte englobante), sinon sa place prévue
 	local cible = donnees.Cible
 	local pos = cible.Position
-	local vue = cible * CFrame.new(1.5, 4, 7)
-	Cinematique.Placer({ vue.Position, pos + V(0, 2, 0) }, 50)
+	local rayon = 3
+	local t1 = os.clock()
+	local installe: Model? = nil
+	while not installe and os.clock() - t1 < 2 do
+		for _, m in workspace:GetDescendants() do
+			if m:IsA("Model") and m:GetAttribute("IdObjet") == donnees.Id then
+				installe = m
+				break
+			end
+		end
+		if not installe then
+			task.wait(0.15)
+		end
+	end
+	if installe then
+		local cf, taille = installe:GetBoundingBox()
+		pos = cf.Position - V(0, 1.5, 0)
+		rayon = math.max(taille.X, taille.Y, taille.Z)
+	end
+	local vers = (Lieux.A(0, 0, 0) - pos) * V(1, 0, 1)
+	if vers.Magnitude < 1 then
+		vers = V(0, 0, 1)
+	end
+	vers = vers.Unit
+	local regard = pos + V(0, 1.5, 0)
+	local de = Cinematique.MeilleurPlan(regard, math.clamp(rayon * 1.6 + 3, 6, 12), 2.8, vers)
+	local a = regard + (de - regard) * 0.78 + (de - regard):Cross(V(0, 1, 0)).Unit * 1.2
+	Cinematique.Placer({ de, regard }, 50)
 	Interface.Fondu(false, 0.5)
-	Cinematique.Mouvement(
-		{ vue.Position, pos + V(0, 2, 0) },
-		{ (cible * CFrame.new(-1, 3.2, 5.5)).Position, pos + V(0, 2, 0) },
-		2.4,
-		50,
-		45
-	)
+	Cinematique.Mouvement({ de, regard }, { a, regard }, 2.4, 50, 45)
 	Cinematique.Fin()
 end
 
