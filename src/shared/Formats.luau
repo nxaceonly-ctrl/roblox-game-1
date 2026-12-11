@@ -407,6 +407,44 @@ local LISTE: { Format } = {
 			},
 		},
 	},
+	{
+		Id = "roomtour",
+		Nom = "Room tour",
+		Emoji = "🏠",
+		Description = "Tu fais visiter ta maison. Plus elle est belle (note de la maison), plus ça plaît. Encore mieux après une nouveauté.",
+		Niveau = 3,
+		Heures = 1.5,
+		Energie = 15,
+		Cout = 0,
+		BesoinOrdinateur = true,
+		Lieux = { "bureau" },
+		MontageHeuresBase = 1.5,
+		MultVues = 1.1,
+		MultArgent = 1,
+		MultBuzz = 0.9,
+		Jeux = { "cadrage", "bulles" },
+		Musique = "chill",
+		Visages = { "cool", "choque" },
+		Mots = { "MA MAISON", "ROOM TOUR", "AVANT / APRÈS" },
+		NomsSeries = { "Ma maison de créateur", "Avant / après" },
+		Titres = {
+			honnete = {
+				"Room tour : je vous montre où je vis",
+				"Visite de mon setup et de mon appart",
+				"Ma déco, pièce par pièce",
+			},
+			accrocheur = {
+				"J'ai transformé mon appart (avant / après)",
+				"Mon setup de rêve est ENFIN fini",
+				"Vous ne reconnaîtrez pas ma maison",
+			},
+			putaclic = {
+				"Ma maison à 10 MILLIONS (visite secrète)",
+				"J'ai une pièce SECRÈTE chez moi",
+				"Ce qu'il y a VRAIMENT chez un créateur",
+			},
+		},
+	},
 }
 
 local PAR_ID: { [string]: Format } = {}

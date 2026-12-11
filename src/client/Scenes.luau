@@ -294,6 +294,9 @@ export type DonneesTournage = {
 	Drone: number,
 	Collab: string?,
 	Ordinateur: number,
+	Plan: { Vector3 }?,
+	PlanMontage: { Vector3 }?,
+	Monteuse: boolean?,
 }
 
 function Scenes.Tournage(d: DonneesTournage): any
@@ -305,7 +308,10 @@ function Scenes.Tournage(d: DonneesTournage): any
 	end
 	Cinematique.Debut(false)
 	local ami = partenaire(d.Collab, racine)
-	if d.Genre == "bureau" then
+	if d.Plan then
+		Cinematique.Placer(d.Plan, 48)
+		Cinematique.Mise(3.4, 2)
+	elseif d.Genre == "bureau" then
 		Cinematique.Placer(CAM.Webcam, 48)
 		Cinematique.Mise(3.4, 2)
 	elseif racine and h then
@@ -332,7 +338,9 @@ function Scenes.Tournage(d: DonneesTournage): any
 
 	-- montage : par-dessus l'épaule au bureau, sur le téléphone ailleurs
 	Cinematique.Bandes(false)
-	if d.Genre == "bureau" then
+	if d.PlanMontage then
+		Cinematique.Placer(d.PlanMontage, 50)
+	elseif d.Genre == "bureau" and not d.Plan then
 		Cinematique.Placer(CAM.Montage, 50)
 	elseif racine then
 		Cinematique.Placer(
@@ -340,7 +348,11 @@ function Scenes.Tournage(d: DonneesTournage): any
 			50
 		)
 	end
-	local montage, musique, betisier = Publication.Montage(d.Format, score, d.Ordinateur)
+	local parLea = d.Monteuse == true and Publication.ConfierMontage()
+	local montage, musique, betisier = 0.85, "", false
+	if not parLea then
+		montage, musique, betisier = Publication.Montage(d.Format, score, d.Ordinateur)
+	end
 	local miniature = Publication.Miniature(d.Format, d.Drone > 0)
 	local ton = Publication.Titre(d.Titres)
 	Interface.Progression("Mise en ligne", 1.2)
@@ -355,6 +367,7 @@ function Scenes.Tournage(d: DonneesTournage): any
 		Betisier = betisier,
 		Miniature = miniature,
 		Ton = ton,
+		Monteuse = parLea,
 	}
 end
 
@@ -551,8 +564,11 @@ end
 
 function Scenes.Nuit(avecLivraison: boolean, rapport: any, reveiller: () -> ())
 	Cinematique.Debut()
-	Cinematique.Placer(CAM.LitDessus, 55)
-	Cinematique.Mouvement(CAM.LitDessus, { CAM.LitDessus[1] + V(0, -2.5, -2), CAM.LitDessus[2] }, 2.6, 55, 45)
+	local planLit = rapport.PlanLit or CAM.LitDessus
+	Cinematique.Placer(planLit, 55)
+	local recul = (planLit[2] - planLit[1]) * Vector3.new(1, 0, 1)
+	local approche = if recul.Magnitude > 0 then recul.Unit * 2 else V(0, 0, -2)
+	Cinematique.Mouvement(planLit, { planLit[1] + V(0, -2.5, 0) + approche, planLit[2] }, 2.6, 55, 45)
 	Interface.Fondu(true, 1)
 	-- le jour se lève sur la rue (le serveur fait avancer le ciel)
 	Cinematique.Placer(CAM.Aube, 65)

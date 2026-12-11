@@ -9,7 +9,6 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Catalogue = require(ReplicatedStorage.Shared.Catalogue)
 local Niveaux = require(ReplicatedStorage.Shared.Niveaux)
 local Formats = require(ReplicatedStorage.Shared.Formats)
-local Lieux = require(ReplicatedStorage.Shared.Lieux)
 local Donnees = require(script.Parent.Donnees)
 local Monde = require(script.Parent.Monde)
 local Activites = require(script.Parent.Activites)
@@ -18,6 +17,8 @@ local Communaute = require(script.Parent.Communaute)
 local Live = require(script.Parent.Live)
 local Fans = require(script.Parent.Fans)
 local VieVille = require(script.Parent.VieVille)
+local Progression = require(script.Parent.Progression)
+local Maison = require(ReplicatedStorage.Shared.Maison)
 
 type Partie = Donnees.Partie
 type Session = {
@@ -55,7 +56,7 @@ Remotes.Parent = ReplicatedStorage
 
 local sessions: { [Player]: Session } = {}
 local allonger: (Player, Partie) -> ()
-local lever: (Player) -> ()
+local lever: (Player, Partie) -> ()
 
 local Partie = {}
 
@@ -81,7 +82,7 @@ end
 local function gammes(p: Partie): { [string]: number }
 	local g = {}
 	for _, categorie in Catalogue.CategoriesAGamme do
-		g[categorie] = Catalogue.MeilleureGamme(p.Possedes, categorie)
+		g[categorie] = Progression.GammeEffective(p, categorie, Catalogue.MeilleureGamme(p.Possedes, categorie))
 	end
 	return g
 end
@@ -143,6 +144,7 @@ local function envoyerEtat(joueur: Player)
 		Studio = Studio.EtatClient(p),
 		Communaute = Communaute.EtatClient(p, joueur.DisplayName),
 		Vie = VieVille.EtatClient(p),
+		Maison = Progression.EtatClient(p),
 	})
 	if not session.Occupe then
 		Monde.ReglerHeure(p.Heure)
@@ -204,19 +206,20 @@ local function acheter(joueur: Player, id: string)
 		notifier(joueur, `Marco : « Celui-là, je te le vends quand tu seras niveau {objet.Niveau}. »`, "erreur")
 		return
 	end
-	if p.Argent < objet.Prix then
-		notifier(joueur, `Pas assez d'argent : il te manque {objet.Prix - p.Argent} €.`, "erreur")
+	local prix = math.floor(objet.Prix * Progression.RemiseMagasin(p))
+	if p.Argent < prix then
+		notifier(joueur, `Pas assez d'argent : il te manque {prix - p.Argent} €.`, "erreur")
 		return
 	end
 
-	p.Argent -= objet.Prix
-	VieVille.Banque(p, `Électro Comptoir : {objet.Nom}`, -objet.Prix)
+	p.Argent -= prix
+	VieVille.Banque(p, `Électro Comptoir : {objet.Nom}`, -prix)
 	table.insert(p.Commandes, { Id = id, JourLivraison = p.Jour + Config.DelaiLivraisonJours })
 	if p.Tuto == 3 then
 		p.Tuto = 4
 	end
 	Monde.Vendeur("point")
-	Scene:FireClient(joueur, "Achat", { Nom = objet.Nom, Prix = objet.Prix })
+	Scene:FireClient(joueur, "Achat", { Nom = objet.Nom, Prix = prix })
 	envoyerEtat(joueur)
 end
 
@@ -257,6 +260,10 @@ local function ouvrirCarton(joueur: Player, index: number)
 		table.insert(p.Possedes, id)
 	end
 	p.DernierDeballage = p.Jour
+	if table.find(Maison.Usure.Categories, objet.Categorie) then
+		p.Usure[objet.Categorie] = 0
+	end
+	p.Nouveautes += 1
 	if p.Tuto == 5 then
 		p.Tuto = 6
 	end
@@ -283,26 +290,27 @@ allonger = function(joueur: Player, p: Partie)
 	humanoide.Sit = false
 	task.wait()
 	local gamme = math.max(1, Catalogue.MeilleureGamme(p.Possedes, "Lit"))
-	local dessus = Lieux.A(Lieux.Lit.X, HAUTEUR_LIT[gamme] or 1, Lieux.Lit.Z + 0.6)
+	local lit = Progression.Lit(p)
+	local dessus = lit * Vector3.new(0, HAUTEUR_LIT[gamme] or 1, 0.6)
 	local cf = CFrame.fromMatrix(
 		dessus + Vector3.new(0, 0.55, 0),
-		Vector3.new(-1, 0, 0),
-		Vector3.new(0, 0, -1),
-		Vector3.new(0, -1, 0)
+		lit:VectorToWorldSpace(Vector3.new(-1, 0, 0)),
+		lit:VectorToWorldSpace(Vector3.new(0, 0, -1)),
+		lit:VectorToWorldSpace(Vector3.new(0, -1, 0))
 	)
 	humanoide.PlatformStand = true
 	racine.Anchored = true
 	racine.CFrame = cf
 end
 
-lever = function(joueur: Player)
+lever = function(joueur: Player, p: Partie)
 	local perso = joueur.Character
 	local humanoide = perso and perso:FindFirstChildOfClass("Humanoid")
 	local racine = perso and perso:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not humanoide or not racine then
 		return
 	end
-	racine.CFrame = CFrame.new(Lieux.A(10.5, 3, -9)) * CFrame.Angles(0, math.rad(90), 0)
+	racine.CFrame = Progression.Lit(p) * CFrame.new(-4.5, 3, 3) * CFrame.Angles(0, math.rad(90), 0)
 	racine.Anchored = false
 	humanoide.PlatformStand = false
 end
@@ -350,6 +358,9 @@ local function dormir(joueur: Player)
 	end
 	-- On garde les vieilles vidéos dans l'historique d'affichage seulement si elles font encore des vues
 	p.Videos = restantes
+	if Progression.Employe(p, "sam") then
+		argentNuit *= 1.15
+	end
 	argentNuit = math.floor(argentNuit)
 	p.Abonnes += abonnesNuit
 	p.VuesTotales += vuesNuit
@@ -360,6 +371,7 @@ local function dormir(joueur: Player)
 	p.Heure = Config.HeureReveil
 	p.Energie = energieMax(p)
 	VieVille.Nuit(p)
+	local salaires = Progression.Nuit(joueur, p)
 	Activites.Preparer(joueur, p)
 	Studio.Matin(joueur, p)
 	Communaute.Matin(joueur, p, vuesNuit)
@@ -398,6 +410,8 @@ local function dormir(joueur: Player)
 		Colis = livres,
 		Buzz = buzz,
 		Fail = fail,
+		Salaires = salaires,
+		PlanLit = { Progression.Lit(p) * Vector3.new(0, 11, 4.5), Progression.Lit(p) * Vector3.new(0, 1.5, 0) },
 		NiveauAvant = niveauAvant,
 		NiveauApres = niveauApres.Numero,
 		TitreNiveau = niveauApres.Titre,
@@ -410,10 +424,11 @@ local function dormir(joueur: Player)
 	end)
 	reveil.Event:Wait()
 	session.AttendReveil = nil
-	lever(joueur)
+	lever(joueur, p)
 	session.Occupe = false
 	envoyerEtat(joueur)
 	task.delay(1.5, Communaute.ApresReveil, joueur, p)
+	task.delay(4, Progression.ApresReveil, joueur, p)
 end
 
 -- ---------------------------------------------------------------- joueurs
@@ -438,6 +453,7 @@ local function joueurArrive(joueur: Player)
 		end
 	end
 	Monde.AfficherAppart(partie.Possedes)
+	Progression.Afficher(partie)
 	Monde.AfficherCartons(partie.Cartons)
 	Activites.Preparer(joueur, partie)
 	Monde.Foule(if partie.MeetUp.Jour == partie.Jour and not partie.MeetUp.Fait then 12 else 0)
@@ -504,6 +520,14 @@ function Partie.Demarrer()
 		end,
 		Geste = Monde.Geste,
 		EffetVille = VieVille.EffetTournage,
+		Maison = {
+			Lancement = Progression.Lancement,
+			Effet = Progression.Effet,
+			MultAbonnes = Progression.MultAbonnes,
+			BonusCTR = Progression.BonusCTR,
+			Plans = Progression.Plans,
+			Placer = Progression.Placer,
+		},
 		Remotes = {
 			MenuTournage = MenuTournage,
 			DebutTournage = DebutTournage,
@@ -622,6 +646,13 @@ function Partie.Demarrer()
 		end,
 		Compter = Activites.Compter,
 		Remote = LiveRemote,
+		Plan = function(joueur)
+			local s = sessions[joueur]
+			if not s then
+				return nil
+			end
+			return (Progression.Plans(s.Partie, "bureau"))
+		end,
 	})
 	Fans.Demarrer({
 		Partie = partieDe,
@@ -650,10 +681,39 @@ function Partie.Demarrer()
 		Compter = Activites.Compter,
 		RemoteBoutique = BoutiqueRemote,
 	})
+	Progression.Initialiser({
+		Partie = partieDe,
+		Occupe = occupe,
+		SetOccupe = setOccupe,
+		Depenser = depenser,
+		Avancer = avancer,
+		EnergieMax = energieMax,
+		Notifier = notifier,
+		EnvoyerEtat = envoyerEtat,
+		Dialogue = dialogue,
+		Choix = choix,
+		Scene = scene,
+		Compter = Activites.Compter,
+		Banque = VieVille.Banque,
+		Habiller = VieVille.Habiller,
+		Manger = VieVille.Manger,
+		Teleporter = function(joueur, cf)
+			local perso = joueur.Character
+			if perso then
+				local h = perso:FindFirstChildOfClass("Humanoid")
+				if h then
+					h.Sit = false
+				end
+				perso:PivotTo(cf)
+			end
+		end,
+	})
 	local ACTIONS_VILLE = { vehicule = true, manger = true, nourrir = true, jouer = true, caresser = true }
 	ActionTel.OnServerEvent:Connect(function(joueur, action, a, b)
 		if type(action) == "string" and ACTIONS_VILLE[action] then
 			VieVille.Action(joueur, action, a)
+		elseif type(action) == "string" and Progression.Actions[action] then
+			Progression.Action(joueur, action, a, b)
 		else
 			Communaute.Action(joueur, action, a, b)
 		end
@@ -715,7 +775,9 @@ function Partie.Demarrer()
 		Points = function()
 			return Monde.Points
 		end,
-		Ville = VieVille.Declencher,
+		Ville = function(joueur, id)
+			return VieVille.Declencher(joueur, id) or Progression.Declencher(joueur, id)
+		end,
 		Manger = VieVille.Manger,
 	})
 	MiniJeu.OnServerEvent:Connect(function(joueur, jeton, score)

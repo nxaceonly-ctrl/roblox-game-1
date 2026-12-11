@@ -16,6 +16,7 @@ local Anims = require(ReplicatedStorage.Shared.Anims)
 local Voiture = require(ReplicatedStorage.Shared.Voiture)
 local Outils = require(ReplicatedStorage.Shared.Outils)
 local Lieux = require(ReplicatedStorage.Shared.Lieux)
+local Maison = require(ReplicatedStorage.Shared.Maison)
 local Donnees = require(script.Parent.Donnees)
 local Districts = require(script.Parent.Monde.Districts)
 local Pnj = require(script.Parent.Monde.Pnj)
@@ -115,7 +116,7 @@ function VieVille.Nuit(p: Partie)
 	p.Horloge = p.Jour * 24 + p.Heure
 	-- intérêts du livret (1 % par jour, sur 5 000 € au plus)
 	if p.Livret > 0 then
-		local interets = math.floor(math.min(p.Livret, 5000) * 0.01)
+		local interets = math.floor(math.min(p.Livret, 5000) * (if p.Competences.placement then 0.02 else 0.01))
 		if interets > 0 then
 			p.Livret += interets
 			VieVille.Banque(p, "Intérêts du livret", interets)
@@ -235,11 +236,155 @@ local TENUES: { { Id: string, Nom: string, Prix: number, Niveau: number, Haut: C
 }
 VieVille.Tenues = TENUES
 
+-- les accessoires sont des pièces soudées à la tête ou au torse
+local function accessoires(perso: Model, portes: { string })
+	local ancien = perso:FindFirstChild("Accessoires")
+	if ancien then
+		ancien:Destroy()
+	end
+	local tete = perso:FindFirstChild("Head") :: BasePart?
+	local torse = (perso:FindFirstChild("UpperTorso") or perso:FindFirstChild("Torso")) :: BasePart?
+	if not tete or #portes == 0 then
+		return
+	end
+	local dossier = Instance.new("Folder")
+	dossier.Name = "Accessoires"
+	dossier.Parent = perso
+	local h = tete.Size.Y
+	local function piece(
+		support: BasePart,
+		taille: Vector3,
+		decalage: CFrame,
+		couleur: Color3,
+		mat: Enum.Material,
+		forme: Enum.PartType?
+	)
+		local x = Instance.new("Part")
+		x.Name = "Accessoire"
+		x.Size = taille
+		x.Color = couleur
+		x.Material = mat
+		x.CanCollide = false
+		x.CanQuery = false
+		x.CanTouch = false
+		x.Massless = true
+		x.TopSurface = Enum.SurfaceType.Smooth
+		x.BottomSurface = Enum.SurfaceType.Smooth
+		if forme then
+			x.Shape = forme
+		end
+		x.CFrame = support.CFrame * decalage
+		local w = Instance.new("WeldConstraint")
+		w.Part0 = support
+		w.Part1 = x
+		w.Parent = x
+		x.Parent = dossier
+	end
+	local cyl = CFrame.Angles(0, 0, math.rad(90))
+	for _, id in portes do
+		if id == "casquette" then
+			piece(
+				tete,
+				Vector3.new(0.5, 1.3, 1.3),
+				CFrame.new(0, h * 0.42, 0.05) * cyl,
+				Color3.fromRGB(220, 40, 60),
+				Enum.Material.Fabric,
+				Enum.PartType.Cylinder
+			)
+			piece(
+				tete,
+				Vector3.new(1.1, 0.08, 0.7),
+				CFrame.new(0, h * 0.3, -0.75),
+				Color3.fromRGB(200, 30, 50),
+				Enum.Material.Fabric
+			)
+		elseif id == "bonnet" then
+			piece(
+				tete,
+				Vector3.new(1.35, 0.85, 1.35),
+				CFrame.new(0, h * 0.42, 0.05),
+				Color3.fromRGB(240, 180, 60),
+				Enum.Material.Fabric,
+				Enum.PartType.Ball
+			)
+			piece(
+				tete,
+				Vector3.new(0.35, 0.35, 0.35),
+				CFrame.new(0, h * 0.85, 0.05),
+				Color3.fromRGB(250, 250, 245),
+				Enum.Material.Fabric,
+				Enum.PartType.Ball
+			)
+		elseif id == "lunettes" then
+			piece(
+				tete,
+				Vector3.new(1.15, 0.28, 0.08),
+				CFrame.new(0, h * 0.08, -0.62),
+				Color3.fromRGB(15, 15, 18),
+				Enum.Material.Glass
+			)
+		elseif id == "casque" then
+			piece(
+				tete,
+				Vector3.new(1.4, 0.14, 0.25),
+				CFrame.new(0, h * 0.55, 0),
+				Color3.fromRGB(30, 30, 34),
+				Enum.Material.SmoothPlastic
+			)
+			for _, cote in { -1, 1 } do
+				piece(
+					tete,
+					Vector3.new(0.3, 0.7, 0.7),
+					CFrame.new(cote * 0.68, 0, 0) * cyl * CFrame.Angles(0, 0, math.rad(-90)),
+					Color3.fromRGB(139, 108, 255),
+					Enum.Material.SmoothPlastic,
+					Enum.PartType.Cylinder
+				)
+			end
+		elseif id == "chaine" and torse then
+			piece(
+				torse,
+				Vector3.new(0.9, 0.12, 0.6),
+				CFrame.new(0, torse.Size.Y * 0.38, -torse.Size.Z * 0.45),
+				Color3.fromRGB(240, 190, 60),
+				Enum.Material.Foil
+			)
+			piece(
+				torse,
+				Vector3.new(0.3, 0.3, 0.08),
+				CFrame.new(0, torse.Size.Y * 0.2, -torse.Size.Z * 0.52),
+				Color3.fromRGB(240, 190, 60),
+				Enum.Material.Foil
+			)
+		elseif id == "couronne" then
+			piece(
+				tete,
+				Vector3.new(0.45, 1.15, 1.15),
+				CFrame.new(0, h * 0.7, 0) * cyl,
+				Color3.fromRGB(245, 195, 60),
+				Enum.Material.Foil,
+				Enum.PartType.Cylinder
+			)
+			for k = 0, 4 do
+				local a = math.rad(k * 72)
+				piece(
+					tete,
+					Vector3.new(0.18, 0.35, 0.18),
+					CFrame.new(math.cos(a) * 0.5, h * 0.98, math.sin(a) * 0.5),
+					Color3.fromRGB(245, 195, 60),
+					Enum.Material.Foil
+				)
+			end
+		end
+	end
+end
+
 function VieVille.Habiller(joueur: Player, p: Partie)
 	local perso = joueur.Character
 	if not perso then
 		return
 	end
+	accessoires(perso, p.Portes)
 	local tenue = nil
 	for _, t in TENUES do
 		if t.Id == p.Tenue then
@@ -404,7 +549,22 @@ local function articles(joueur: Player, p: Partie, id: string): (string, string,
 				Bloque = if not possede and niveau(p) < t.Niveau then `Niveau {t.Niveau}` else nil,
 			})
 		end
-		return "👕 Fil & Style", "Les vêtements se changent aussi à la maison (lot appart).", liste
+		for _, acc in Maison.Accessoires do
+			if acc.Prix > 0 then
+				local possede = table.find(p.Accessoires, acc.Id) ~= nil
+				table.insert(liste, {
+					Id = acc.Id,
+					Nom = acc.Nom .. (if table.find(p.Portes, acc.Id) then " (porté)" else ""),
+					Emoji = acc.Emoji,
+					Prix = if possede then 0 else acc.Prix,
+					Desc = if possede
+						then "Déjà à toi : clique pour le porter / l'enlever"
+						else "Accessoire (+0,1 ★ sur certains formats)",
+					Bloque = if not possede and niveau(p) < acc.Niveau then `Niveau {acc.Niveau}` else nil,
+				})
+			end
+		end
+		return "👕 Fil & Style", "Change de tenue ici ou dans ta garde-robe, à la maison.", liste
 	elseif id == "refuge" then
 		for _, e in Animaux.Liste do
 			table.insert(liste, {
@@ -541,6 +701,25 @@ local function acheter(joueur: Player, articleId: unknown)
 			ctx.Notifier(joueur, "💇 Nouvelle coupe ! Tes prochaines vidéos ont plus de style (3 jours).", "achat")
 			ctx.Compter(joueur, p, "coiffeur")
 		end
+	elseif id == "vetements" and Maison.Accessoire(articleId) then
+		if not table.find(p.Accessoires, articleId) then
+			table.insert(p.Accessoires, articleId)
+		end
+		local k = table.find(p.Portes, articleId)
+		if k then
+			table.remove(p.Portes, k)
+		else
+			local acc = Maison.Accessoire(articleId) :: Maison.Accessoire
+			for i = #p.Portes, 1, -1 do
+				local autre = Maison.Accessoire(p.Portes[i])
+				if autre and autre.Place == acc.Place then
+					table.remove(p.Portes, i)
+				end
+			end
+			table.insert(p.Portes, articleId)
+		end
+		VieVille.Habiller(joueur, p)
+		ctx.Notifier(joueur, `{article.Emoji} {article.Nom}`, "achat")
 	elseif id == "vetements" then
 		if not table.find(p.Tenues, articleId) then
 			table.insert(p.Tenues, articleId)
@@ -662,7 +841,9 @@ function VieVille.Boulot(joueur: Player, id: string)
 	ctx.Avancer(joueur, p, b.Heures, b.Energie)
 	ctx.SetOccupe(joueur, false)
 	local xp = experience(p, id)
-	local paye = math.floor((b.Base + score * b.Bonus) * (1 + (xp.Niveau - 1) * 0.1))
+	local paye = math.floor(
+		(b.Base + score * b.Bonus) * (1 + (xp.Niveau - 1) * 0.1) * (if p.Competences.bosseur then 1.25 else 1)
+	)
 	gagner(p, paye, b.Nom)
 	monterXp(joueur, p, id, b.Nom)
 	ctx.Notifier(joueur, `💼 {b.Nom} : {math.floor(score * 100)} % de réussite, +{paye} €.`, "argent")
@@ -1017,12 +1198,6 @@ function VieVille.Declencher(joueur: Player, id: string): boolean
 			ctx.Avancer(joueur, p, 0.25, 0)
 			ctx.Notifier(joueur, "🌯 Le croque de minuit ! Faim +35.", "argent")
 		end
-	elseif id == "villa_vente" then
-		ctx.Dialogue(
-			joueur,
-			"Agent immobilier",
-			"Superbe villa avec piscine : 250 000 €. Quand tu seras une star, elle t'attendra."
-		)
 	else
 		return false
 	end

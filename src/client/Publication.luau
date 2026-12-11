@@ -330,6 +330,34 @@ local MAUVAIS: { Rush } = {
 local FORT: Rush = { Emoji = "💥", Texte = "MOMENT FORT", Bon = true, Accroche = 1 }
 
 -- Renvoie le score du montage (0 à 1), la musique choisie et si on garde le bêtisier
+-- Léa, la monteuse (lot 4), peut s'occuper du montage
+function Publication.ConfierMontage(): boolean
+	local fin: (any) -> (), attendre: () -> any = Ui.Attendre()
+	local fenetre, contenu = Ui.Fenetre("🎞 Léa, ta monteuse", 520, 220)
+	Ui.Texte(
+		contenu,
+		"« Je m'occupe du montage ? Ça te fait gagner du temps, et ce sera propre (85 %). »",
+		UDim2.new(1, 0, 0, 60),
+		UDim2.new(),
+		16,
+		C.Doux
+	).TextWrapped =
+		true
+	local oui =
+		Ui.Bouton(contenu, "Oui, merci Léa !", UDim2.new(0.5, -6, 0, 48), UDim2.fromOffset(0, 80), C.Violet, 16)
+	local non =
+		Ui.Bouton(contenu, "Je monte moi-même", UDim2.new(0.5, -6, 0, 48), UDim2.new(0.5, 6, 0, 80), C.Carte, 16)
+	oui.Activated:Connect(function()
+		fin(true)
+	end)
+	non.Activated:Connect(function()
+		fin(false)
+	end)
+	local r = attendre() == true
+	fenetre:Destroy()
+	return r
+end
+
 function Publication.Montage(formatId: string, scoreTournage: number, gammeOrdi: number): (number, string, boolean)
 	local format = Formats.Obtenir(formatId) :: Formats.Format
 	local fin, attendre = Ui.Attendre()

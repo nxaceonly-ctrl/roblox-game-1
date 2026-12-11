@@ -611,6 +611,9 @@ function Interface.Rapport(r: any)
 	ligne(`Cette nuit : <b>{formatNombre(r.Vues)}</b> vues`, 18)
 	ligne(`<b>+{formatNombre(r.Abonnes)}</b> abonnés`, 18, COULEURS.Rouge)
 	ligne(`<b>+{formatNombre(r.Argent)} €</b> de pub`, 18, COULEURS.Turquoise)
+	if r.Salaires and r.Salaires > 0 then
+		ligne(`-{formatNombre(r.Salaires)} € de salaires (ton équipe)`, 15, COULEURS.Doux)
+	end
 	if r.Colis > 0 then
 		ligne(`📦 {r.Colis} carton(s) livré(s) devant ta porte`, 18, COULEURS.Orange)
 	end

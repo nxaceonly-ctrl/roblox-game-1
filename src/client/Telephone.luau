@@ -76,25 +76,30 @@ local function afficher()
 			C.Doux,
 			true
 		)
-		local grille = Instance.new("Frame")
+		local grille = Instance.new("ScrollingFrame")
 		grille.BackgroundTransparency = 1
+		grille.BorderSizePixel = 0
+		grille.ScrollBarThickness = 4
+		grille.CanvasSize = UDim2.new()
+		grille.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		grille.ScrollingDirection = Enum.ScrollingDirection.Y
 		grille.Size = UDim2.new(1, -20, 1, -50)
 		grille.Position = UDim2.fromOffset(10, 40)
 		grille.Parent = e
 		local g = Instance.new("UIGridLayout")
-		g.CellSize = UDim2.fromOffset(84, 96)
-		g.CellPadding = UDim2.fromOffset(10, 10)
+		g.CellSize = UDim2.fromOffset(76, 84)
+		g.CellPadding = UDim2.fromOffset(6, 6)
 		g.SortOrder = Enum.SortOrder.LayoutOrder
 		g.Parent = grille
 		for i, a in apps do
 			local b = Ui.Bouton(grille, "", UDim2.new(), UDim2.new(), Color3.new(0, 0, 0))
 			b.BackgroundTransparency = 1
 			b.LayoutOrder = i
-			local icone = Ui.Boite(b, UDim2.fromOffset(64, 64), UDim2.fromOffset(10, 0), a.Couleur, 16)
+			local icone = Ui.Boite(b, UDim2.fromOffset(56, 56), UDim2.fromOffset(10, 0), a.Couleur, 14)
 			icone.Active = false
-			local t = Ui.Texte(icone, a.Emoji, UDim2.fromScale(1, 1), UDim2.new(), 32)
+			local t = Ui.Texte(icone, a.Emoji, UDim2.fromScale(1, 1), UDim2.new(), 28)
 			t.TextXAlignment = Enum.TextXAlignment.Center
-			local n = Ui.Texte(b, a.Nom, UDim2.new(1, 0, 0, 24), UDim2.fromOffset(0, 68), 12, C.Texte, true)
+			local n = Ui.Texte(b, a.Nom, UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 58), 11, C.Texte, true)
 			n.TextXAlignment = Enum.TextXAlignment.Center
 			b.Activated:Connect(function()
 				appOuverte = a

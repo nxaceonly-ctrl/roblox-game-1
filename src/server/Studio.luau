@@ -38,6 +38,16 @@ export type Contexte = {
 	Dialogue: (joueur: Player, nom: string, texte: string) -> (),
 	Geste: (id: string, animation: string) -> (),
 	EffetVille: (p: Partie, formatId: string, exterieur: boolean, lieu: string) -> (number, { string }),
+	Maison: {
+		Lancement: (
+			p: Partie
+		) -> { Facilite: number, MultEnergie: number, MoinsMontage: number, Ordinateur: number, Monteuse: boolean },
+		Effet: (joueur: Player, p: Partie, formatId: string, lieu: string, tournage: number) -> (number, { string }),
+		MultAbonnes: (p: Partie) -> number,
+		BonusCTR: (p: Partie) -> number,
+		Plans: (p: Partie, lieu: string) -> ({ Vector3 }?, { Vector3 }?),
+		Placer: (joueur: Player, lieu: string) -> (),
+	},
 	Remotes: {
 		MenuTournage: RemoteEvent,
 		DebutTournage: RemoteEvent,
@@ -58,6 +68,7 @@ type EnCours = {
 	Collab: string?,
 	Drone: number, -- gamme du drone utilisé (0 : aucun)
 	Facilite: number,
+	Maison: { Facilite: number, MultEnergie: number, MoinsMontage: number, Ordinateur: number, Monteuse: boolean },
 }
 
 local Studio = {}
@@ -306,10 +317,14 @@ local function lancer(joueur: Player, choixBrut: unknown)
 
 	p.Argent -= cout(p, format)
 	ctx.SetOccupe(joueur, true)
-	if Spots.Genre(lieu) == "bureau" then
+	if lieu == "bureau" then
 		ctx.Asseoir(joueur)
+	else
+		ctx.Maison.Placer(joueur, lieu)
 	end
-	local facilite = math.clamp(((g.Micro or 0) + (g.Lumiere or 0) - 2) / 6, 0, 1)
+	local lm = ctx.Maison.Lancement(p)
+	local facilite = math.clamp(((g.Micro or 0) + (g.Lumiere or 0) - 2) / 6 + lm.Facilite, 0, 1)
+	local plan, planMontage = ctx.Maison.Plans(p, lieu)
 	enCours[joueur] = {
 		Format = format.Id,
 		Lieu = lieu,
@@ -322,6 +337,7 @@ local function lancer(joueur: Player, choixBrut: unknown)
 		Collab = collab,
 		Drone = drone,
 		Facilite = facilite,
+		Maison = lm,
 	}
 	ctx.Remotes.DebutTournage:FireClient(joueur, {
 		Format = format.Id,
@@ -332,7 +348,10 @@ local function lancer(joueur: Player, choixBrut: unknown)
 		Titres = titres,
 		Drone = drone,
 		Collab = collab,
-		Ordinateur = g.Ordinateur or 0,
+		Ordinateur = (g.Ordinateur or 0) + lm.Ordinateur,
+		Plan = plan,
+		PlanMontage = planMontage,
+		Monteuse = lm.Monteuse,
 	})
 end
 
@@ -353,6 +372,12 @@ local function finir(joueur: Player, resultatBrut: unknown)
 	end
 	local tournage = nombre(r.Score)
 	local montage = nombre(r.Montage)
+	local lm = t.Maison
+	local parLea = r.Monteuse == true and lm.Monteuse
+	if parLea then
+		montage = 0.85
+		r.Musique = format.Musique
+	end
 	-- pas de triche sur la durée : chaque manche dure au moins le temps du mini-jeu
 	if os.clock() - t.Debut < Config.Tournage.DureeSecondes * t.Manches - 2 then
 		tournage = math.min(tournage, 0.2)
@@ -365,18 +390,23 @@ local function finir(joueur: Player, resultatBrut: unknown)
 	local ton = if r.Ton == "accrocheur" or r.Ton == "putaclic" then r.Ton else "honnete"
 	local effetTon = Formats.Tons[ton]
 	local choixMini = Miniature.Nettoyer(r.Miniature, format.Id, t.Drone > 0)
-	local ctr = Miniature.Calculer(format.Id, choixMini)
+	local ctr = Miniature.Calculer(format.Id, choixMini) + ctx.Maison.BonusCTR(p)
 	local g = ctx.Gammes(p)
 	local lignes: { string } = {}
 
 	-- temps et énergie
-	local heures = format.Heures + Formats.HeuresMontage(format, g.Ordinateur or 0)
+	local heuresMontage = math.max(0, Formats.HeuresMontage(format, g.Ordinateur or 0) - lm.MoinsMontage)
+	if parLea then
+		heuresMontage = 0
+		table.insert(lignes, "🎞 Léa s'est occupée du montage")
+	end
+	local heures = format.Heures + heuresMontage
 	p.Heure += heures
 	if format.Energie < 0 then
 		p.Energie = math.min(ctx.EnergieMax(p), p.Energie - format.Energie)
 		table.insert(lignes, `😌 Ça t'a reposé : +{-format.Energie} énergie`)
 	else
-		p.Energie = math.max(0, p.Energie - format.Energie)
+		p.Energie = math.max(0, p.Energie - format.Energie * lm.MultEnergie)
 	end
 
 	-- ---- étoiles
@@ -390,6 +420,11 @@ local function finir(joueur: Player, resultatBrut: unknown)
 	local bonusVille, lignesVille = ctx.EffetVille(p, format.Id, spot ~= nil and spot.Exterieur, t.Lieu)
 	bonus += bonusVille
 	for _, l in lignesVille do
+		table.insert(lignes, l)
+	end
+	local bonusMaison, lignesMaison = ctx.Maison.Effet(joueur, p, format.Id, t.Lieu, tournage)
+	bonus += bonusMaison
+	for _, l in lignesMaison do
 		table.insert(lignes, l)
 	end
 	local fois = p.LieuxFilmes[t.Lieu] or 0
@@ -516,6 +551,7 @@ local function finir(joueur: Player, resultatBrut: unknown)
 	if createur then
 		multAbo *= 1.3
 	end
+	multAbo *= ctx.Maison.MultAbonnes(p)
 
 	-- ---- publication
 	local titre = t.Titres[ton] or t.Titres.honnete
@@ -596,7 +632,7 @@ function Studio.Nuit(p: Partie, video: Donnees.Video, gammeAmbiance: number): (n
 	local courbe = if video.Durable then COURBE_DURABLE else Config.Vues.Courbe
 	local part = courbe[video.Age + 1] or 0
 	local engagement = math.min(0.4, (video.Engagement or 0) * 0.03)
-	local vues = math.floor(video.VuesJour1 * part * (1 + engagement) + 0.5)
+	local vues = math.floor(video.VuesJour1 * part * (1 + engagement) * (if video.Remaster then 1.3 else 1) + 0.5)
 	local abonnes = vues
 		* Config.Vues.TauxAbonnement
 		* (video.Etoiles / 3)

@@ -29,7 +29,7 @@ end
 function Direct.Jouer(d: any): any
 	local evenements = d.Evenements :: { any }
 	Cinematique.Debut(false)
-	Cinematique.Placer(Lieux.Cameras.Webcam, 48)
+	Cinematique.Placer(d.Plan or Lieux.Cameras.Webcam, 48)
 	Cinematique.Mise(3.4, 2)
 
 	local ecran = Interface.Ecran()

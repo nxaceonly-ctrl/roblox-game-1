@@ -28,6 +28,8 @@ end
 local Districts = {}
 
 -- Positions utiles (bus, téléportations, carte du téléphone)
+Districts.RepereVilla = CFrame.new(50, 0.5, -450) * ry(90)
+
 Districts.Arrets = {
 	rue = { Nom = "Arrêt Les Tilleuls", Pos = V(-42, T + 3, 16), Niveau = 1 },
 	centre = { Nom = "Centre-ville", Pos = V(-430, T + 3, 24), Niveau = 2 },
@@ -755,16 +757,31 @@ local function villas(racine: Instance)
 			local m = Outils.Modele("Villa", d)
 			-- jardin, haies, piscine
 			Outils.L(repere, m, "Jardin", V(60, 0.2, 54), V(0, 0.1, -20), RGB(90, 150, 70), M.Grass)
-			Outils.L(repere, m, "Haie", V(60, 4, 2), V(0, 2, 7), RGB(50, 100, 50), M.LeafyGrass)
-			Outils.L(repere, m, "Portail", V(10, 5, 0.6), V(0, 2.5, 7.2), RGB(30, 30, 34), M.Metal)
-			Outils.L(repere, m, "RezDeChaussee", V(36, 12, 22), V(0, 6, -28), style[1], M.Plaster)
-			Outils.L(repere, m, "Etage", V(26, 10, 20), V(-5, 17, -30), style[1], M.Plaster)
-			Outils.L(repere, m, "Toit", V(38, 1, 24), V(0, 12.4, -28), style[2], M.Slate)
-			Outils.L(repere, m, "Toit2", V(28, 1, 22), V(-5, 22.4, -30), style[2], M.Slate)
-			local baie = Outils.L(repere, m, "Baie", V(26, 8, 0.3), V(0, 5, -16.9), RGB(150, 190, 210), M.Glass)
-			baie.Transparency = 0.3
-			local vitre = Outils.L(repere, m, "Vitre", V(18, 6, 0.3), V(-5, 17, -19.9), RGB(150, 190, 210), M.Glass)
-			vitre.Transparency = 0.3
+			if i == 3 then
+				-- haie ouverte pour entrer dans la villa
+				Outils.L(repere, m, "Haie", V(18, 4, 2), V(-21, 2, 7), RGB(50, 100, 50), M.LeafyGrass)
+				Outils.L(repere, m, "Haie", V(36, 4, 2), V(12, 2, 7), RGB(50, 100, 50), M.LeafyGrass)
+			else
+				Outils.L(repere, m, "Haie", V(60, 4, 2), V(0, 2, 7), RGB(50, 100, 50), M.LeafyGrass)
+			end
+			if i == 3 then
+				-- la villa à vendre est creuse : Monde/Maisons construit son intérieur
+				Districts.RepereVilla = repere
+				m.Name = "VillaAVendre"
+				Outils.L(repere, m, "Allee", V(4, 0.25, 24), V(-8, 0.15, -4), RGB(220, 215, 205), M.Limestone)
+			else
+				Outils.L(repere, m, "Portail", V(10, 5, 0.6), V(0, 2.5, 7.2), RGB(30, 30, 34), M.Metal)
+			end
+			if i ~= 3 then
+				Outils.L(repere, m, "RezDeChaussee", V(36, 12, 22), V(0, 6, -28), style[1], M.Plaster)
+				Outils.L(repere, m, "Etage", V(26, 10, 20), V(-5, 17, -30), style[1], M.Plaster)
+				Outils.L(repere, m, "Toit", V(38, 1, 24), V(0, 12.4, -28), style[2], M.Slate)
+				Outils.L(repere, m, "Toit2", V(28, 1, 22), V(-5, 22.4, -30), style[2], M.Slate)
+				local baie = Outils.L(repere, m, "Baie", V(26, 8, 0.3), V(0, 5, -16.9), RGB(150, 190, 210), M.Glass)
+				baie.Transparency = 0.3
+				local vitre = Outils.L(repere, m, "Vitre", V(18, 6, 0.3), V(-5, 17, -19.9), RGB(150, 190, 210), M.Glass)
+				vitre.Transparency = 0.3
+			end
 			local eau = Outils.L(repere, m, "Piscine", V(20, 0.4, 9), V(8, 0.35, -6), RGB(60, 180, 230), M.Glass)
 			eau.Transparency = 0.15
 			Outils.L(repere, m, "Margelle", V(22, 0.3, 11), V(8, 0.2, -6), RGB(240, 235, 225), M.Limestone)

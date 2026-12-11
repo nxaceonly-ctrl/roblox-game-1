@@ -17,6 +17,7 @@ local Magasin = require(script.Magasin)
 local Pnj = require(script.Pnj)
 local Quartiers = require(script.Quartiers)
 local Districts = require(script.Districts)
+local Maisons = require(script.Maisons)
 local Createurs = require(ReplicatedStorage.Shared.Createurs)
 
 local reperesMonde: Quartiers.Reperes? = nil
@@ -77,9 +78,40 @@ local function clignoter(m: Model)
 	end)
 end
 
+-- état de la maison (lot 4) : logement où l'on vit, meubles déplacés, thème
+export type EtatMaison = {
+	Logement: string,
+	Logements: { string },
+	Pieces: { string },
+	Deco: { [string]: { X: number, Z: number, R: number } },
+	Theme: string,
+	Trophees: { string },
+}
+local maison: EtatMaison =
+	{ Logement = "loft", Logements = { "loft" }, Pieces = {}, Deco = {}, Theme = "neon", Trophees = {} }
+local dernierPossedes: { string } = {}
+
+local function placement(objet: Objet): CFrame
+	local rot = CFrame.Angles(0, math.rad(objet.Rotation), 0)
+	local rep = Maisons.Repere(maison.Logement)
+	if objet.Repere == "Bureau" then
+		return rep.Bureau * CFrame.new(objet.Position) * rot
+	elseif objet.Categorie == "Lit" then
+		return rep.Lit * CFrame.new(objet.Position - Lieux.Lit) * rot
+	elseif objet.Categorie == "Meuble" then
+		local d = maison.Deco[objet.Id]
+		if d then
+			return Lieux.Appart * CFrame.new(d.X, objet.Position.Y, d.Z) * CFrame.Angles(0, math.rad(d.R), 0)
+		end
+	end
+	return Catalogue.CF(objet)
+end
+Monde.Placement = placement
+
 local function installer(objet: Objet)
 	local m = Objets.Construire(objet.Id)
-	m:PivotTo(Catalogue.CF(objet))
+	m:PivotTo(placement(objet))
+	m:SetAttribute("IdObjet", objet.Id)
 	m.Parent = dossierObjets
 	if objet.Id == "lampe_bureau" then
 		clignoter(m)
@@ -87,6 +119,7 @@ local function installer(objet: Objet)
 end
 
 function Monde.AfficherAppart(possedes: { string })
+	dernierPossedes = possedes
 	dossierObjets:ClearAllChildren()
 	for _, categorie in Catalogue.CategoriesAGamme do
 		local objet = Catalogue.Installe(possedes, categorie)
@@ -100,6 +133,19 @@ function Monde.AfficherAppart(possedes: { string })
 			installer(objet)
 		end
 	end
+	Maisons.AppliquerTheme(maison.Theme, dossierObjets)
+end
+
+-- Applique l'état de la maison (logement, pièces, déco, thème, trophées) et réinstalle les objets
+function Monde.ReglerMaison(etat: EtatMaison)
+	maison = etat
+	Maisons.Afficher(etat.Logements, etat.Pieces, etat.Logement)
+	Maisons.AfficherTrophees(etat.Trophees)
+	Monde.AfficherAppart(dernierPossedes)
+end
+
+function Monde.Logement(): string
+	return maison.Logement
 end
 
 -- ---------------------------------------------------------------- cartons
@@ -196,7 +242,7 @@ function Monde.ReglerHeure(heure: number, duree: number?)
 end
 
 function Monde.Siege(): Seat?
-	return Appart.Siege()
+	return Maisons.Repere(maison.Logement).Siege or Appart.Siege()
 end
 
 function Monde.Vendeur(animation: string)
@@ -258,6 +304,8 @@ function Monde.Construire(actionsDuJeu: Actions)
 
 	-- les nouveaux quartiers (centre-ville, plage et fête foraine, villas)
 	Districts.Construire(racine)
+	-- les logements du lot 4 (studio fond vert, toit-terrasse, villa) et le mur des trophées
+	Maisons.Construire(racine, { Filmer = actions.Filmer, Dormir = actions.Dormir }, zoneLit)
 	-- petits boulots du café : serveur (derrière le comptoir) et livreur (devant la vitrine)
 	local TT = Lieux.HauteurTrottoir
 	Quartiers.Point(

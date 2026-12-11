@@ -31,6 +31,7 @@ export type Video = {
 	-- ajouté au lot 2 (communauté)
 	Commentaires: { Commentaire }?,
 	Engagement: number?,
+	Remaster: boolean?, -- remasterisée en salle de montage (+30 % de vues)
 }
 
 export type Commentaire = {
@@ -133,6 +134,24 @@ export type Partie = {
 	Banque: { { Jour: number, Libelle: string, Montant: number } },
 	Boulots: { [string]: { Niveau: number, Xp: number } },
 	SportJusqua: number, -- abonnement à la salle de sport
+	-- ajouté au lot 4 : la maison et la progression
+	Logement: string, -- logement où l'on vit ("loft" ou "villa")
+	Logements: { string }, -- logements achetés ("loft", "toit", "villa")
+	Pieces: { string }, -- pièces construites (studio, montage…)
+	Deco: { [string]: { X: number, Z: number, R: number } }, -- meubles déplacés (repère de l'appart)
+	Theme: string,
+	Themes: { string },
+	Usure: { [string]: number }, -- usure du matériel par catégorie (0 à 100)
+	Competences: { [string]: boolean },
+	PointsDepenses: number,
+	Accessoires: { string },
+	Portes: { string }, -- accessoires portés
+	Trophees: { string }, -- trophées reçus
+	TropheesEnRoute: { string }, -- trophées livrés au prochain réveil
+	Employes: { string },
+	Look: { Cle: string, Jours: number, Jour: number }, -- même tenue plusieurs jours de suite
+	RoomTour: { Jour: number, Note: number }, -- dernier room tour
+	Nouveautes: number, -- changements dans la maison depuis le dernier room tour
 }
 
 local Donnees = {}
@@ -197,6 +216,23 @@ function Donnees.Nouvelle(): Partie
 		Banque = {},
 		Boulots = {},
 		SportJusqua = 0,
+		Logement = "loft",
+		Logements = { "loft" },
+		Pieces = {},
+		Deco = {},
+		Theme = "neon",
+		Themes = { "neon" },
+		Usure = {},
+		Competences = {},
+		PointsDepenses = 0,
+		Accessoires = {},
+		Portes = {},
+		Trophees = {},
+		TropheesEnRoute = {},
+		Employes = {},
+		Look = { Cle = "", Jours = 0, Jour = 0 },
+		RoomTour = { Jour = 0, Note = 0 },
+		Nouveautes = 0,
 	}
 end
 

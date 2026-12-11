@@ -79,6 +79,19 @@ La vision complète est dans la présentation `zero-abonne-concept.pptx` (dossie
 - **Le soir, la ville change** : musicien de rue devant le café, camion à croques de minuit, ados au parc ; le jour, enfants à l'aire de jeux, jardinier, vendeur de ballons.
 - **Téléphone** : appli Carte, Banque (relevé de compte et niveaux des boulots), Garage, Animal, Sac, Météo.
 
+## Lot 4 (v0.8) : la maison et la progression
+
+- **Déco libre** (appli 🛋) : déplace et tourne tes meubles dans le loft (vue de dessus, souris, R pour tourner).
+- **Thèmes de setup** (appli 🏠) : 7 thèmes (Gamer RGB qui défile, Cosy bois, Minimal blanc, Pastel, Cyberpunk, Studio luxe…) qui changent les LED et le mur derrière toi en vidéo, avec un bonus sur certains formats.
+- **Pièces à débloquer** : le studio fond vert dans l'ancien débarras du loft (nouveau lieu de tournage), la salle de montage sur le toit (montage plus rapide, remasteriser une vieille vidéo).
+- **Logements** : le toit-terrasse (jacuzzi, barbecue, guirlandes, ascenseur depuis le loft) puis la villa avec piscine aux Villas : ton setup et ton lit déménagent, salle de sport, dressing, piscine. Tu peux revenir vivre au loft.
+- **Matériel qui s'use** (appli 🔧) : chaque vidéo use la caméra, le micro, l'ordi… Fatigué = pannes en plein tournage, en panne = une gamme en moins. Entretien ou réparateur.
+- **Arbre de compétences** (appli ✨) : 4 branches (tournage, montage, charisme, business), 12 compétences, points gagnés par niveau, vidéos et trophées.
+- **Garde-robe** (armoire du loft ou dressing de la villa) : tenues et 6 accessoires visibles sur ton perso (casquette, bonnet, lunettes, casque, chaîne, couronne). Le bon look donne des étoiles ; toujours la même tenue finit par se remarquer.
+- **Trophées** : diplôme des 1 000, boutons d'argent, d'or et de diamant, livrés le matin avec une cinématique et accrochés au mur derrière ton bureau (visibles en vidéo).
+- **Équipe** (appli 👥) : Hugo l'assistant, Léa la monteuse (elle peut monter tes vidéos), Sam le manager (+15 % de pub, point du matin). Salaires payés chaque nuit.
+- **Mode vitrine** (solo) : note de la maison sur 100, carte vitrine à partager en capture, visite guidée de la maison, et un nouveau format **Room tour** qui rapporte selon la note.
+
 ## Aperçu 3D sans Studio
 
 Le dossier `outils/apercu` construit l'appart avec le vrai code et en fait des images (voir son `LISEZMOI.md`).
@@ -121,5 +134,4 @@ Pour revoir l'intro avec une partie déjà sauvegardée, il faut supprimer la sa
 
 ## Prochains lots (voir la présentation)
 
-4. L'appart et la progression : déco libre, thèmes de setup, pièces à débloquer, déménagements jusqu'à la villa, matériel qui s'use, compétences, garde-robe, trophées, manager, mode vitrine.
 5. Business et fun : sponsors, marque de merch, événements surprises, histoire en quêtes, succès, récompense du jour, mode photo, cérémonie, défis de la semaine, fin cachée.

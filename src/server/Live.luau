@@ -22,6 +22,7 @@ export type Contexte = {
 	Asseoir: (joueur: Player) -> (),
 	Compter: (joueur: Player, p: Partie, cle: string, n: number?) -> (),
 	Remote: RemoteEvent,
+	Plan: (joueur: Player) -> any,
 }
 
 type Option = { Texte: string, Hype: number, Confiance: number?, Argent: number? }
@@ -280,7 +281,10 @@ function Live.Lancer(joueur: Player, heuresBrut: unknown)
 	local attente = { Jeton = jeton, Fin = fin, Reponse = nil :: any }
 	attentes[joueur] = attente
 	local debut = os.clock()
-	ctx.Remote:FireClient(joueur, { Jeton = jeton, Evenements = evenements, Base = base, Heures = heures })
+	ctx.Remote:FireClient(
+		joueur,
+		{ Jeton = jeton, Evenements = evenements, Base = base, Heures = heures, Plan = ctx.Plan(joueur) }
+	)
 	task.delay(#evenements * 14 + 30, function()
 		fin:Fire()
 	end)
@@ -337,7 +341,7 @@ function Live.Lancer(joueur: Player, heuresBrut: unknown)
 	local moyenne = somme / math.max(1, #evenements)
 	local viewers = base * (0.6 + moyenne / 100 * 0.8) + raid * (if raidAccueilli then 0.5 else 0.15)
 	local abonnes = viewers * heures * 0.06 * (0.5 + moyenne / 100) + raid * (if raidAccueilli then 0.04 else 0.01)
-	local argent = dons + viewers * heures * 0.12
+	local argent = dons * (if p.Competences.showman then 1.3 else 1) + viewers * heures * 0.12
 	abonnes = math.floor(abonnes)
 	argent = math.floor(argent)
 

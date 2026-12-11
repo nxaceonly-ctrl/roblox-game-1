@@ -138,7 +138,7 @@ local function appeler(joueur: Player, p: Partie, racineJoueur: BasePart)
 			task.wait(3.2)
 			ctx.SetOccupe(joueur, false)
 			local niveau = Niveaux.Pour(p.Abonnes).Numero
-			local gain = 2 + niveau * 2
+			local gain = (2 + niveau * 2) * (if p.Competences.proche then 2 else 1)
 			p.Abonnes += gain
 			p.Selfies += 1
 			p.Confiance = math.min(100, p.Confiance + 1)

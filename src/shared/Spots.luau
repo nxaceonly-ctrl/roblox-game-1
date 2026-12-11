@@ -132,6 +132,30 @@ local LISTE: { Spot } = {
 		Ideal = { "vlog", "reaction" },
 		Indice = "Au bout de la rue des Lilas",
 	},
+	{
+		Id = "studio",
+		Nom = "Ton studio fond vert",
+		Emoji = "🟩",
+		Exterieur = false,
+		Ideal = { "tuto", "reaction", "unboxing", "asmr", "short" },
+		Indice = "L'ancien débarras du loft",
+	},
+	{
+		Id = "vlog_toit",
+		Nom = "Ton toit-terrasse",
+		Emoji = "🌇",
+		Exterieur = true,
+		Ideal = { "vlog", "cuisine", "asmr" },
+		Indice = "Ascenseur du loft",
+	},
+	{
+		Id = "vlog_piscine",
+		Nom = "Le bord de ta piscine",
+		Emoji = "🏊",
+		Exterieur = true,
+		Ideal = { "vlog", "defi24h", "short" },
+		Indice = "Ta villa",
+	},
 }
 
 local PAR_ID: { [string]: Spot } = {}
@@ -150,6 +174,8 @@ end
 function Spots.Genre(id: string): string
 	if id == "bureau" or id == "cuisine" then
 		return id
+	elseif id == "studio" then
+		return "bureau" -- le studio accepte les formats d'intérieur
 	end
 	return "ville"
 end

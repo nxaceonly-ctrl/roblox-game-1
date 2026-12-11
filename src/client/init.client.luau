@@ -14,6 +14,8 @@ local Direct = require(script.Direct)
 local Ui = require(script.Ui)
 local Quartier = require(script.Quartier)
 require(script.AppsVille)
+local MaisonClient = require(script.MaisonClient)
+require(script.AppsMaison)
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Etat = Remotes:WaitForChild("Etat") :: RemoteEvent
@@ -34,6 +36,7 @@ Interface.Creer()
 Vie.Demarrer()
 Telephone.Demarrer()
 Quartier.Demarrer()
+MaisonClient.Demarrer()
 
 local introLancee = false
 Etat.OnClientEvent:Connect(function(etat: Interface.EtatClient)
@@ -132,7 +135,7 @@ Sommeil.OnClientEvent:Connect(function(avecLivraison: boolean, rapport)
 end)
 
 Scene.OnClientEvent:Connect(function(nom: string, donnees)
-	if Quartier.Scene(nom, donnees) then
+	if Quartier.Scene(nom, donnees) or MaisonClient.Scene(nom, donnees) then
 		return
 	elseif nom == "Achat" then
 		Scenes.Achat(donnees)

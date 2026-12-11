@@ -559,7 +559,7 @@ function Activites.Declencher(joueur: Player, id: string)
 		return
 	end
 
-	if id:sub(1, 5) == "vlog_" or id == "cuisine" then
+	if id:sub(1, 5) == "vlog_" or id == "cuisine" or id == "studio" then
 		ctx.Menu(joueur, id)
 		return
 	end
