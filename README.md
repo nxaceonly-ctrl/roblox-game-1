@@ -23,13 +23,17 @@ La vision complète est dans la présentation `zero-abonne-concept.pptx` (dossie
 
 - **Rendu** : éclairage Future, ciel, nuages, brume, reflets, bloom, rayons du soleil, étalonnage des couleurs. Vrai cycle jour/nuit : les lampadaires, les fenêtres des voisins et les enseignes s'allument le soir.
 - **Une vraie ville** : rue avec marquages, passage piéton, feux tricolores qui changent, voitures qui roulent et s'arrêtent au rouge, arrêt de bus, lampadaires, arbres, bancs, voitures garées, immeubles et commerces voisins, café des créateurs, passants qui marchent.
-- **Un vrai appart** (Résidence des Tilleuls) : façade en brique, fenêtres et rideaux, radiateurs, plinthes, cuisine équipée (frigo, plaques, hotte, évier), salle de bain, chambre, entrée avec porte qui s'ouvre, débarras fermé « futur studio ».
+- **Un vrai appart façon loft** (Résidence des Tilleuls, refait en v0.3) : brique apparente, grandes fenêtres d'atelier à petits carreaux noirs, poutres en chêne, parquet en lames, mur vert sauge à moulures, verrière pour la chambre, cuisine noire et chêne avec crédence en zellige et étagères ouvertes, salle de bain en zellige vert avec douche à l'italienne, coin setup sombre avec tasseaux et rubans LED, plantes, suspensions et spots chauds.
 - **Une vraie boutique** (Électro Comptoir) : vitrine avec setup de démo, portes coulissantes, mur de télés, comptoir avec caisse, rayons avec miniatures des objets, étiquettes de prix, et Marco le vendeur.
 - **Des objets détaillés** pour tout le catalogue (PC avec ventilos RGB, écrans, micros, lumières, aquarium…).
 - **Des vrais persos animés** (R15) : les parents, le livreur, le vendeur, les passants.
 - **Des cinématiques** : départ des parents en voiture, vue webcam pendant le tournage, plan par-dessus l'épaule au montage, nuit en accéléré, aube, livraison du colis par le livreur, déballage du carton en gros plan, confettis à la montée de niveau.
 
 **Remplacer par de vrais modèles 3D** : mets un modèle dans `ReplicatedStorage.ModelesPerso` nommé avec l'Id de l'objet (ex. `pc_gamer`), et il remplace le modèle construit par le code.
+
+## Aperçu 3D sans Studio
+
+Le dossier `outils/apercu` construit l'appart avec le vrai code et en fait des images (voir son `LISEZMOI.md`).
 
 ## Réglages à faire dans Studio
 

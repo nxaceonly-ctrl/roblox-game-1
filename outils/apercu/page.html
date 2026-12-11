@@ -1,0 +1,48 @@
+<!doctype html><html><body style="margin:0;background:#000">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const W=1280,H=720;
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+r.setSize(W,H); r.shadowMap.enabled=true; r.shadowMap.type=THREE.PCFSoftShadowMap;
+r.toneMapping=THREE.ACESFilmicToneMapping; r.outputColorSpace=THREE.SRGBColorSpace;
+document.body.appendChild(r.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x9cc4e8);
+const data=await (await fetch('scene.json')).json();
+const rough={Neon:1,Glass:0.05,Metal:0.35,DiamondPlate:0.4,Foil:0.2,SmoothPlastic:0.5,Plastic:0.6,Marble:0.25,Granite:0.5};
+const metal={Metal:0.7,DiamondPlate:0.7,Foil:0.8};
+for(const p of data.parts){
+  if(p.t>=0.99) continue;
+  let g;
+  const [sx,sy,sz]=p.s;
+  if(p.sh==='Cylinder'){g=new THREE.CylinderGeometry(Math.min(sy,sz)/2,Math.min(sy,sz)/2,sx,24);g.rotateZ(Math.PI/2);}
+  else if(p.sh==='Ball'){const d=Math.min(sx,sy,sz);g=new THREE.SphereGeometry(d/2,24,16);}
+  else if(p.sh==='Wedge'){const s=new THREE.Shape();s.moveTo(-sz/2,-sy/2);s.lineTo(sz/2,-sy/2);s.lineTo(sz/2,sy/2);s.lineTo(-sz/2,-sy/2);
+    g=new THREE.ExtrudeGeometry(s,{depth:sx,bevelEnabled:false});g.translate(0,0,-sx/2);g.rotateY(-Math.PI/2);}
+  else g=new THREE.BoxGeometry(sx,sy,sz);
+  const col=new THREE.Color().setRGB(p.col[0],p.col[1],p.col[2],THREE.SRGBColorSpace);
+  let m;
+  if(p.m==='Neon'){m=new THREE.MeshBasicMaterial({color:col.clone().multiplyScalar(1.6)});}
+  else m=new THREE.MeshStandardMaterial({color:col,roughness:rough[p.m]??0.8,metalness:metal[p.m]??(p.r>0.3?0.6:0)});
+  if(p.t>0){m.transparent=true;m.opacity=1-p.t;m.depthWrite=false;}
+  const mesh=new THREE.Mesh(g,m);
+  const c=p.c; const M=new THREE.Matrix4().set(c[3],c[4],c[5],c[0], c[6],c[7],c[8],c[1], c[9],c[10],c[11],c[2], 0,0,0,1);
+  mesh.matrixAutoUpdate=false; mesh.matrix.copy(M);
+  mesh.castShadow=p.t<0.5; mesh.receiveShadow=true;
+  scene.add(mesh);
+}
+const opt=JSON.parse(decodeURIComponent(location.hash.slice(1)||'{}'));
+scene.add(new THREE.HemisphereLight(0xdfe8ff,0x8a7a66,opt.amb??0.6));
+const sun=new THREE.DirectionalLight(0xfff1dc,opt.sun??2.2); sun.position.set(-60,90,40); sun.target.position.set(0,0,-39);
+sun.castShadow=true; sun.shadow.mapSize.set(4096,4096); Object.assign(sun.shadow.camera,{left:-60,right:60,top:60,bottom:-60,far:300}); sun.shadow.bias=-0.0005;
+scene.add(sun,sun.target);
+let n=0;
+for(const l of data.lights){ if(n++>80) break;
+  const L=new THREE.PointLight(new THREE.Color().setRGB(...l.col,THREE.SRGBColorSpace),l.b*(opt.lk??25),l.r*1.2,1.4); L.position.set(...l.p); scene.add(L);}
+const cam=new THREE.PerspectiveCamera(opt.fov??70,W/H,0.1,2000);
+cam.position.set(...(opt.pos??[0,40,0])); cam.lookAt(...(opt.at??[0,0,-39]));
+if(opt.cut){ // enlever le plafond et ce qui est au dessus
+  scene.traverse(o=>{ if(o.isMesh){const y=o.matrix.elements[13]; const h=o.geometry.parameters?.height; if(y>opt.cut) o.visible=false;}});
+}
+r.render(scene,cam); window.done=true;
+</script></body></html>
