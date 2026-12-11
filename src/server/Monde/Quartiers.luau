@@ -427,7 +427,8 @@ local function parc(parent: Instance, points: { BasePart }): { [string]: CFrame 
 		local loinAllees = math.abs(x - cx) > 8 and math.abs(z - cz) > 8
 		local loinBasket = not (x > -136 and x < -98 and z > -100 and z < -66)
 		local loinJeux = not (x > -192 and x < -150 and z > -195 and z < -150)
-		if loinCentre and loinAllees and loinBasket and loinJeux then
+		local loinHall = not (x > -132 and x < -92 and z > -124 and z < -98)
+		if loinCentre and loinAllees and loinBasket and loinJeux and loinHall then
 			arbre(d, V(x, T, z), 0.9 + hasard:NextNumber() * 0.5)
 		end
 	end

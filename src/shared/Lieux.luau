@@ -54,6 +54,9 @@ Lieux.MagasinFacadeZ = 22
 Lieux.Comptoir = Vector3.new(12, Lieux.SolMagasin, 29)
 Lieux.Vendeur = Vector3.new(12, Lieux.SolMagasin, 31.5)
 
+-- Hall of Fame du parc : écran du classement mondial et podium (l'écran regarde vers -Z, vers l'allée)
+Lieux.HallOfFame = CFrame.new(-113, Lieux.HauteurTrottoir, -103.5)
+
 -- Caméras des cinématiques (position, cible)
 Lieux.Cameras = {
 	IntroRue = { Vector3.new(-34, 9, 6), Vector3.new(0, 5, -24) },

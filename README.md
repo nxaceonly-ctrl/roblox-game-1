@@ -152,3 +152,10 @@ Au lancement, l'intro « ELYX Studio » remplace l'écran de chargement de Roblo
 ## Prochaine étape
 
 Le vrai nom du jeu.
+
+## v1.0 : titres, classement mondial, boutique Robux
+
+- **Titres** (`src/shared/Grades.luau`) : 18 titres en 6 paliers (Bronze, Argent, Or, Platine, Diamant, Légende), de « Débutant » à « Créateur ultime ». Affichés au-dessus de la tête, dans le HUD, l'appli Classement et le classement. Cinématique de promotion à chaque nouveau titre (`ClassementClient`).
+- **Classement mondial** (`src/server/Classement.luau`) : 5 OrderedDataStore (abonnés, vues, vues de la semaine, meilleure vidéo, fortune). Top 100 relu toutes les 90 s, top 50 envoyé au joueur avec son rang et l'écart avec celui devant. Fenêtre complète (bouton 🏆 ou touche L). Hall of Fame dans le parc : écran géant qui fait défiler les classements et podium avec les avatars du top 3.
+- **Boutique Robux** (`src/shared/Produits.luau`, `src/server/Robux.luau`) : 5 packs d'argent, 3 boosts (produits de développeur) et 4 pass. Bouton 🛒 ou touche B. `ProcessReceipt` : un reçu n'est accordé qu'une fois, et seulement après une sauvegarde réussie.
+- **À faire sur le Creator Hub** : créer les produits et les pass, puis copier leurs Id dans `src/shared/Produits.luau` (tant qu'un Id vaut 0, l'article affiche « Bientôt »).

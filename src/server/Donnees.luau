@@ -190,6 +190,15 @@ export type Partie = {
 	Hebdo: { Num: number, Ids: { string }, Compte: { [string]: number }, Faits: { string }, Bonus: boolean },
 	Exclusifs: { string },
 	Fin: { Etape: number, Vue: boolean }, -- la fin cachée (10 M)
+	-- ajouté en v1.0 : titres, classement, boutique Robux
+	Grade: number, -- dernier titre fêté (0 : pas encore calculé)
+	ClassementSemaine: { Num: number, Vues: number }, -- vues gagnées pendant la vraie semaine
+	Achats: {
+		Recus: { string }, -- PurchaseId déjà accordés (les 100 derniers)
+		Robux: number, -- Robux dépensés au total
+		Viral: number, -- vidéos boostées restantes
+		Passes: { [string]: boolean }, -- pass possédés (revérifiés à chaque connexion)
+	},
 }
 
 local Donnees = {}
@@ -308,6 +317,9 @@ function Donnees.Nouvelle(): Partie
 		Hebdo = { Num = 0, Ids = {}, Compte = {}, Faits = {}, Bonus = false },
 		Exclusifs = {},
 		Fin = { Etape = 0, Vue = false },
+		Grade = 0,
+		ClassementSemaine = { Num = 0, Vues = 0 },
+		Achats = { Recus = {}, Robux = 0, Viral = 0, Passes = {} },
 	}
 end
 

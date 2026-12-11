@@ -20,6 +20,10 @@ local VieVille = require(script.Parent.VieVille)
 local Progression = require(script.Parent.Progression)
 local Gloire = require(script.Parent.Gloire)
 local Maison = require(ReplicatedStorage.Shared.Maison)
+local Grades = require(ReplicatedStorage.Shared.Grades)
+local Classement = require(script.Parent.Classement)
+local Titres = require(script.Parent.Titres)
+local Robux = require(script.Parent.Robux)
 
 type Partie = Donnees.Partie
 type Session = {
@@ -77,7 +81,8 @@ end
 
 local function energieMax(p: Partie): number
 	local gammeLit = Catalogue.MeilleureGamme(p.Possedes, "Lit")
-	return Config.EnergieMax + (Catalogue.ConfortLit[gammeLit] or 0) + p.Forme * 2
+	local bonusPass = (if Robux.APass(p, "vip") then 10 else 0) + (if Robux.APass(p, "endurance") then 30 else 0)
+	return Config.EnergieMax + (Catalogue.ConfortLit[gammeLit] or 0) + p.Forme * 2 + bonusPass
 end
 
 local function gammes(p: Partie): { [string]: number }
@@ -105,7 +110,10 @@ local function envoyerEtat(joueur: Player)
 	VieVille.Besoins(joueur, p)
 	VieVille.MettreAJourMonde(p)
 	Gloire.Verifier(joueur, p)
+	Titres.Verifier(joueur, p, session.Occupe, Robux.APass(p, "vip"))
 	local niveau = Niveaux.Pour(p.Abonnes)
+	local grade = Grades.Pour(p.Abonnes)
+	local gradeSuivant = Grades.Suivant(grade.Numero)
 	local videos = {}
 	for i = #p.Videos, math.max(1, #p.Videos - 4), -1 do
 		local v = p.Videos[i]
@@ -148,6 +156,15 @@ local function envoyerEtat(joueur: Player)
 		Vie = VieVille.EtatClient(p),
 		Maison = Progression.EtatClient(p),
 		Carriere = Gloire.EtatClient(p),
+		Grade = {
+			Numero = grade.Numero,
+			Nom = grade.Nom,
+			Palier = grade.Palier,
+			Progression = Grades.Progression(p.Abonnes),
+			Suivant = if gradeSuivant then gradeSuivant.Nom else nil,
+			SuivantAbonnes = if gradeSuivant then gradeSuivant.Abonnes else nil,
+		},
+		Boutique = { Passes = p.Achats.Passes, Viral = p.Achats.Viral },
 	})
 	if not session.Occupe then
 		Monde.ReglerHeure(p.Heure)
@@ -160,6 +177,25 @@ local function sauvegarder(joueur: Player)
 	if session and session.PeutSauver then
 		Donnees.Sauvegarder(joueur.UserId, session.Partie)
 	end
+	if session then
+		task.spawn(Classement.Publier, joueur, session.Partie)
+	end
+end
+
+-- Livre tout de suite les commandes en attente (livraison express). Renvoie le nombre de colis.
+local function livrerMaintenant(_joueur: Player, p: Partie): number
+	local n = #p.Commandes
+	for _, c in p.Commandes do
+		table.insert(p.Cartons, c.Id)
+	end
+	p.Commandes = {}
+	if n > 0 then
+		Monde.AfficherCartons(p.Cartons)
+		if p.Tuto == 4 then
+			p.Tuto = 5
+		end
+	end
+	return n
 end
 
 -- Dépense du temps et de l'énergie. Renvoie false (et prévient) si c'est impossible.
@@ -218,6 +254,10 @@ local function acheter(joueur: Player, id: string)
 	p.Argent -= prix
 	VieVille.Banque(p, `Électro Comptoir : {objet.Nom}`, -prix)
 	table.insert(p.Commandes, { Id = id, JourLivraison = p.Jour + Config.DelaiLivraisonJours })
+	if Robux.APass(p, "express") then
+		livrerMaintenant(joueur, p)
+		notifier(joueur, "📦 Livraison express : ton carton t'attend déjà devant la porte !", "carton")
+	end
 	if p.Tuto == 3 then
 		p.Tuto = 4
 	end
@@ -365,6 +405,13 @@ local function dormir(joueur: Player)
 	if Progression.Employe(p, "sam") then
 		argentNuit *= 1.15
 	end
+	if Robux.APass(p, "argent_x2") then
+		argentNuit *= 2
+	end
+	if Robux.APass(p, "vip") then
+		argentNuit *= 1.1
+	end
+	Classement.AjouterVues(p, vuesNuit)
 	argentNuit = math.floor(argentNuit)
 	p.Abonnes += abonnesNuit
 	p.VuesTotales += vuesNuit
@@ -454,6 +501,7 @@ local function joueurArrive(joueur: Player)
 		return
 	end
 	sessions[joueur] = { Partie = partie, PeutSauver = peutSauver, Occupe = false }
+	Robux.VerifierPass(joueur, partie)
 	if partie.IntroVue then
 		local voiture = workspace:FindFirstChild("VoitureParents", true)
 		if voiture then
@@ -470,6 +518,7 @@ local function joueurArrive(joueur: Player)
 		notifier(joueur, "Sauvegarde indisponible : ta partie ne sera pas gardée cette fois.", "erreur")
 	end
 	envoyerEtat(joueur)
+	task.spawn(Classement.Publier, joueur, partie)
 end
 
 local function joueurPart(joueur: Player)
@@ -485,6 +534,34 @@ function Partie.Demarrer()
 		Dormir = dormir,
 		Filmer = Studio.Menu,
 		OuvrirCarton = ouvrirCarton,
+	})
+
+	-- titres, classement mondial, boutique Robux
+	local function partieJoueur(joueur: Player): Partie?
+		local s = sessions[joueur]
+		return s and s.Partie
+	end
+	local function estVip(joueur: Player): boolean
+		local p = partieJoueur(joueur)
+		return p ~= nil and Robux.APass(p, "vip")
+	end
+	Titres.Initialiser(partieJoueur, estVip)
+	Classement.Initialiser({ Partie = partieJoueur, Vip = estVip })
+	Robux.Initialiser({
+		Partie = partieJoueur,
+		PeutSauver = function(joueur)
+			local s = sessions[joueur]
+			return s ~= nil and s.PeutSauver
+		end,
+		Sauver = function(joueur)
+			local s = sessions[joueur]
+			return s ~= nil and s.PeutSauver and Donnees.Sauvegarder(joueur.UserId, s.Partie)
+		end,
+		Notifier = notifier,
+		EnvoyerEtat = envoyerEtat,
+		EnergieMax = energieMax,
+		Livrer = livrerMaintenant,
+		Banque = VieVille.Banque,
 	})
 
 	-- la création de vidéos (menu, tournage, montage, miniature, titre, séries, collabs)

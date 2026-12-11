@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Niveaux = require(ReplicatedStorage.Shared.Niveaux)
+local Grades = require(ReplicatedStorage.Shared.Grades)
 
 local joueur = Players.LocalPlayer
 
@@ -27,6 +28,7 @@ export type EtatClient = {
 	IntroVue: boolean,
 	NombreVideos: number,
 	Videos: { any },
+	Grade: { Numero: number, Nom: string, Palier: string, Progression: number }?,
 	Studio: any?,
 	Vie: any?,
 	Ville: {
@@ -273,7 +275,14 @@ function Interface.MettreAJour(etat: EtatClient)
 	labels.Abonnes.Text = if etat.Abonnes <= 1
 		then `{etat.Abonnes} abonné`
 		else `{formatNombre(etat.Abonnes)} abonnés`
-	labels.Niveau.Text = `Niveau {etat.Niveau} · {etat.TitreNiveau}`
+	local grade = etat.Grade
+	if grade then
+		local palier = Grades.Paliers[grade.Palier]
+		labels.Niveau.Text = `Niveau {etat.Niveau} · {palier.Icone} {grade.Nom}`
+		labels.Niveau.TextColor3 = palier.Couleur
+	else
+		labels.Niveau.Text = `Niveau {etat.Niveau} · {etat.TitreNiveau}`
+	end
 	labels.Argent.Text = `{formatNombre(etat.Argent)} €`
 	labels.Energie.Text = `Énergie {math.floor(etat.Energie)} / {etat.EnergieMax}`
 	if vie then
@@ -465,7 +474,7 @@ end
 
 -- Cache ou montre l'interface de jeu (pendant les cinématiques)
 function Interface.Visible(visible: boolean)
-	for _, nom in { "Infos", "Objectif", "Defis", "BoutonTel", "Histoire" } do
+	for _, nom in { "Infos", "Objectif", "Defis", "BoutonTel", "Histoire", "BoutonClassement", "BoutonBoutique" } do
 		local f = ecran:FindFirstChild(nom)
 		if f and f:IsA("GuiObject") then
 			f.Visible = visible

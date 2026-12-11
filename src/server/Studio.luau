@@ -539,6 +539,14 @@ local function finir(joueur: Player, resultatBrut: unknown)
 		table.insert(lignes, `🤝 Le public de {createur.Chaine} découvre ta chaîne`)
 	end
 
+	-- ---- coup de pouce de l'algorithme (boutique)
+	local boostViral = p.Achats.Viral > 0
+	if boostViral then
+		p.Achats.Viral -= 1
+		vues *= 1.5
+		table.insert(lignes, `🚀 Coup de pouce de l'algorithme : vues ×1,5 (encore {p.Achats.Viral})`)
+	end
+
 	-- ---- buzz, ou vidéo ratée qui devient un mème
 	local buzz = false
 	local fail = false
@@ -555,6 +563,9 @@ local function finir(joueur: Player, resultatBrut: unknown)
 		) * format.MultBuzz
 		if betisier then
 			chance += 0.02
+		end
+		if boostViral then
+			chance *= 3
 		end
 		buzz = math.random() < chance
 		if buzz then

@@ -18,6 +18,7 @@ local MaisonClient = require(script.MaisonClient)
 require(script.AppsMaison)
 local CarriereClient = require(script.CarriereClient)
 require(script.AppsCarriere)
+local ClassementClient = require(script.ClassementClient)
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Etat = Remotes:WaitForChild("Etat") :: RemoteEvent
@@ -40,6 +41,7 @@ Telephone.Demarrer()
 Quartier.Demarrer()
 MaisonClient.Demarrer()
 CarriereClient.Demarrer()
+ClassementClient.Demarrer()
 
 local introLancee = false
 Etat.OnClientEvent:Connect(function(etat: Interface.EtatClient)
@@ -47,6 +49,7 @@ Etat.OnClientEvent:Connect(function(etat: Interface.EtatClient)
 	Telephone.MettreAJour(etat)
 	Quartier.MettreAJour(etat)
 	CarriereClient.MettreAJour(etat)
+	ClassementClient.MettreAJour(etat)
 	if not etat.IntroVue and not introLancee then
 		introLancee = true
 		task.spawn(function()
