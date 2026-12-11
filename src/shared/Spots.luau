@@ -92,6 +92,46 @@ local LISTE: { Spot } = {
 		Ideal = { "short", "vlog" },
 		Indice = "En face de chez toi",
 	},
+	{
+		Id = "vlog_concert",
+		Nom = "Le concert de la place",
+		Emoji = "🎤",
+		Exterieur = true,
+		Ideal = { "vlog", "reaction", "short" },
+		Indice = "Centre-ville, les soirs de concert",
+	},
+	{
+		Id = "vlog_marche",
+		Nom = "Le marché du dimanche",
+		Emoji = "🧺",
+		Exterieur = true,
+		Ideal = { "cuisine", "vlog" },
+		Indice = "Centre-ville, le samedi",
+	},
+	{
+		Id = "vlog_foire",
+		Nom = "La fête foraine",
+		Emoji = "🎡",
+		Exterieur = true,
+		Ideal = { "defi24h", "vlog", "short" },
+		Indice = "À la plage, en été",
+	},
+	{
+		Id = "vlog_plage",
+		Nom = "La plage",
+		Emoji = "🏖",
+		Exterieur = true,
+		Ideal = { "vlog", "asmr", "short" },
+		Indice = "Prends le bus ou roule vers l'est",
+	},
+	{
+		Id = "vlog_villas",
+		Nom = "Le quartier des villas",
+		Emoji = "🏰",
+		Exterieur = true,
+		Ideal = { "vlog", "reaction" },
+		Indice = "Au bout de la rue des Lilas",
+	},
 }
 
 local PAR_ID: { [string]: Spot } = {}

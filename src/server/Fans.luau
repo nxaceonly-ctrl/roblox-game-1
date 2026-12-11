@@ -123,7 +123,16 @@ local function appeler(joueur: Player, p: Partie, racineJoueur: BasePart)
 		fait = true
 		pp:Destroy()
 		ignores[joueur] = 0
-		if demande.Genre == "selfie" then
+		if demande.Genre == "selfie" and p.Hygiene < 30 then
+			p.Confiance = math.max(0, p.Confiance - 1)
+			ctx.Dialogue(joueur, "Fan", "Euh… en fait non, ça ira. Tu sens un peu fort là. 😬")
+			ctx.Notifier(
+				joueur,
+				"🚿 Le fan a reculé : prends une douche avant de croiser ton public (-1 confiance).",
+				"erreur"
+			)
+			ctx.EnvoyerEtat(joueur)
+		elseif demande.Genre == "selfie" then
 			ctx.SetOccupe(joueur, true)
 			ctx.Scene(joueur, "Selfie", { Fan = m })
 			task.wait(3.2)

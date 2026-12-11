@@ -4,7 +4,7 @@
 
 local Config = {
 	NomDuJeu = "Zéro Abonné",
-	Version = "0.6.0",
+	Version = "0.7.0",
 
 	-- Départ
 	ArgentDeDepart = 300,

@@ -17,6 +17,7 @@ local Studio = require(script.Parent.Studio)
 local Communaute = require(script.Parent.Communaute)
 local Live = require(script.Parent.Live)
 local Fans = require(script.Parent.Fans)
+local VieVille = require(script.Parent.VieVille)
 
 type Partie = Donnees.Partie
 type Session = {
@@ -49,6 +50,7 @@ local Dialogue = remote("Dialogue")
 local LiveRemote = remote("Live")
 local ChoixRemote = remote("Choix")
 local ActionTel = remote("ActionTel")
+local BoutiqueRemote = remote("Boutique")
 Remotes.Parent = ReplicatedStorage
 
 local sessions: { [Player]: Session } = {}
@@ -98,6 +100,8 @@ local function envoyerEtat(joueur: Player)
 	end
 	local p = session.Partie
 	avancerTuto(p)
+	VieVille.Besoins(joueur, p)
+	VieVille.MettreAJourMonde(p)
 	local niveau = Niveaux.Pour(p.Abonnes)
 	local videos = {}
 	for i = #p.Videos, math.max(1, #p.Videos - 4), -1 do
@@ -138,6 +142,7 @@ local function envoyerEtat(joueur: Player)
 		Ville = Activites.EtatClient(p),
 		Studio = Studio.EtatClient(p),
 		Communaute = Communaute.EtatClient(p, joueur.DisplayName),
+		Vie = VieVille.EtatClient(p),
 	})
 	if not session.Occupe then
 		Monde.ReglerHeure(p.Heure)
@@ -162,13 +167,7 @@ local function depenser(joueur: Player, p: Partie, heures: number, energie: numb
 		notifier(joueur, "Tu es trop fatigué. Va dormir pour récupérer.", "erreur")
 		return false
 	end
-	return true
-end
-
-local function formatHeure(h: number): string
-	local heures = math.floor(h)
-	local minutes = math.floor((h - heures) * 60 + 0.5)
-	return string.format("%dh%02d", heures, minutes)
+	return VieVille.PeutAgir(joueur, p, energie)
 end
 
 -- ---------------------------------------------------------------- magasin
@@ -211,6 +210,7 @@ local function acheter(joueur: Player, id: string)
 	end
 
 	p.Argent -= objet.Prix
+	VieVille.Banque(p, `Électro Comptoir : {objet.Nom}`, -objet.Prix)
 	table.insert(p.Commandes, { Id = id, JourLivraison = p.Jour + Config.DelaiLivraisonJours })
 	if p.Tuto == 3 then
 		p.Tuto = 4
@@ -220,32 +220,14 @@ local function acheter(joueur: Player, id: string)
 	envoyerEtat(joueur)
 end
 
+-- Le boulot chez Marco est maintenant un vrai mini-jeu de caisse (rendre la monnaie)
 local function travailler(joueur: Player)
 	local session = sessions[joueur]
 	if not session or session.Occupe then
 		return
 	end
-	local p = session.Partie
-	if not depenser(joueur, p, Config.Boulot.Heures, Config.Boulot.Energie) then
-		return
-	end
-	session.Occupe = true
-	Scene:FireClient(joueur, "Travail", { Heures = Config.Boulot.Heures, Paye = Config.Boulot.Paye })
-	task.wait(1.2)
-	p.Heure += Config.Boulot.Heures
-	p.Energie -= Config.Boulot.Energie
-	p.Argent += Config.Boulot.Paye
-	Monde.ReglerHeure(p.Heure, 3)
-	task.wait(3.2)
+	VieVille.Boulot(joueur, "caissier")
 	Monde.Vendeur("cheer")
-	session.Occupe = false
-	Activites.Compter(joueur, p, "travail")
-	notifier(
-		joueur,
-		`Tu as tenu la caisse avec Marco : +{Config.Boulot.Paye} €. Il est {formatHeure(p.Heure)}.`,
-		"argent"
-	)
-	envoyerEtat(joueur)
 end
 
 local function ouvrirCarton(joueur: Player, index: number)
@@ -372,10 +354,12 @@ local function dormir(joueur: Player)
 	p.Abonnes += abonnesNuit
 	p.VuesTotales += vuesNuit
 	p.Argent += argentNuit
+	VieVille.Banque(p, "Revenus pub de la nuit", argentNuit)
 
 	p.Jour += 1
 	p.Heure = Config.HeureReveil
 	p.Energie = energieMax(p)
+	VieVille.Nuit(p)
 	Activites.Preparer(joueur, p)
 	Studio.Matin(joueur, p)
 	Communaute.Matin(joueur, p, vuesNuit)
@@ -519,6 +503,7 @@ function Partie.Demarrer()
 			Dialogue:FireClient(joueur, nom, texte)
 		end,
 		Geste = Monde.Geste,
+		EffetVille = VieVille.EffetTournage,
 		Remotes = {
 			MenuTournage = MenuTournage,
 			DebutTournage = DebutTournage,
@@ -649,7 +634,30 @@ function Partie.Demarrer()
 		Compter = Activites.Compter,
 		Avancer = avancer,
 	}, workspace)
-	ActionTel.OnServerEvent:Connect(Communaute.Action)
+	VieVille.Initialiser({
+		Partie = partieDe,
+		Occupe = occupe,
+		SetOccupe = setOccupe,
+		Depenser = depenser,
+		Avancer = avancer,
+		EnergieMax = energieMax,
+		Notifier = notifier,
+		EnvoyerEtat = envoyerEtat,
+		Dialogue = dialogue,
+		Choix = choix,
+		MiniJeu = miniJeu,
+		Scene = scene,
+		Compter = Activites.Compter,
+		RemoteBoutique = BoutiqueRemote,
+	})
+	local ACTIONS_VILLE = { vehicule = true, manger = true, nourrir = true, jouer = true, caresser = true }
+	ActionTel.OnServerEvent:Connect(function(joueur, action, a, b)
+		if type(action) == "string" and ACTIONS_VILLE[action] then
+			VieVille.Action(joueur, action, a)
+		else
+			Communaute.Action(joueur, action, a, b)
+		end
+	end)
 
 	Activites.Initialiser({
 		Partie = function(joueur)
@@ -707,6 +715,8 @@ function Partie.Demarrer()
 		Points = function()
 			return Monde.Points
 		end,
+		Ville = VieVille.Declencher,
+		Manger = VieVille.Manger,
 	})
 	MiniJeu.OnServerEvent:Connect(function(joueur, jeton, score)
 		local s = sessions[joueur]

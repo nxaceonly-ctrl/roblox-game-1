@@ -25,6 +25,8 @@ export type Contexte = {
 	Dialogue: (joueur: Player, nom: string, texte: string) -> (),
 	Geste: (idVoisin: string, animation: string) -> (),
 	Points: () -> any,
+	Ville: (joueur: Player, id: string) -> boolean,
+	Manger: (p: Partie, faim: number) -> (),
 }
 
 local Activites = {}
@@ -43,7 +45,7 @@ local DEFIS: { Defi } = {
 	{ Id = "arcade", Texte = "Jouer à la borne d'arcade", Cle = "arcade", Objectif = 1 },
 	{ Id = "vlog", Texte = "Tourner un vlog en ville", Cle = "vlog", Objectif = 1 },
 	{ Id = "voisins", Texte = "Parler à 2 voisins", Cle = "voisins", Objectif = 2 },
-	{ Id = "travail", Texte = "Travailler au magasin", Cle = "travail", Objectif = 1 },
+	{ Id = "travail", Texte = "Faire un petit boulot", Cle = "travail", Objectif = 1 },
 	{ Id = "etoiles4", Texte = "Faire une vidéo 4 étoiles ou plus", Cle = "etoiles4", Objectif = 1 },
 	{ Id = "glace", Texte = "Manger une glace au parc", Cle = "glace", Objectif = 1 },
 	{ Id = "createur", Texte = "Parler à un créateur de la ville", Cle = "createurs", Objectif = 1 },
@@ -60,6 +62,8 @@ local DEFIS: { Defi } = {
 	{ Id = "moderation", Texte = "Supprimer 2 trolls ou spams", Cle = "moderation", Objectif = 2, AbonnesMin = 10 },
 	{ Id = "selfies", Texte = "Faire 2 selfies avec des fans", Cle = "selfies", Objectif = 2, AbonnesMin = 150 },
 	{ Id = "miniature", Texte = "Faire une miniature à 8 % de clics", Cle = "miniature8", Objectif = 1 },
+	{ Id = "plage", Texte = "Profiter de la plage", Cle = "plage", Objectif = 1, AbonnesMin = 250 },
+	{ Id = "coiffeur", Texte = "Passer chez le coiffeur", Cle = "coiffeur", Objectif = 1, AbonnesMin = 50 },
 }
 local DEFIS_PAR_ID: { [string]: Defi } = {}
 for _, d in DEFIS do
@@ -501,7 +505,8 @@ local function manger(
 	local avant = p.Energie
 	ctx.Avancer(joueur, p, heures, 0)
 	p.Energie = math.min(ctx.EnergieMax(p), p.Energie + energie)
-	ctx.Notifier(joueur, `{texte} (+{math.floor(p.Energie - avant)} énergie)`, "argent")
+	ctx.Manger(p, energie * 1.2)
+	ctx.Notifier(joueur, `{texte} (+{math.floor(p.Energie - avant)} énergie, faim rassasiée)`, "argent")
 	if cle then
 		Activites.Compter(joueur, p, cle)
 	end
@@ -546,6 +551,11 @@ function Activites.Declencher(joueur: Player, id: string)
 		)
 		Activites.Compter(joueur, p, "idees")
 		ctx.EnvoyerEtat(joueur)
+		return
+	end
+
+	-- la vie en ville (boutiques, boulots, plage, fête foraine, frigo, douche…) passe d'abord
+	if ctx.Ville(joueur, id) then
 		return
 	end
 

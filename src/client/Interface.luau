@@ -28,6 +28,7 @@ export type EtatClient = {
 	NombreVideos: number,
 	Videos: { any },
 	Studio: any?,
+	Vie: any?,
 	Ville: {
 		Defis: { { Texte: string, Fait: boolean } },
 		Inspiration: number,
@@ -47,6 +48,9 @@ local COULEURS = {
 	Or = Color3.fromRGB(255, 200, 69),
 	Orange = Color3.fromRGB(255, 138, 61),
 }
+
+local METEO: { [string]: string } =
+	{ soleil = "☀", nuages = "⛅", pluie = "🌧", orage = "⛈", neige = "❄", brouillard = "🌫" }
 
 local Interface = {}
 Interface.Couleurs = COULEURS
@@ -263,13 +267,20 @@ local OBJECTIFS = {
 }
 
 function Interface.MettreAJour(etat: EtatClient)
-	labels.Jour.Text = `Jour {etat.Jour} · {formatHeure(etat.Heure)}`
+	local vie = etat.Vie
+	local meteo = if vie then (METEO[vie.Meteo] or "") else ""
+	labels.Jour.Text = `Jour {etat.Jour} · {formatHeure(etat.Heure)}  {meteo}`
 	labels.Abonnes.Text = if etat.Abonnes <= 1
 		then `{etat.Abonnes} abonné`
 		else `{formatNombre(etat.Abonnes)} abonnés`
 	labels.Niveau.Text = `Niveau {etat.Niveau} · {etat.TitreNiveau}`
 	labels.Argent.Text = `{formatNombre(etat.Argent)} €`
 	labels.Energie.Text = `Énergie {math.floor(etat.Energie)} / {etat.EnergieMax}`
+	if vie then
+		local faim = if vie.Faim < 25 then `⚠🍔 {vie.Faim}` else `🍔 {vie.Faim}`
+		local hyg = if vie.Hygiene < 30 then `⚠🚿 {vie.Hygiene}` else `🚿 {vie.Hygiene}`
+		labels.Energie.Text ..= `   {faim}   {hyg}`
+	end
 	local morceaux = {}
 	if etat.Cartons > 0 then
 		table.insert(morceaux, `{etat.Cartons} carton(s) devant la porte`)

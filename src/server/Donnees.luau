@@ -117,6 +117,22 @@ export type Partie = {
 	Drama: { Id: string, Etape: string, Jour: number, Prochain: number, Faits: { string } },
 	Messages: { Message },
 	ProchainCommentaire: number,
+	-- ajouté au lot 3 : la ville
+	Faim: number, -- 100 = rassasié
+	Hygiene: number, -- 100 = tout propre
+	Horloge: number, -- heure absolue (jour × 24 + heure) du dernier calcul des besoins
+	Sac: { [string]: number }, -- objets achetés (sandwichs, croquettes…)
+	Frigo: number, -- plats préparés dans le frigo
+	Frais: boolean, -- produits frais du marché pour la prochaine vidéo cuisine
+	Coupe: { Jour: number, Genre: string }, -- dernière visite chez le coiffeur
+	Tenues: { string },
+	Tenue: string,
+	Animal: { Espece: string, Nom: string, Faim: number, Bonheur: number },
+	Vehicules: { string },
+	Livret: number, -- épargne à la banque
+	Banque: { { Jour: number, Libelle: string, Montant: number } },
+	Boulots: { [string]: { Niveau: number, Xp: number } },
+	SportJusqua: number, -- abonnement à la salle de sport
 }
 
 local Donnees = {}
@@ -166,6 +182,21 @@ function Donnees.Nouvelle(): Partie
 		Drama = { Id = "", Etape = "", Jour = 0, Prochain = 6, Faits = {} },
 		Messages = {},
 		ProchainCommentaire = 1,
+		Faim = 90,
+		Hygiene = 100,
+		Horloge = 24 + Config.HeureReveil,
+		Sac = {},
+		Frigo = 2,
+		Frais = false,
+		Coupe = { Jour = 0, Genre = "" },
+		Tenues = {},
+		Tenue = "",
+		Animal = { Espece = "", Nom = "", Faim = 0, Bonheur = 0 },
+		Vehicules = {},
+		Livret = 0,
+		Banque = {},
+		Boulots = {},
+		SportJusqua = 0,
 	}
 end
 

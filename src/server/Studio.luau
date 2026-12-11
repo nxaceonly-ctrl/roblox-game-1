@@ -37,6 +37,7 @@ export type Contexte = {
 	LiveRaison: (p: Partie) -> string?,
 	Dialogue: (joueur: Player, nom: string, texte: string) -> (),
 	Geste: (id: string, animation: string) -> (),
+	EffetVille: (p: Partie, formatId: string, exterieur: boolean, lieu: string) -> (number, { string }),
 	Remotes: {
 		MenuTournage: RemoteEvent,
 		DebutTournage: RemoteEvent,
@@ -105,6 +106,14 @@ local function spotsExterieurs(p: Partie): number
 end
 
 -- Pourquoi on ne peut pas tourner ce format ici et maintenant (nil : c'est possible)
+-- les produits frais du marché rendent la vidéo cuisine gratuite
+local function cout(p: Partie, format: Formats.Format): number
+	if format.Id == "cuisine" and p.Frais then
+		return 0
+	end
+	return format.Cout
+end
+
 local function raisonBloque(p: Partie, format: Formats.Format, lieu: string): string?
 	local genre = Spots.Genre(lieu)
 	if not table.find(format.Lieux, genre) then
@@ -127,8 +136,8 @@ local function raisonBloque(p: Partie, format: Formats.Format, lieu: string): st
 	if format.Id == "unboxing" and p.DernierDeballage < p.Jour - 1 then
 		return "Ouvre d'abord un carton"
 	end
-	if p.Argent < format.Cout then
-		return `Il faut {format.Cout} €`
+	if p.Argent < cout(p, format) then
+		return `Il faut {cout(p, format)} €`
 	end
 	return nil
 end
@@ -295,7 +304,7 @@ local function lancer(joueur: Player, choixBrut: unknown)
 	end
 	derniersJeux[joueur] = jeux[1]
 
-	p.Argent -= format.Cout
+	p.Argent -= cout(p, format)
 	ctx.SetOccupe(joueur, true)
 	if Spots.Genre(lieu) == "bureau" then
 		ctx.Asseoir(joueur)
@@ -378,6 +387,11 @@ local function finir(joueur: Player, resultatBrut: unknown)
 		table.insert(lignes, `💡 Inspiration : +{texteNombre(bonus)} étoile`)
 	end
 	local spot = Spots.Obtenir(t.Lieu)
+	local bonusVille, lignesVille = ctx.EffetVille(p, format.Id, spot ~= nil and spot.Exterieur, t.Lieu)
+	bonus += bonusVille
+	for _, l in lignesVille do
+		table.insert(lignes, l)
+	end
 	local fois = p.LieuxFilmes[t.Lieu] or 0
 	if spot then
 		if fois == 0 then

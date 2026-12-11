@@ -365,6 +365,7 @@ local function rangee(carte: Frame, ordre: number, boutons: { { Texte: string, C
 		bouton.Activated:Connect(b.Action)
 	end
 end
+Telephone.Rangee = rangee
 
 local reponseOuverte: number? = nil
 

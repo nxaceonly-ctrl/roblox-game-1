@@ -66,6 +66,19 @@ La vision complète est dans la présentation `zero-abonne-concept.pptx` (dossie
 - **Dramas avec Kévin Buzz**, le rival : 4 dramas différents, 4 façons de réagir (réponse calme, clash, ignorer, l'appeler), suites le lendemain. Le réconcilier ouvre une collab avec lui.
 - **Messages** (appli ✉) et 4 nouveaux défis du jour (live, réponses, modération, selfies).
 
+## Lot 3 (v0.7) : la ville
+
+- **Météo et saisons** (appli ⛅) : une saison dure 7 jours, la météo du jour est visible avec 3 jours de prévisions. Pluie, orage (éclairs), neige, brouillard et nuages se voient en jeu, les arbres changent de couleur selon la saison. La météo change les vidéos : vlog sous la pluie raté, ASMR sous la pluie réussi, vlog sous la neige magique…
+- **Événements** (agenda dans l'appli ⛅) : marché du samedi (produits frais = vidéo cuisine gratuite et meilleure), concerts sur la Grande Place (spots qui changent de couleur, +3 inspiration), fête foraine l'été (grande roue et carrousel qui tournent, stand de tir, barbe à papa). Chacun est aussi un lieu de tournage.
+- **3 nouveaux quartiers** : centre-ville (niveau 2), plage (niveau 3 : baignade, bronzette, beach-volley, surf), villas (niveau 5). Des barrières tombent quand tu montes de niveau. **Bus** à 2 € entre les arrêts.
+- **Boutiques du centre-ville** : supérette, coiffeur (coupe = +0,25 étoile 2 jours), vêtements (6 tenues qui changent ton perso), refuge, salle de sport (abonnement), garage, banque (livret à 1 % par nuit).
+- **Véhicules** : vélo, trottinette, scooter, voiture. Touche V ou appli 🛵.
+- **Faim et hygiène** : elles baissent avec le temps. Ventre vide = fatigue et malus en vidéo ; mauvaise hygiène = malus et les fans refusent le selfie. Douche dans la salle de bain, frigo, sac (appli 🎒).
+- **Petits boulots en mini-jeux** : caissier chez Marco (rendre la monnaie), serveur au café (retenir les commandes), livreur (3 vraies livraisons à travers la ville avec flèche et chrono). Chaque boulot monte de niveau et paie mieux.
+- **Animal de compagnie** (refuge) : il te suit partout, se caresse, se nourrit, et s'il est heureux il apparaît dans tes vidéos (+0,25 étoile).
+- **Le soir, la ville change** : musicien de rue devant le café, camion à croques de minuit, ados au parc ; le jour, enfants à l'aire de jeux, jardinier, vendeur de ballons.
+- **Téléphone** : appli Carte, Banque (relevé de compte et niveaux des boulots), Garage, Animal, Sac, Météo.
+
 ## Aperçu 3D sans Studio
 
 Le dossier `outils/apercu` construit l'appart avec le vrai code et en fait des images (voir son `LISEZMOI.md`).
@@ -108,7 +121,5 @@ Pour revoir l'intro avec une partie déjà sauvegardée, il faut supprimer la sa
 
 ## Prochains lots (voir la présentation)
 
-2. Mini-jeux de montage et de miniature, tendances du jour.
-3. Mode déco libre, faim et inspiration, petits boulots en mini-jeux.
-4. Live avec chat, dons, sponsors.
-5. Ville complète, créateurs PNJ, classement, collabs, événements.
+4. L'appart et la progression : déco libre, thèmes de setup, pièces à débloquer, déménagements jusqu'à la villa, matériel qui s'use, compétences, garde-robe, trophées, manager, mode vitrine.
+5. Business et fun : sponsors, marque de merch, événements surprises, histoire en quêtes, succès, récompense du jour, mode photo, cérémonie, défis de la semaine, fin cachée.

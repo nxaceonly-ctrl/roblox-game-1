@@ -109,6 +109,8 @@ local function haie(parent: Instance, a: Vector3, b: Vector3)
 		Parent = parent,
 	})
 end
+Quartiers.Arbre = arbre
+Quartiers.Haie = haie
 
 local function lampadaire(parent: Instance, base: CFrame)
 	local m = Outils.Modele("Lampadaire", parent)

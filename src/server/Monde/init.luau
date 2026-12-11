@@ -16,6 +16,7 @@ local Appart = require(script.Appart)
 local Magasin = require(script.Magasin)
 local Pnj = require(script.Pnj)
 local Quartiers = require(script.Quartiers)
+local Districts = require(script.Districts)
 local Createurs = require(ReplicatedStorage.Shared.Createurs)
 
 local reperesMonde: Quartiers.Reperes? = nil
@@ -253,6 +254,30 @@ function Monde.Construire(actionsDuJeu: Actions)
 	reperesMonde = reperes
 	Quartiers.Point(racine, Lieux.A(9.6, 4, 2.85), "frigo", "Manger un morceau", "Frigo", 0.4, 7)
 	Quartiers.Point(racine, Lieux.A(10.6, 4, 11.4), "cuisine", "Tourner une vidéo cuisine", "Ta cuisine", 0.4, 7)
+	Quartiers.Point(racine, Lieux.A(20.6, 4, 7.2), "douche", "Prendre une douche", "Salle de bain", 0.5, 6)
+
+	-- les nouveaux quartiers (centre-ville, plage et fête foraine, villas)
+	Districts.Construire(racine)
+	-- petits boulots du café : serveur (derrière le comptoir) et livreur (devant la vitrine)
+	local TT = Lieux.HauteurTrottoir
+	Quartiers.Point(
+		racine,
+		Vector3.new(47, TT + 3.5, -38),
+		"boulot_serveur",
+		"Servir au café (2 h)",
+		"Boulot : serveur",
+		0.5,
+		7
+	)
+	Quartiers.Point(
+		racine,
+		Vector3.new(44, TT + 2.5, -15),
+		"boulot_livreur",
+		"Faire des livraisons",
+		"Boulot : livreur",
+		0.5,
+		8
+	)
 
 	-- point du meet-up de fans, devant la fontaine
 	Quartiers.Point(

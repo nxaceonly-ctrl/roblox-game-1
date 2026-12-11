@@ -29,6 +29,8 @@ MiniJeux.Noms = {
 	esquive = "Esquive le lag",
 	rythme = "Rythme",
 	timing = "Le bon moment",
+	caisse = "Rends la monnaie",
+	commandes = "Retiens la commande",
 }
 
 -- ---------------------------------------------------------------- outils
@@ -563,6 +565,185 @@ local function timing(ctx: Contexte): number
 	return math.clamp(reussis / math.max(3, essais), 0, 1)
 end
 
+-- ---------------------------------------------------------------- 8. caisse (boulot de caissier)
+
+local function texteEuros(centimes: number): string
+	local e = centimes // 100
+	local c = centimes % 100
+	return if c == 0 then `{e} €` else string.format("%d,%02d €", e, c)
+end
+
+local function caisse(ctx: Contexte): number
+	ctx.Aide("Le client paie : rends la monnaie exacte avec les pièces, puis « Rendre » !")
+	local ticket = Instance.new("TextLabel")
+	ticket.Size = UDim2.fromScale(0.8, 0.2)
+	ticket.Position = UDim2.fromScale(0.5, 0.16)
+	ticket.AnchorPoint = Vector2.new(0.5, 0.5)
+	ticket.BackgroundColor3 = Color3.fromRGB(245, 242, 230)
+	ticket.TextColor3 = Color3.fromRGB(30, 30, 30)
+	ticket.Font = Enum.Font.Code
+	ticket.TextScaled = true
+	ticket.ZIndex = 33
+	ticket.Parent = ctx.Zone
+	Interface.Coins(ticket, 10)
+	local rendu = Instance.new("TextLabel")
+	rendu.Size = UDim2.fromScale(0.6, 0.1)
+	rendu.Position = UDim2.fromScale(0.5, 0.34)
+	rendu.AnchorPoint = Vector2.new(0.5, 0.5)
+	rendu.BackgroundTransparency = 1
+	rendu.TextColor3 = C.Or
+	rendu.Font = Enum.Font.GothamBlack
+	rendu.TextScaled = true
+	rendu.ZIndex = 33
+	rendu.Parent = ctx.Zone
+
+	local pieces = { 500, 200, 100, 50, 20, 10 }
+	local du, donne, mis = 0, 0, 0
+	local servis, rates = 0, 0
+	local function client()
+		-- prix rond au dixième, le client tend un billet au-dessus
+		local niveau = if ctx.Facilite > 0.5 then 1 else 0
+		du = math.random(10, 95 - niveau * 30) * 10
+		donne = if du < 500 then 500 elseif du < 1000 then 1000 else 2000
+		mis = 0
+		ticket.Text = `TOTAL : {texteEuros(du)}\nLe client donne {texteEuros(donne)}`
+		rendu.Text = "Rendu : 0 €"
+		pop(ticket)
+	end
+	for i, v in pieces do
+		local col = (i - 1) % 3
+		local lig = (i - 1) // 3
+		local b = bouton(
+			ctx.Zone,
+			"+" .. texteEuros(v),
+			if v >= 100 then C.Or else C.Turquoise,
+			UDim2.fromScale(0.22, 0.14),
+			UDim2.fromScale(0.27 + col * 0.23, 0.52 + lig * 0.17)
+		)
+		b.Activated:Connect(function()
+			mis += v
+			rendu.Text = `Rendu : {texteEuros(mis)}`
+		end)
+	end
+	local effacer = bouton(ctx.Zone, "Effacer", C.Rouge, UDim2.fromScale(0.3, 0.11), UDim2.fromScale(0.3, 0.89))
+	effacer.Activated:Connect(function()
+		mis = 0
+		rendu.Text = "Rendu : 0 €"
+	end)
+	local valider =
+		bouton(ctx.Zone, "Rendre ✔", C.Turquoise, UDim2.fromScale(0.36, 0.11), UDim2.fromScale(0.68, 0.89))
+	valider.Activated:Connect(function()
+		if mis == donne - du then
+			servis += 1
+			ctx.Compteur(`Clients servis : {servis}  (erreurs : {rates})`)
+		else
+			rates += 1
+			ctx.Compteur(`Erreur de caisse ! Il fallait {texteEuros(donne - du)}  (servis : {servis})`)
+		end
+		client()
+	end)
+	ctx.Compteur("Clients servis : 0")
+	client()
+	boucle(ctx, function() end)
+	return math.clamp((servis - rates * 0.5) / 3, 0, 1)
+end
+
+-- ---------------------------------------------------------------- 9. commandes (boulot de serveur)
+
+local MENU_CAFE = { "☕", "🥐", "🍪", "🥤", "🍰", "🥪", "🧃", "🍩" }
+
+local function commandes(ctx: Contexte): number
+	ctx.Aide("Retiens la commande de la table, puis sers exactement ces plats !")
+	local bulle = Instance.new("TextLabel")
+	bulle.Size = UDim2.fromScale(0.8, 0.2)
+	bulle.Position = UDim2.fromScale(0.5, 0.16)
+	bulle.AnchorPoint = Vector2.new(0.5, 0.5)
+	bulle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	bulle.TextColor3 = Color3.fromRGB(30, 30, 30)
+	bulle.Font = Enum.Font.GothamBold
+	bulle.TextScaled = true
+	bulle.ZIndex = 33
+	bulle.Parent = ctx.Zone
+	Interface.Coins(bulle, 16)
+	local plateau = Instance.new("TextLabel")
+	plateau.Size = UDim2.fromScale(0.8, 0.1)
+	plateau.Position = UDim2.fromScale(0.5, 0.34)
+	plateau.AnchorPoint = Vector2.new(0.5, 0.5)
+	plateau.BackgroundTransparency = 1
+	plateau.TextColor3 = C.Texte
+	plateau.Font = Enum.Font.GothamBold
+	plateau.TextScaled = true
+	plateau.ZIndex = 33
+	plateau.Parent = ctx.Zone
+
+	local commande: { string } = {}
+	local servi: { string } = {}
+	local ecoute = false
+	local reussies, ratees = 0, 0
+	local table_ = 0
+	local function nouvelle()
+		ecoute = false
+		table_ += 1
+		commande = {}
+		servi = {}
+		local n = math.clamp(2 + reussies // 2, 2, 5)
+		for _ = 1, n do
+			table.insert(commande, MENU_CAFE[math.random(1, #MENU_CAFE)])
+		end
+		bulle.Text = `Table {table_} : {table.concat(commande, " ")}`
+		plateau.Text = "Plateau : "
+		pop(bulle)
+		task.delay(1.6 + n * 0.35 + ctx.Facilite, function()
+			bulle.Text = `Table {table_} : ❓ ({n} plats)`
+			ecoute = true
+		end)
+	end
+	for i, plat in MENU_CAFE do
+		local col = (i - 1) % 4
+		local lig = (i - 1) // 4
+		local b = bouton(
+			ctx.Zone,
+			plat,
+			C.Violet,
+			UDim2.fromScale(0.17, 0.14),
+			UDim2.fromScale(0.23 + col * 0.18, 0.52 + lig * 0.17)
+		)
+		b.TextSize = 30
+		b.Activated:Connect(function()
+			if not ecoute then
+				return
+			end
+			table.insert(servi, plat)
+			plateau.Text = "Plateau : " .. table.concat(servi, " ")
+			if #servi >= #commande then
+				-- on compare sans tenir compte de l'ordre
+				local reste = table.clone(commande)
+				local ok = true
+				for _, x in servi do
+					local k = table.find(reste, x)
+					if k then
+						table.remove(reste, k)
+					else
+						ok = false
+					end
+				end
+				if ok then
+					reussies += 1
+					ctx.Compteur(`Tables servies : {reussies}  (erreurs : {ratees})`)
+				else
+					ratees += 1
+					ctx.Compteur(`Mauvaise commande ! C'était {table.concat(commande, " ")}`)
+				end
+				nouvelle()
+			end
+		end)
+	end
+	ctx.Compteur("Tables servies : 0")
+	nouvelle()
+	boucle(ctx, function() end)
+	return math.clamp((reussies - ratees * 0.5) / 3, 0, 1)
+end
+
 local JEUX: { [string]: (Contexte) -> number } = {
 	bulles = bulles,
 	chat = chat,
@@ -571,6 +752,8 @@ local JEUX: { [string]: (Contexte) -> number } = {
 	esquive = esquive,
 	rythme = rythme,
 	timing = timing,
+	caisse = caisse,
+	commandes = commandes,
 }
 
 function MiniJeux.Jouer(id: string, ctx: Contexte): number

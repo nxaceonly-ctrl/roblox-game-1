@@ -10,10 +10,10 @@ export type Niveau = {
 
 local LISTE: { Niveau } = {
 	{ Numero = 1, Abonnes = 0, Titre = "Débutant", Debloque = "Shorts, petit boulot, magasin de base" },
-	{ Numero = 2, Abonnes = 50, Titre = "Curieux", Debloque = "Vidéos gaming, matériel gamme 2" },
-	{ Numero = 3, Abonnes = 250, Titre = "Prometteur", Debloque = "Plus de déco au magasin" },
+	{ Numero = 2, Abonnes = 50, Titre = "Curieux", Debloque = "Vidéos gaming, matériel gamme 2, le centre-ville" },
+	{ Numero = 3, Abonnes = 250, Titre = "Prometteur", Debloque = "Plus de déco, la plage et la fête foraine" },
 	{ Numero = 4, Abonnes = 1000, Titre = "Créateur", Debloque = "Matériel gamme 3" },
-	{ Numero = 5, Abonnes = 5000, Titre = "Confirmé", Debloque = "Caméra 4K et micro à bras" },
+	{ Numero = 5, Abonnes = 5000, Titre = "Confirmé", Debloque = "Caméra 4K, micro à bras, le quartier des villas" },
 	{ Numero = 6, Abonnes = 10000, Titre = "Reconnu", Debloque = "Déco premium" },
 	{ Numero = 7, Abonnes = 25000, Titre = "Influent", Debloque = "Matériel gamme 4" },
 	{ Numero = 8, Abonnes = 50000, Titre = "Célèbre", Debloque = "Station de montage" },

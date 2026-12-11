@@ -12,6 +12,8 @@ local Publication = require(script.Publication)
 local Telephone = require(script.Telephone)
 local Direct = require(script.Direct)
 local Ui = require(script.Ui)
+local Quartier = require(script.Quartier)
+require(script.AppsVille)
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Etat = Remotes:WaitForChild("Etat") :: RemoteEvent
@@ -31,11 +33,13 @@ local Dialogue = Remotes:WaitForChild("Dialogue") :: RemoteEvent
 Interface.Creer()
 Vie.Demarrer()
 Telephone.Demarrer()
+Quartier.Demarrer()
 
 local introLancee = false
 Etat.OnClientEvent:Connect(function(etat: Interface.EtatClient)
 	Interface.MettreAJour(etat)
 	Telephone.MettreAJour(etat)
+	Quartier.MettreAJour(etat)
 	if not etat.IntroVue and not introLancee then
 		introLancee = true
 		task.spawn(function()
@@ -128,7 +132,9 @@ Sommeil.OnClientEvent:Connect(function(avecLivraison: boolean, rapport)
 end)
 
 Scene.OnClientEvent:Connect(function(nom: string, donnees)
-	if nom == "Achat" then
+	if Quartier.Scene(nom, donnees) then
+		return
+	elseif nom == "Achat" then
 		Scenes.Achat(donnees)
 	elseif nom == "Travail" then
 		Scenes.Travail(donnees)
