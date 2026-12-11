@@ -16,6 +16,7 @@ local Appart = require(script.Appart)
 local Magasin = require(script.Magasin)
 local Pnj = require(script.Pnj)
 local Quartiers = require(script.Quartiers)
+local Createurs = require(ReplicatedStorage.Shared.Createurs)
 
 type Objet = Catalogue.Objet
 
@@ -23,7 +24,7 @@ export type Actions = {
 	Acheter: (joueur: Player, id: string) -> (),
 	Travailler: (joueur: Player) -> (),
 	Dormir: (joueur: Player) -> (),
-	Filmer: (joueur: Player, formatId: string) -> (),
+	Filmer: (joueur: Player, lieu: string) -> (),
 	OuvrirCarton: (joueur: Player, index: number) -> (),
 }
 
@@ -219,7 +220,7 @@ function Monde.Construire(actionsDuJeu: Actions)
 	ppLit.Triggered:Connect(actions.Dormir)
 
 	-- actions du coin setup : deux zones invisibles devant le bureau
-	local function zoneSetup(nom: string, pos: Vector3, texte: string, format: string)
+	local function zoneSetup(nom: string, pos: Vector3, texte: string, lieu: string)
 		local z = Outils.P({
 			Nom = nom,
 			Taille = V(2, 2, 2),
@@ -236,11 +237,10 @@ function Monde.Construire(actionsDuJeu: Actions)
 		pp.MaxActivationDistance = 7
 		pp.Parent = z
 		pp.Triggered:Connect(function(joueur)
-			actions.Filmer(joueur, format)
+			actions.Filmer(joueur, lieu)
 		end)
 	end
-	zoneSetup("ZoneShort", Lieux.B(-2.5, 4.5, 2.2), "Filmer un Short", "short")
-	zoneSetup("ZoneGaming", Lieux.B(2.5, 4.5, 2.2), "Filmer une vidéo gaming", "gaming")
+	zoneSetup("ZoneTournage", Lieux.B(0, 4.5, 2.2), "Tourner une vidéo", "bureau")
 
 	dossierObjets = Outils.Dossier("ObjetsDuJoueur", racine)
 	dossierCartons = Outils.Dossier("Cartons", racine)
@@ -249,6 +249,22 @@ function Monde.Construire(actionsDuJeu: Actions)
 	local points, reperes = Quartiers.Construire(racine)
 	Monde.Points = points
 	Quartiers.Point(racine, Lieux.A(9.6, 4, 2.85), "frigo", "Manger un morceau", "Frigo", 0.4, 7)
+	Quartiers.Point(racine, Lieux.A(10.6, 4, 11.4), "cuisine", "Tourner une vidéo cuisine", "Ta cuisine", 0.4, 7)
+
+	-- d'autres lieux de tournage en ville
+	local T = Lieux.HauteurTrottoir
+	local basket = reperes.Parc.Basket or CFrame.identity
+	local glacier = reperes.Parc.Glacier or CFrame.identity
+	local spots: { { any } } = {
+		{ "vlog_basket", (basket * CFrame.new(6, 2.5, 13)).Position, "Terrain de basket" },
+		{ "vlog_glacier", (glacier * CFrame.new(6, 2.5, 7)).Position, "Glacier du parc" },
+		{ "vlog_police", Vector3.new(96, T + 2.5, 17), "Devant le commissariat" },
+		{ "vlog_lilas", Vector3.new(84, T + 2.5, -132), "Rue des Lilas" },
+		{ "vlog_magasin", Vector3.new(-8, T + 2.5, 17), "Vitrine d'Électro Comptoir" },
+	}
+	for _, s in spots do
+		Quartiers.Point(racine, s[2], s[1], "Tourner une vidéo", s[3], 0.5, 9)
+	end
 
 	Pnj.Installer(racine)
 	local dossierVoisins = Outils.Dossier("Voisins", racine)
@@ -343,6 +359,34 @@ function Monde.Construire(actionsDuJeu: Actions)
 			Lieu = reperes.Glycines,
 		},
 	}
+	-- les créateurs de la ville (on peut sympathiser et tourner des collabs)
+	local fontaine = reperes.Parc.Fontaine or CFrame.identity
+	local lieuxCreateurs: { [string]: CFrame } = {
+		nina = fontaine * CFrame.new(-15, 3, 6) * CFrame.Angles(0, math.rad(-60), 0),
+		momo = glacier * CFrame.new(-6, 3, 8) * CFrame.Angles(0, math.rad(150), 0),
+		lina = reperes.Arcade * CFrame.new(2.8, 3, 3.6) * CFrame.Angles(0, math.rad(200), 0),
+		zoe = (reperes.Parc.AireDeJeux or CFrame.identity) * CFrame.new(16, 3, 16) * CFrame.Angles(0, math.rad(45), 0),
+		prof = CFrame.new(-16, T + 3, 17.5),
+		max = CFrame.new(-44, T, -86) * CFrame.Angles(0, math.rad(-90), 0) * CFrame.new(9, 3, 7),
+	}
+	for _, c in Createurs.Liste do
+		table.insert(voisins, {
+			Id = c.Id,
+			Nom = c.Nom,
+			Etiquette = `{c.Nom} · 🎥 {c.Chaine}`,
+			Activite = "createur_" .. c.Id,
+			Look = {
+				Peau = c.Peau,
+				Haut = c.Haut,
+				Bas = c.Bas,
+				Cheveux = c.Cheveux,
+				CheveuxLongs = c.CheveuxLongs,
+				Casquette = c.Casquette,
+				Lunettes = c.Lunettes,
+			},
+			Lieu = lieuxCreateurs[c.Id] or CFrame.new(0, -50, 0),
+		})
+	end
 	Monde.Voisins = {} :: { [string]: Model }
 	for _, v in voisins do
 		task.spawn(function()

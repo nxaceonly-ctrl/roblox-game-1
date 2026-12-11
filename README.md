@@ -41,6 +41,21 @@ La vision complète est dans la présentation `zero-abonne-concept.pptx` (dossie
 - **Défis du jour** (3 par jour, avec récompense), **ampoules d'idées** cachées en ville (+ inspiration = meilleures vidéos), **forme** (sport = plus d'énergie max), café, croque, glace, frigo, arcade.
 - **L'appart arrangé** : les portes de la chambre et de la salle de bain s'ouvrent vers l'intérieur et ne bloquent plus le passage, meubles déplacés pour libérer les passages.
 
+## Lot 1 (v0.5) : la création de A à Z
+
+- **Menu de tournage** selon le lieu (bureau, cuisine, 10 lieux en ville) : format, série, sujet du jour, collab, drone.
+- **9 formats** : Short, Vlog, Cuisine, Unboxing, Gaming, Réaction, Tuto (vues durables), ASMR (ça repose), Défi 24 h (2 manches, 6 h).
+- **Montage** : couper les mauvaises prises, choisir l'accroche, la musique, garder ou non le bêtisier.
+- **Miniature** à composer (fond, expression, texte, accessoire, couleur) avec taux de clic en direct.
+- **Titre** honnête, accrocheur ou putaclic : vues, abonnés, pouces rouges et confiance du public.
+- **Tendances du jour** (formats en hausse ou en baisse, sujet du jour) dans le téléphone.
+- **6 créateurs PNJ** en ville : amitié, service à rendre, puis collab (leur public découvre ta chaîne).
+- **Lieux de tournage** : nouveau décor, lieu idéal, heure dorée, décor trop vu.
+- **Drone** (2 modèles au magasin) : plan aérien en cinématique, fond « vue du ciel », bonus d'étoiles.
+- **Séries** : les fans reviennent à chaque épisode, s'impatientent après 3 jours, épisode final.
+- **Vidéo ratée virale** : une vidéo ratée peut devenir un mème (vues ×7).
+- **Téléphone** (touche P) : Tendances, Mes vidéos, Créateurs, Séries, Repérages.
+
 ## Aperçu 3D sans Studio
 
 Le dossier `outils/apercu` construit l'appart avec le vrai code et en fait des images (voir son `LISEZMOI.md`).

@@ -18,7 +18,8 @@ export type Contexte = {
 	EnergieMax: (p: Partie) -> number,
 	Notifier: (joueur: Player, texte: string, genre: string?) -> (),
 	EnvoyerEtat: (joueur: Player) -> (),
-	Filmer: (joueur: Player, formatId: string, lieu: string?) -> (),
+	Menu: (joueur: Player, lieu: string) -> (),
+	Parler: (joueur: Player, p: Partie, id: string) -> (),
 	MiniJeu: (joueur: Player, titre: string, jeu: string, facilite: number) -> number,
 	Dialogue: (joueur: Player, nom: string, texte: string) -> (),
 	Geste: (idVoisin: string, animation: string) -> (),
@@ -44,6 +45,10 @@ local DEFIS: { Defi } = {
 	{ Id = "travail", Texte = "Travailler au magasin", Cle = "travail", Objectif = 1 },
 	{ Id = "etoiles4", Texte = "Faire une vidéo 4 étoiles ou plus", Cle = "etoiles4", Objectif = 1 },
 	{ Id = "glace", Texte = "Manger une glace au parc", Cle = "glace", Objectif = 1 },
+	{ Id = "createur", Texte = "Parler à un créateur de la ville", Cle = "createurs", Objectif = 1 },
+	{ Id = "tendance", Texte = "Publier une vidéo d'un format en tendance", Cle = "tendance", Objectif = 1 },
+	{ Id = "serie", Texte = "Publier un épisode de série", Cle = "serie", Objectif = 1 },
+	{ Id = "miniature", Texte = "Faire une miniature à 8 % de clics", Cle = "miniature8", Objectif = 1 },
 }
 local DEFIS_PAR_ID: { [string]: Defi } = {}
 for _, d in DEFIS do
@@ -528,8 +533,13 @@ function Activites.Declencher(joueur: Player, id: string)
 		return
 	end
 
-	if id:sub(1, 5) == "vlog_" then
-		ctx.Filmer(joueur, "vlog", id)
+	if id:sub(1, 5) == "vlog_" or id == "cuisine" then
+		ctx.Menu(joueur, id)
+		return
+	end
+
+	if id:sub(1, 9) == "createur_" then
+		ctx.Parler(joueur, p, id:sub(10))
 		return
 	end
 
@@ -603,6 +613,9 @@ function Activites.Declencher(joueur: Player, id: string)
 			return
 		end
 		Activites.Compter(joueur, p, "arcade")
+		if score >= 0.7 then
+			p.Exploits.arcade70 = true
+		end
 		if score >= 0.6 and premiereFois(p, "arcade_idee") then
 			p.Inspiration = math.min(6, p.Inspiration + 1)
 			ctx.Notifier(

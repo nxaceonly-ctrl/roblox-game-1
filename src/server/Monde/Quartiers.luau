@@ -323,6 +323,8 @@ end
 
 -- ---------------------------------------------------------------- parc
 
+local repereArcade = CFrame.identity
+
 local function parc(parent: Instance, points: { BasePart }): { [string]: CFrame }
 	local d = Outils.Dossier("Parc", parent)
 	local x0, x1, z0, z1 = -200, -88, -200, -60
@@ -516,6 +518,7 @@ local function parc(parent: Instance, points: { BasePart }): { [string]: CFrame 
 	-- kiosque à glaces
 	local k = Outils.Modele("Glacier", d)
 	local kb = CFrame.new(-100, T, -178) * ry(-90)
+	reperes.Glacier = kb
 	Outils.L(kb, k, "Cabane", V(10, 8, 6), V(0, 4, -3), RGB(250, 240, 230), M.WoodPlanks)
 	for i = 0, 4 do
 		Outils.L(
@@ -739,6 +742,7 @@ local function cafe(parent: Instance, points: { BasePart }): CFrame
 	-- borne d'arcade dans le coin
 	local arcade = Outils.Modele("BorneArcade", d)
 	local ab = R * CFrame.new(10, 0, -8) * ry(-90)
+	repereArcade = ab
 	Outils.L(ab, arcade, "Caisson", V(3, 7, 2.6), V(0, 3.5, 0), RGB(40, 30, 90), M.SmoothPlastic)
 	local ecran = Outils.L(
 		ab,
@@ -909,6 +913,7 @@ export type Reperes = {
 	Agente: CFrame,
 	Maisons: { CFrame },
 	Parc: { [string]: CFrame },
+	Arcade: CFrame,
 	Glycines: CFrame,
 }
 
@@ -1040,6 +1045,7 @@ function Quartiers.Construire(parent: Instance): (Points, Reperes)
 		Agente = agente,
 		Maisons = maisons,
 		Parc = reperesParc,
+		Arcade = repereArcade,
 		Glycines = glycines * CFrame.new(-6, 3, 4) * ry(180),
 	}
 end

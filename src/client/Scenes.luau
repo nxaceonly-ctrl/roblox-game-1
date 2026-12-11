@@ -15,6 +15,10 @@ local Outils = require(ReplicatedStorage.Shared.Outils)
 local Interface = require(script.Parent.Interface)
 local Cinematique = require(script.Parent.Cinematique)
 local Tournage = require(script.Parent.Tournage)
+local Publication = require(script.Parent.Publication)
+local Ui = require(script.Parent.Ui)
+local Formats = require(ReplicatedStorage.Shared.Formats)
+local Createurs = require(ReplicatedStorage.Shared.Createurs)
 
 local joueur = Players.LocalPlayer
 local V = Vector3.new
@@ -207,53 +211,151 @@ end
 
 -- ---------------------------------------------------------------- tournage
 
-function Scenes.Tournage(formatId: string, facilite: number, jeu: string): number
-	if formatId == "vlog" then
-		-- vlog en ville : le joueur se filme au téléphone, caméra face à lui
-		local _, h, racine = perso()
-		Cinematique.Debut(false)
-		if racine and h then
-			local devant = racine.CFrame * CFrame.new(0.6, 1.6, -5.5)
-			Cinematique.Placer({ devant.Position, racine.Position + V(0, 1.6, 0) }, 55)
-			Anims.Jouer(h, "wave", false)
-		end
-		local score = Tournage.Jouer("Vlog en ville", jeu, facilite, true)
-		if racine then
-			local cote = racine.CFrame * CFrame.new(-7, 3, -4)
-			Cinematique.Bandes(true)
-			Cinematique.Mouvement(
-				{ cote.Position, racine.Position + V(0, 1.5, 0) },
-				{ (racine.CFrame * CFrame.new(7, 4, -5)).Position, racine.Position + V(0, 1.5, 0) },
-				2.6,
-				55,
-				50
-			)
-		end
-		Interface.Progression("Montage sur le téléphone", 1.4)
-		Interface.Progression("Mise en ligne", 1.0)
-		Cinematique.Fin()
-		return score
+-- Un créateur de la ville vient tourner avec toi : on copie son personnage à côté du joueur
+local function partenaire(id: string?, racine: BasePart?): Model?
+	local c = id and Createurs.Obtenir(id)
+	if not c or not racine then
+		return nil
 	end
-	task.wait(0.4) -- le temps de s'asseoir
-	Cinematique.Debut(false)
-	Cinematique.Placer(CAM.Webcam, 48)
-	Cinematique.Mise(3.4, 2)
-	local score = Tournage.Jouer(if formatId == "gaming" then "Vidéo gaming" else "Short", jeu, facilite, true)
+	local monde = workspace:FindFirstChild("Monde")
+	local dossier = monde and monde:FindFirstChild("Voisins", true)
+	local original = dossier and dossier:FindFirstChild(c.Nom)
+	if not original or not original:IsA("Model") then
+		return nil
+	end
+	local m = original:Clone()
+	for _, e in m:GetDescendants() do
+		if e:IsA("ProximityPrompt") or e:IsA("BillboardGui") then
+			e:Destroy()
+		end
+	end
+	m:PivotTo(racine.CFrame * CFrame.new(3.2, 0, 0.6) * CFrame.Angles(0, math.rad(-15), 0))
+	m.Parent = workspace
+	geste(m, "wave")
+	return m
+end
 
-	-- montage : vue par-dessus l'épaule, vers les écrans
-	Cinematique.Bandes(true)
-	Cinematique.Placer(CAM.Montage, 50)
-	Cinematique.Mouvement(
-		CAM.Montage,
-		{ CAM.Montage[1] + V(0, -0.6, 0) + (CAM.Montage[2] - CAM.Montage[1]).Unit * 1.5, CAM.Montage[2] },
-		2.8,
-		50,
-		44
+-- Plan au drone : il décolle de la main du joueur et tourne autour en montant
+local function planDrone(racine: BasePart, gamme: number)
+	local id = if gamme >= 2 then "drone_pro" else "drone_mini"
+	local drone = Objets.Construire(id)
+	for _, p in drone:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+			p.CanCollide = false
+			if p.Name == "Socle" or p.Name == "H" or p.Name == "H2" then
+				p.Transparency = 1
+			end
+		end
+	end
+	drone.Parent = workspace
+	local centre = racine.Position
+	local depart = os.clock()
+	local connexion = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - depart
+		local h = math.min(14, 2 + t * 5)
+		local a = t * 0.8
+		drone:PivotTo(CFrame.new(centre + V(math.cos(a) * 6, h, math.sin(a) * 6)) * CFrame.Angles(0, -a, 0))
+		for _, p in drone:GetDescendants() do
+			if p.Name == "Helice" and p:IsA("BasePart") then
+				p.CFrame *= CFrame.Angles(0, 0.9, 0)
+			end
+		end
+	end)
+	local etiquette = Ui.Texte(
+		Interface.Ecran(),
+		"🚁 DRONE · 4K · ● REC",
+		UDim2.fromOffset(400, 30),
+		UDim2.fromOffset(40, 40),
+		20,
+		Color3.new(1, 1, 1),
+		true
 	)
-	Interface.Progression("Montage", 1.6)
+	etiquette.ZIndex = 45
+	Cinematique.Bandes(true)
+	Cinematique.Suivre(5.5, function(t)
+		local a = t * 0.45
+		local r = 14 + t * 10
+		local pos = centre + V(math.cos(a) * r, 10 + t * 9, math.sin(a) * r)
+		return pos, centre + V(0, 1.5, 0)
+	end)
+	connexion:Disconnect()
+	drone:Destroy()
+	etiquette:Destroy()
+end
+
+export type DonneesTournage = {
+	Format: string,
+	Lieu: string,
+	Genre: string,
+	Facilite: number,
+	Jeux: { string },
+	Titres: { [string]: string },
+	Drone: number,
+	Collab: string?,
+	Ordinateur: number,
+}
+
+function Scenes.Tournage(d: DonneesTournage): any
+	local format = Formats.Obtenir(d.Format)
+	local nomFormat = if format then format.Nom else "Vidéo"
+	local _, h, racine = perso()
+	if d.Genre == "bureau" then
+		task.wait(0.4) -- le temps de s'asseoir
+	end
+	Cinematique.Debut(false)
+	local ami = partenaire(d.Collab, racine)
+	if d.Genre == "bureau" then
+		Cinematique.Placer(CAM.Webcam, 48)
+		Cinematique.Mise(3.4, 2)
+	elseif racine and h then
+		-- dehors ou en cuisine : le joueur se filme face caméra
+		local devant = racine.CFrame * CFrame.new(if ami then 1.8 else 0.6, 1.6, -6.5)
+		Cinematique.Placer({ devant.Position, racine.Position + V(if ami then 1.5 else 0, 1.6, 0) }, 55)
+		Anims.Jouer(h, "wave", false)
+	end
+
+	-- le tournage : une ou plusieurs manches de mini-jeux
+	local total = 0
+	for i, jeu in d.Jeux do
+		local titre = if #d.Jeux > 1 then `{nomFormat} · manche {i}/{#d.Jeux}` else nomFormat
+		total += Tournage.Jouer(titre, jeu, d.Facilite, true)
+	end
+	local score = total / math.max(1, #d.Jeux)
+
+	if d.Drone > 0 and racine then
+		planDrone(racine, d.Drone)
+	end
+	if ami then
+		geste(ami, "cheer")
+	end
+
+	-- montage : par-dessus l'épaule au bureau, sur le téléphone ailleurs
+	Cinematique.Bandes(false)
+	if d.Genre == "bureau" then
+		Cinematique.Placer(CAM.Montage, 50)
+	elseif racine then
+		Cinematique.Placer(
+			{ (racine.CFrame * CFrame.new(1.5, 2.6, 2.5)).Position, racine.Position + V(0, 1.2, -1) },
+			50
+		)
+	end
+	local montage, musique, betisier = Publication.Montage(d.Format, score, d.Ordinateur)
+	local miniature = Publication.Miniature(d.Format, d.Drone > 0)
+	local ton = Publication.Titre(d.Titres)
 	Interface.Progression("Mise en ligne", 1.2)
+	if ami then
+		ami:Destroy()
+	end
 	Cinematique.Fin()
-	return score
+	return {
+		Score = score,
+		Montage = montage,
+		Musique = musique,
+		Betisier = betisier,
+		Miniature = miniature,
+		Ton = ton,
+	}
 end
 
 -- ---------------------------------------------------------------- magasin

@@ -8,6 +8,8 @@ local Scenes = require(script.Scenes)
 local Vie = require(script.Vie)
 local Tournage = require(script.Tournage)
 local Cinematique = require(script.Cinematique)
+local Publication = require(script.Publication)
+local Telephone = require(script.Telephone)
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Etat = Remotes:WaitForChild("Etat") :: RemoteEvent
@@ -16,6 +18,7 @@ local Sommeil = Remotes:WaitForChild("Sommeil") :: RemoteEvent
 local Reveil = Remotes:WaitForChild("Reveil") :: RemoteEvent
 local Scene = Remotes:WaitForChild("Scene") :: RemoteEvent
 local DebutTournage = Remotes:WaitForChild("DebutTournage") :: RemoteEvent
+local MenuTournage = Remotes:WaitForChild("MenuTournage") :: RemoteEvent
 local FinTournage = Remotes:WaitForChild("FinTournage") :: RemoteEvent
 local IntroFinie = Remotes:WaitForChild("IntroFinie") :: RemoteEvent
 local MiniJeu = Remotes:WaitForChild("MiniJeu") :: RemoteEvent
@@ -23,10 +26,12 @@ local Dialogue = Remotes:WaitForChild("Dialogue") :: RemoteEvent
 
 Interface.Creer()
 Vie.Demarrer()
+Telephone.Demarrer()
 
 local introLancee = false
 Etat.OnClientEvent:Connect(function(etat: Interface.EtatClient)
 	Interface.MettreAJour(etat)
+	Telephone.MettreAJour(etat)
 	if not etat.IntroVue and not introLancee then
 		introLancee = true
 		task.spawn(function()
@@ -40,9 +45,25 @@ Notif.OnClientEvent:Connect(function(message: string, genre: string)
 	Interface.Notifier(message, genre)
 end)
 
-DebutTournage.OnClientEvent:Connect(function(formatId: string, facilite: number, jeu: string)
-	local score = Scenes.Tournage(formatId, facilite, jeu or "bulles")
-	FinTournage:FireServer(score)
+-- menu de tournage : on choisit le format, la série, le sujet du jour, la collab, le drone
+local menuOuvert = false
+MenuTournage.OnClientEvent:Connect(function(donnees)
+	if menuOuvert then
+		return
+	end
+	menuOuvert = true
+	Telephone.Ouvrir(false)
+	local choix = Publication.Menu(donnees)
+	menuOuvert = false
+	if choix then
+		MenuTournage:FireServer(choix)
+	end
+end)
+
+-- tournage, montage, miniature et titre, puis on envoie tout au serveur
+DebutTournage.OnClientEvent:Connect(function(donnees)
+	local resultat = Scenes.Tournage(donnees)
+	FinTournage:FireServer(resultat)
 end)
 
 -- mini-jeu d'une activité (basket, borne d'arcade)
@@ -77,6 +98,8 @@ Scene.OnClientEvent:Connect(function(nom: string, donnees)
 		Scenes.Travail(donnees)
 	elseif nom == "Deballage" then
 		Scenes.Deballage(donnees)
+	elseif nom == "Publication" then
+		Publication.Fiche(donnees)
 	end
 end)
 

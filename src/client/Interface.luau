@@ -26,7 +26,8 @@ export type EtatClient = {
 	Tuto: number,
 	IntroVue: boolean,
 	NombreVideos: number,
-	Videos: { { Titre: string, Etoiles: number, Vues: number, Buzz: boolean } },
+	Videos: { any },
+	Studio: any?,
 	Ville: {
 		Defis: { { Texte: string, Fait: boolean } },
 		Inspiration: number,
@@ -453,7 +454,7 @@ end
 
 -- Cache ou montre l'interface de jeu (pendant les cinématiques)
 function Interface.Visible(visible: boolean)
-	for _, nom in { "Infos", "Objectif", "Defis" } do
+	for _, nom in { "Infos", "Objectif", "Defis", "BoutonTel" } do
 		local f = ecran:FindFirstChild(nom)
 		if f and f:IsA("GuiObject") then
 			f.Visible = visible
@@ -587,6 +588,14 @@ function Interface.Rapport(r: any)
 	ligne(`Jour {r.Jour} · Bonjour !`, 26, COULEURS.Texte).Font = Enum.Font.GothamBlack
 	if r.Buzz then
 		ligne(`🔥 Ta vidéo « {r.Buzz} » est en train de buzzer !`, 20, COULEURS.Rouge).Font = Enum.Font.GothamBold
+	end
+	if r.Fail then
+		ligne(
+			`😂 Ta vidéo ratée « {r.Fail} » est devenue un mème ! Tout le monde reprend ton bafouillage.`,
+			18,
+			COULEURS.Or
+		).Font =
+			Enum.Font.GothamBold
 	end
 	ligne(`Cette nuit : <b>{formatNombre(r.Vues)}</b> vues`, 18)
 	ligne(`<b>+{formatNombre(r.Abonnes)}</b> abonnés`, 18, COULEURS.Rouge)

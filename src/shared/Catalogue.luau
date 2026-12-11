@@ -8,7 +8,7 @@
 
 local Lieux = require(script.Parent.Lieux)
 
-export type Categorie = "Camera" | "Ordinateur" | "Micro" | "Lumiere" | "Ecran" | "Ambiance" | "Lit" | "Meuble"
+export type Categorie = "Camera" | "Ordinateur" | "Micro" | "Lumiere" | "Ecran" | "Ambiance" | "Lit" | "Drone" | "Meuble"
 
 export type Objet = {
 	Id: string,
@@ -287,6 +287,31 @@ local LISTE: { Objet } = {
 	),
 
 	-- Lit (tête du lit vers le mur du fond)
+	-- Drone : plans vus du ciel en vlog et en défi, fond « vue du ciel » pour les miniatures
+	o(
+		"drone_mini",
+		"Mini drone",
+		"Drone",
+		1,
+		420,
+		3,
+		"Appart",
+		V(-9, 0, -5),
+		0,
+		"Des plans aériens pour tes vlogs. +0,35 étoile dehors."
+	),
+	o(
+		"drone_pro",
+		"Drone pro 4K",
+		"Drone",
+		2,
+		1400,
+		5,
+		"Appart",
+		V(-9, 0, -5),
+		0,
+		"Stabilisé, 4K, suit son pilote. +0,6 étoile dehors."
+	),
 	o("matelas", "Vieux matelas", "Lit", 1, 0, 1, "Appart", V(15, 0, -12), 0, "Posé par terre.", DEPART),
 	o("lit_simple", "Lit simple", "Lit", 2, 120, 1, "Appart", V(15, 0, -12), 0, "Énergie max +15."),
 	o("grand_lit", "Grand lit", "Lit", 3, 600, 4, "Appart", V(15, 0, -12), 0, "Énergie max +30."),
@@ -392,7 +417,8 @@ for _, objet in LISTE do
 	PAR_ID[objet.Id] = objet
 end
 
-local CATEGORIES_A_GAMME: { Categorie } = { "Camera", "Ordinateur", "Micro", "Lumiere", "Ecran", "Ambiance", "Lit" }
+local CATEGORIES_A_GAMME: { Categorie } =
+	{ "Camera", "Ordinateur", "Micro", "Lumiere", "Ecran", "Ambiance", "Lit", "Drone" }
 
 local Catalogue = {}
 
@@ -407,6 +433,7 @@ Catalogue.NomsCategories = {
 	Ecran = "Écran",
 	Ambiance = "Ambiance",
 	Lit = "Lit",
+	Drone = "Drone",
 	Meuble = "Meuble",
 } :: { [string]: string }
 

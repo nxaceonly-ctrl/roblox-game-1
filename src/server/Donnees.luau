@@ -18,6 +18,34 @@ export type Video = {
 	Age: number, -- nombre de nuits déjà passées
 	VuesTotales: number,
 	Jour: number, -- jour de publication
+	-- ajouté au lot 1 (création)
+	Ton: string?,
+	CTR: number?,
+	Serie: string?,
+	Collab: string?,
+	Fail: boolean?,
+	MultAbo: number?,
+	Durable: boolean?,
+	Likes: number?,
+	Dislikes: number?,
+}
+
+export type Serie = {
+	Id: number,
+	Nom: string,
+	Format: string,
+	Episodes: number,
+	DernierJour: number,
+	Fideles: number, -- spectateurs qui reviennent à chaque épisode
+	Finie: boolean,
+}
+
+export type LienCreateur = {
+	Affinite: number,
+	Service: boolean,
+	Parle: number, -- dernier jour où on a parlé
+	Prochaine: number, -- jour de la prochaine collab possible
+	Collabs: number,
 }
 
 export type Commande = {
@@ -49,6 +77,17 @@ export type Partie = {
 	Journee: { [string]: boolean }, -- ce qui ne se fait qu'une fois par jour
 	IdeesJour: { number }, -- idées encore à ramasser aujourd'hui
 	Quetes: { [string]: number }, -- étape de chaque quête de voisin
+	-- ajouté au lot 1 : la création
+	Confiance: number, -- confiance du public (0 à 100) : les titres putaclic la font baisser
+	Series: { Serie },
+	ProchaineSerie: number,
+	Createurs: { [string]: LienCreateur },
+	Collab: { Id: string, Jour: number }, -- collab promise (Id vide : aucune)
+	LieuxFilmes: { [string]: number },
+	DernierLieu: string,
+	DernierDeballage: number, -- jour du dernier carton ouvert
+	Exploits: { [string]: boolean }, -- choses faites au moins une fois
+	Memes: number, -- vidéos ratées devenues virales
 }
 
 local Donnees = {}
@@ -77,6 +116,16 @@ function Donnees.Nouvelle(): Partie
 		Journee = {},
 		IdeesJour = {},
 		Quetes = {},
+		Confiance = 60,
+		Series = {},
+		ProchaineSerie = 1,
+		Createurs = {},
+		Collab = { Id = "", Jour = 0 },
+		LieuxFilmes = {},
+		DernierLieu = "",
+		DernierDeballage = 0,
+		Exploits = {},
+		Memes = 0,
 	}
 end
 

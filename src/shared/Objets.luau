@@ -717,6 +717,45 @@ C.aquarium = function(c)
 	lumiere(couvercle, "Spot", RGB(120, 200, 255), 8, 1.2, Enum.NormalId.Bottom, 90)
 end
 
+local function drone(c: Ctx, taille: number, coque: Color3, accent: Color3)
+	-- socle d'atterrissage
+	c.cyl("Socle", 0.08, 3.2 * taille, V(0, 0.04, 0), RGB(40, 40, 44), M.Rubber)
+	c.b("H", V(0.9 * taille, 0.09, 0.15 * taille), V(0, 0.09, 0), RGB(240, 240, 240), M.SmoothPlastic)
+	c.b("H2", V(0.15 * taille, 0.09, 0.9 * taille), V(0, 0.09, 0), RGB(240, 240, 240), M.SmoothPlastic)
+	local y = 0.5 * taille
+	c.b("Corps", V(0.9, 0.35, 1.3) * taille, V(0, y, 0), coque, M.SmoothPlastic)
+	c.b("Dessus", V(0.7, 0.12, 1.0) * taille, V(0, y + 0.22 * taille, 0), accent, M.SmoothPlastic)
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			local bout = V(sx * 0.95, y, sz * 0.95) * Vector3.new(taille, 1, taille)
+			local milieu = V(sx * 0.48 * taille, y, sz * 0.48 * taille)
+			c.b("Bras", V(0.12 * taille, 0.1 * taille, 1.35 * taille), milieu, coque, M.SmoothPlastic, ry(sx * sz * 45))
+			c.cyl("Moteur", 0.22 * taille, 0.22 * taille, bout + V(0, 0.08 * taille, 0), RGB(30, 30, 30), M.Metal)
+			local helice = c.b(
+				"Helice",
+				V(0.9 * taille, 0.02, 0.1 * taille),
+				bout + V(0, 0.22 * taille, 0),
+				RGB(25, 25, 25),
+				M.SmoothPlastic,
+				ry(sx * 30)
+			)
+			helice.Name = "Helice"
+			c.b("Pied", V(0.06, 0.3 * taille, 0.06), bout + V(0, -0.2 * taille, 0), RGB(30, 30, 30), M.Metal)
+		end
+	end
+	c.boule("Camera", 0.32 * taille, V(0, y - 0.25 * taille, -0.55 * taille), RGB(20, 20, 24), M.Glass)
+	local led = c.b("Led", V(0.1, 0.06, 0.06), V(0, y, 0.66 * taille), accent, M.Neon)
+	lumiere(led, "Point", accent, 4, 0.6)
+end
+
+C.drone_mini = function(c)
+	drone(c, 1, RGB(230, 230, 232), RGB(46, 211, 183))
+end
+
+C.drone_pro = function(c)
+	drone(c, 1.35, RGB(45, 45, 50), RGB(255, 140, 40))
+end
+
 -- ---------------------------------------------------------------- API
 
 local Objets = {}

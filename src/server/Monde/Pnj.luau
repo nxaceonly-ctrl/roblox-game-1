@@ -431,7 +431,16 @@ end
 
 -- ---------------------------------------------------------------- voisins
 
-export type Voisin = { Id: string, Nom: string, Look: Look, Lieu: CFrame, Assis: boolean?, Taille: number? }
+export type Voisin = {
+	Id: string,
+	Nom: string,
+	Look: Look,
+	Lieu: CFrame,
+	Assis: boolean?,
+	Taille: number?,
+	Activite: string?, -- par défaut « voisin_<Id> »
+	Etiquette: string?, -- texte au-dessus de la tête (par défaut le nom)
+}
 
 -- Un voisin immobile avec qui on peut parler (le serveur gère le dialogue et les quêtes)
 function Pnj.Voisin(parent: Instance, v: Voisin): Model?
@@ -450,14 +459,14 @@ function Pnj.Voisin(parent: Instance, v: Voisin): Model?
 	end
 	local tete = m:FindFirstChild("Head") :: BasePart?
 	if tete then
-		Outils.Etiquette(tete, v.Nom, V(0, 2, 0), 40)
+		Outils.Etiquette(tete, v.Etiquette or v.Nom, V(0, 2, 0), 40)
 		local pp = Instance.new("ProximityPrompt")
 		pp.ActionText = "Parler"
 		pp.ObjectText = v.Nom
 		pp.HoldDuration = 0
 		pp.RequiresLineOfSight = false
 		pp.MaxActivationDistance = 9
-		pp:SetAttribute("Activite", "voisin_" .. v.Id)
+		pp:SetAttribute("Activite", v.Activite or ("voisin_" .. v.Id))
 		pp.Parent = tete
 		CollectionService:AddTag(pp, "Activite")
 	end

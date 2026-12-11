@@ -13,23 +13,15 @@ local Lieux = require(ReplicatedStorage.Shared.Lieux)
 local Donnees = require(script.Parent.Donnees)
 local Monde = require(script.Parent.Monde)
 local Activites = require(script.Parent.Activites)
+local Studio = require(script.Parent.Studio)
 
 type Partie = Donnees.Partie
 type Session = {
 	Partie: Partie,
 	PeutSauver: boolean,
 	Occupe: boolean,
-	Tournage: { Format: string, Debut: number, Lieu: string? }?,
 	AttendReveil: BindableEvent?,
-	DernierJeu: string?,
 	MiniJeu: { Jeton: number, Fin: BindableEvent, Score: number }?,
-}
-
--- Les mini-jeux possibles pour chaque format (tirés au hasard, jamais deux fois le même de suite)
-local JEUX_PAR_FORMAT: { [string]: { string } } = {
-	short = { "bulles", "chat", "cadrage", "memoire" },
-	vlog = { "cadrage", "chat", "bulles" },
-	gaming = { "esquive", "rythme", "memoire" },
 }
 
 local Remotes = Instance.new("Folder")
@@ -47,6 +39,7 @@ local Reveil = remote("Reveil")
 local Scene = remote("Scene")
 local DebutTournage = remote("DebutTournage")
 local FinTournage = remote("FinTournage")
+local MenuTournage = remote("MenuTournage")
 local IntroFinie = remote("IntroFinie")
 local MiniJeu = remote("MiniJeu")
 local Dialogue = remote("Dialogue")
@@ -103,7 +96,20 @@ local function envoyerEtat(joueur: Player)
 	local videos = {}
 	for i = #p.Videos, math.max(1, #p.Videos - 4), -1 do
 		local v = p.Videos[i]
-		table.insert(videos, { Titre = v.Titre, Etoiles = v.Etoiles, Vues = v.VuesTotales, Buzz = v.Buzz })
+		table.insert(videos, {
+			Titre = v.Titre,
+			Etoiles = v.Etoiles,
+			Vues = v.VuesTotales,
+			Buzz = v.Buzz,
+			Format = v.Format,
+			Ton = v.Ton,
+			CTR = v.CTR,
+			Likes = v.Likes,
+			Dislikes = v.Dislikes,
+			Fail = v.Fail,
+			Serie = v.Serie,
+			Collab = v.Collab,
+		})
 	end
 	Etat:FireClient(joueur, {
 		Argent = p.Argent,
@@ -124,6 +130,7 @@ local function envoyerEtat(joueur: Player)
 		NombreVideos = p.NombreVideos,
 		Videos = videos,
 		Ville = Activites.EtatClient(p),
+		Studio = Studio.EtatClient(p),
 	})
 	if not session.Occupe then
 		Monde.ReglerHeure(p.Heure)
@@ -155,137 +162,6 @@ local function formatHeure(h: number): string
 	local heures = math.floor(h)
 	local minutes = math.floor((h - heures) * 60 + 0.5)
 	return string.format("%dh%02d", heures, minutes)
-end
-
--- ---------------------------------------------------------------- filmer
-
-local function filmer(joueur: Player, formatId: string, lieu: string?)
-	local session = sessions[joueur]
-	if not session or session.Occupe then
-		return
-	end
-	local p = session.Partie
-	local format = Formats.Obtenir(formatId)
-	if not format then
-		return
-	end
-	local niveau = Niveaux.Pour(p.Abonnes).Numero
-	if niveau < format.Niveau then
-		notifier(joueur, `Les vidéos « {format.Nom} » se débloquent au niveau {format.Niveau}.`, "erreur")
-		return
-	end
-	local gammeOrdi = Catalogue.MeilleureGamme(p.Possedes, "Ordinateur")
-	if format.BesoinOrdinateur and gammeOrdi < 1 then
-		notifier(joueur, "Il te faut un ordinateur pour ça. Le vieux portable est au magasin d'en face.", "erreur")
-		return
-	end
-	local heures = format.Heures + Formats.HeuresMontage(format, gammeOrdi)
-	if not depenser(joueur, p, heures, format.Energie) then
-		return
-	end
-
-	session.Occupe = true
-	session.Tournage = { Format = formatId, Debut = os.clock(), Lieu = lieu }
-	-- au bureau, le joueur s'assoit (le vlog se tourne debout, là où il est)
-	local perso = joueur.Character
-	local humanoide = perso and perso:FindFirstChildOfClass("Humanoid")
-	local siege = Monde.Siege()
-	if formatId ~= "vlog" and humanoide and siege and siege.Occupant ~= humanoide then
-		siege:Sit(humanoide)
-	end
-	-- Un bon micro et une bonne lumière rendent le mini-jeu plus facile
-	local g = gammes(p)
-	local facilite = math.clamp(((g.Micro or 0) + (g.Lumiere or 0) - 2) / 6, 0, 1)
-	-- un mini-jeu différent de la dernière fois
-	local jeux = table.clone(JEUX_PAR_FORMAT[formatId] or { "bulles" })
-	local k = table.find(jeux, session.DernierJeu or "")
-	if k and #jeux > 1 then
-		table.remove(jeux, k)
-	end
-	local jeu = jeux[math.random(1, #jeux)]
-	session.DernierJeu = jeu
-	DebutTournage:FireClient(joueur, formatId, facilite, jeu)
-end
-
-local function calculerEtoiles(p: Partie, formatId: string, score: number, bonus: number): number
-	local g = gammes(p)
-	local setup = ((g.Camera or 0) + (g.Micro or 0) + (g.Lumiere or 0) + (g.Ordinateur or 0)) / 16
-	local etoiles = 0.5 + 2.5 * score + 2 * setup + math.min(0.5, Catalogue.Style(p.Possedes) * 0.05) + bonus
-	if formatId == "vlog" then
-		etoiles += 0.25 -- la ville fait un beau décor, même avec un petit setup
-	end
-	if formatId == "gaming" then
-		etoiles += math.max(0, (g.Ecran or 1) - 1) * 0.15
-	end
-	etoiles = math.clamp(etoiles, 1, 5)
-	return math.floor(etoiles * 2 + 0.5) / 2
-end
-
-local function finTournage(joueur: Player, scoreRecu: unknown)
-	local session = sessions[joueur]
-	if not session or not session.Tournage then
-		return
-	end
-	local tournage = session.Tournage
-	session.Tournage = nil
-	session.Occupe = false
-
-	local p = session.Partie
-	local format = Formats.Obtenir(tournage.Format)
-	if not format then
-		return
-	end
-	-- Le client ne peut pas tricher sur la durée ni sur le score
-	local score = if type(scoreRecu) == "number" and scoreRecu == scoreRecu then math.clamp(scoreRecu, 0, 1) else 0
-	if os.clock() - tournage.Debut < Config.Tournage.DureeSecondes - 2 then
-		score = math.min(score, 0.2)
-	end
-
-	local gammeOrdi = Catalogue.MeilleureGamme(p.Possedes, "Ordinateur")
-	local heures = format.Heures + Formats.HeuresMontage(format, gammeOrdi)
-	p.Heure += heures
-	p.Energie = math.max(0, p.Energie - format.Energie)
-
-	local etoiles = calculerEtoiles(p, format.Id, score, Activites.ConsommerInspiration(p))
-	local buzz = false
-	if etoiles >= Config.Buzz.EtoilesMin then
-		local chance = (
-			Config.Buzz.ChanceDeBase + (etoiles - Config.Buzz.EtoilesMin) * 2 * Config.Buzz.ChanceParDemiEtoile
-		) * format.MultBuzz
-		buzz = math.random() < chance
-	end
-	local qualite = (etoiles / 3) ^ 1.6
-	local alea = Config.Vues.AleaMin + math.random() * (Config.Vues.AleaMax - Config.Vues.AleaMin)
-	local vues = (Config.Vues.Base + p.Abonnes * Config.Vues.ParAbonne) * qualite * format.MultVues * alea
-	if buzz then
-		vues *= Config.Buzz.Multiplicateur
-	end
-
-	local titre = format.Titres[math.random(1, #format.Titres)]
-	p.NombreVideos += 1
-	table.insert(p.Videos, {
-		Titre = titre,
-		Format = format.Id,
-		Etoiles = etoiles,
-		Buzz = buzz,
-		VuesJour1 = math.max(1, math.floor(vues)),
-		Age = 0,
-		VuesTotales = 0,
-		Jour = p.Jour,
-	})
-	if p.Tuto == 1 then
-		p.Tuto = 2
-	end
-	Activites.ApresVideo(joueur, p, format.Id, tournage.Lieu, etoiles)
-
-	notifier(
-		joueur,
-		`Vidéo publiée : « {titre} » ({etoiles} étoiles). Les vues arrivent pendant la nuit. Il est {formatHeure(
-			p.Heure
-		)}.`,
-		"video"
-	)
-	envoyerEtat(joueur)
 end
 
 -- ---------------------------------------------------------------- magasin
@@ -391,6 +267,7 @@ local function ouvrirCarton(joueur: Player, index: number)
 	if not table.find(p.Possedes, id) then
 		table.insert(p.Possedes, id)
 	end
+	p.DernierDeballage = p.Jour
 	if p.Tuto == 5 then
 		p.Tuto = 6
 	end
@@ -455,15 +332,18 @@ local function dormir(joueur: Player)
 	local gammeAmbiance = Catalogue.MeilleureGamme(p.Possedes, "Ambiance")
 	local buzz: string? = nil
 	local restantes = {}
+	local fail: string? = nil
 	for _, video in p.Videos do
-		local part = Config.Vues.Courbe[video.Age + 1] or 0
-		local vues = math.floor(video.VuesJour1 * part + 0.5)
+		local vues, abonnes = Studio.Nuit(p, video, gammeAmbiance)
 		local format = Formats.Obtenir(video.Format)
 		local multArgent = if format then format.MultArgent else 1
 		video.VuesTotales += vues
 		vuesNuit += vues
-		abonnesNuit += vues * Config.Vues.TauxAbonnement * (video.Etoiles / 3) * (1 + gammeAmbiance * 0.1)
+		abonnesNuit += abonnes
 		argentNuit += vues * Config.Vues.EurosParVue * multArgent
+		if video.Fail and video.Age == 0 then
+			fail = video.Titre
+		end
 		if video.Buzz and video.Age == 0 then
 			buzz = video.Titre
 		end
@@ -471,7 +351,8 @@ local function dormir(joueur: Player)
 			p.MeilleureVideo = video.VuesTotales
 		end
 		video.Age += 1
-		if video.Age < #Config.Vues.Courbe then
+		local duree = if video.Durable then #Studio.CourbeDurable else #Config.Vues.Courbe
+		if video.Age < duree then
 			table.insert(restantes, video)
 		end
 	end
@@ -486,6 +367,7 @@ local function dormir(joueur: Player)
 	p.Heure = Config.HeureReveil
 	p.Energie = energieMax(p)
 	Activites.Preparer(joueur, p)
+	Studio.Matin(joueur, p)
 
 	-- Livraisons du matin
 	local livres = 0
@@ -520,6 +402,7 @@ local function dormir(joueur: Player)
 		Argent = argentNuit,
 		Colis = livres,
 		Buzz = buzz,
+		Fail = fail,
 		NiveauAvant = niveauAvant,
 		NiveauApres = niveauApres.Numero,
 		TitreNiveau = niveauApres.Titre,
@@ -551,7 +434,7 @@ local function joueurArrive(joueur: Player)
 	if not joueur.Parent then
 		return
 	end
-	sessions[joueur] = { Partie = partie, PeutSauver = peutSauver, Occupe = false, Tournage = nil }
+	sessions[joueur] = { Partie = partie, PeutSauver = peutSauver, Occupe = false }
 	if partie.IntroVue then
 		local voiture = workspace:FindFirstChild("VoitureParents", true)
 		if voiture then
@@ -568,6 +451,7 @@ local function joueurArrive(joueur: Player)
 end
 
 local function joueurPart(joueur: Player)
+	Studio.Annuler(joueur)
 	sauvegarder(joueur)
 	sessions[joueur] = nil
 end
@@ -577,11 +461,53 @@ function Partie.Demarrer()
 		Acheter = acheter,
 		Travailler = travailler,
 		Dormir = dormir,
-		Filmer = filmer,
+		Filmer = Studio.Menu,
 		OuvrirCarton = ouvrirCarton,
 	})
 
-	FinTournage.OnServerEvent:Connect(finTournage)
+	-- la création de vidéos (menu, tournage, montage, miniature, titre, séries, collabs)
+	Studio.Initialiser({
+		Partie = function(joueur)
+			local s = sessions[joueur]
+			return s and s.Partie
+		end,
+		Occupe = function(joueur)
+			local s = sessions[joueur]
+			return s == nil or s.Occupe
+		end,
+		SetOccupe = function(joueur, occupe)
+			local s = sessions[joueur]
+			if s then
+				s.Occupe = occupe
+			end
+		end,
+		Depenser = depenser,
+		Notifier = notifier,
+		EnvoyerEtat = envoyerEtat,
+		Gammes = gammes,
+		EnergieMax = energieMax,
+		Asseoir = function(joueur)
+			local perso = joueur.Character
+			local humanoide = perso and perso:FindFirstChildOfClass("Humanoid")
+			local siege = Monde.Siege()
+			if humanoide and siege and siege.Occupant ~= humanoide then
+				siege:Sit(humanoide)
+			end
+		end,
+		ConsommerInspiration = Activites.ConsommerInspiration,
+		ApresVideo = Activites.ApresVideo,
+		Compter = Activites.Compter,
+		Dialogue = function(joueur, nom, texte)
+			Dialogue:FireClient(joueur, nom, texte)
+		end,
+		Geste = Monde.Geste,
+		Remotes = {
+			MenuTournage = MenuTournage,
+			DebutTournage = DebutTournage,
+			FinTournage = FinTournage,
+			Scene = Scene,
+		},
+	})
 
 	-- les activités de la ville (café, sport, voisins, idées…)
 	Activites.Initialiser({
@@ -607,7 +533,8 @@ function Partie.Demarrer()
 		EnergieMax = energieMax,
 		Notifier = notifier,
 		EnvoyerEtat = envoyerEtat,
-		Filmer = filmer,
+		Menu = Studio.Menu,
+		Parler = Studio.Parler,
 		MiniJeu = function(joueur, titre, jeu, facilite)
 			local s = sessions[joueur]
 			if not s then
