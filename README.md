@@ -1,4 +1,4 @@
-# Zéro Abonné (nom de travail)
+# Creator Life
 
 Un jeu Roblox **solo** : un jeune hérite de l'appartement de ses parents, monte son setup et part de zéro abonné pour devenir le créateur le plus suivi de la ville.
 
@@ -141,7 +141,7 @@ Le projet utilise [Rojo](https://rojo.space).
 1. Installer [Aftman](https://github.com/LPGhatguy/aftman), puis dans ce dossier : `aftman install`.
 2. Installer le plugin Rojo dans Roblox Studio.
 3. Lancer `rojo serve`, puis dans Studio : **Rojo > Connect**.
-4. Ou fabriquer directement une place : `rojo build -o zero-abonne.rbxlx`, puis l'ouvrir dans Studio.
+4. Ou fabriquer directement une place : `rojo build -o creator-life.rbxlx`, puis l'ouvrir dans Studio.
 
 Pour revoir l'intro avec une partie déjà sauvegardée, il faut supprimer la sauvegarde (ou changer `NomDataStore` dans `Config.luau`).
 

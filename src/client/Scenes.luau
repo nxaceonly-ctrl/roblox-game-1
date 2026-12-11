@@ -454,7 +454,7 @@ function Scenes.PhotoGroupe(_donnees: any)
 			end
 		end
 	end
-	sousTitre("Tout le monde dit « ZÉRO ABONNÉ » !", 2)
+	sousTitre("Tout le monde dit « CHEESE » !", 2)
 	task.wait(1.4)
 	flash()
 	Interface.Confettis()

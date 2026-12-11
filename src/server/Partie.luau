@@ -445,7 +445,7 @@ local function joueurArrive(joueur: Player)
 	-- Jeu solo : un seul joueur par serveur
 	if #Players:GetPlayers() > 1 then
 		joueur:Kick(
-			"Zéro Abonné est un jeu solo : un seul joueur par serveur. Relance le jeu pour avoir ta propre ville."
+			"Creator Life est un jeu solo : un seul joueur par serveur. Relance le jeu pour avoir ta propre ville."
 		)
 		return
 	end

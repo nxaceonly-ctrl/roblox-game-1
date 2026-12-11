@@ -500,7 +500,7 @@ local function generique(d: any)
 	fondu(f, true, 1.5)
 	task.wait(1.6)
 	local lignes: { { T: string, N: number, C: Color3 } } = {
-		{ T = "ZÉRO ABONNÉ", N = 54, C = C.Rouge },
+		{ T = "CREATOR LIFE", N = 54, C = C.Rouge },
 		{ T = "", N = 20, C = C.Texte },
 		{ T = `L'histoire de {d.Pseudo}`, N = 26, C = C.Texte },
 		{ T = "", N = 20, C = C.Texte },
@@ -722,7 +722,7 @@ local function carteProfil(parent: Instance, c: any): Frame
 	)
 	bas.ZIndex = 73
 	local tampon =
-		Ui.Texte(carte, "ZÉRO ABONNÉ", UDim2.fromOffset(160, 16), UDim2.new(1, -170, 1, -22), 11, C.Doux, true)
+		Ui.Texte(carte, "CREATOR LIFE", UDim2.fromOffset(160, 16), UDim2.new(1, -170, 1, -22), 11, C.Doux, true)
 	tampon.TextXAlignment = Enum.TextXAlignment.Right
 	tampon.ZIndex = 73
 	return carte

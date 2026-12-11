@@ -3,8 +3,8 @@
 -- Tous les chiffres d'équilibrage sont ici pour pouvoir les ajuster facilement.
 
 local Config = {
-	NomDuJeu = "Zéro Abonné",
-	Version = "0.9.1",
+	NomDuJeu = "Creator Life",
+	Version = "0.9.2",
 	-- Badges Roblox des succès : mets ici l'Id du badge créé sur le site (0 = pas de badge)
 	Badges = {} :: { [string]: number },
 
