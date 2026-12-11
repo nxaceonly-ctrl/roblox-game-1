@@ -465,7 +465,7 @@ end
 
 -- Cache ou montre l'interface de jeu (pendant les cinématiques)
 function Interface.Visible(visible: boolean)
-	for _, nom in { "Infos", "Objectif", "Defis", "BoutonTel" } do
+	for _, nom in { "Infos", "Objectif", "Defis", "BoutonTel", "Histoire" } do
 		local f = ecran:FindFirstChild(nom)
 		if f and f:IsA("GuiObject") then
 			f.Visible = visible
@@ -611,6 +611,9 @@ function Interface.Rapport(r: any)
 	ligne(`Cette nuit : <b>{formatNombre(r.Vues)}</b> vues`, 18)
 	ligne(`<b>+{formatNombre(r.Abonnes)}</b> abonnés`, 18, COULEURS.Rouge)
 	ligne(`<b>+{formatNombre(r.Argent)} €</b> de pub`, 18, COULEURS.Turquoise)
+	if r.Merch and r.Merch > 0 then
+		ligne(`<b>+{formatNombre(r.Merch)} €</b> de merch vendu`, 16, COULEURS.Turquoise)
+	end
 	if r.Salaires and r.Salaires > 0 then
 		ligne(`-{formatNombre(r.Salaires)} € de salaires (ton équipe)`, 15, COULEURS.Doux)
 	end

@@ -27,6 +27,7 @@ export type Contexte = {
 	Points: () -> any,
 	Ville: (joueur: Player, id: string) -> boolean,
 	Manger: (p: Partie, faim: number) -> (),
+	ApresCompter: ((joueur: Player, p: Partie, cle: string, n: number?) -> ())?,
 }
 
 local Activites = {}
@@ -97,6 +98,9 @@ end
 -- Ajoute n au compteur du jour et valide les défis atteints
 function Activites.Compter(joueur: Player, p: Partie, cle: string, n: number?)
 	p.Compteurs[cle] = (p.Compteurs[cle] or 0) + (n or 1)
+	if ctx.ApresCompter then
+		ctx.ApresCompter(joueur, p, cle, n)
+	end
 	local defis = p.Defis
 	for _, id in defis.Ids do
 		local d = DEFIS_PAR_ID[id]

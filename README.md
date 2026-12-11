@@ -92,6 +92,19 @@ La vision complète est dans la présentation `zero-abonne-concept.pptx` (dossie
 - **Équipe** (appli 👥) : Hugo l'assistant, Léa la monteuse (elle peut monter tes vidéos), Sam le manager (+15 % de pub, point du matin). Salaires payés chaque nuit.
 - **Mode vitrine** (solo) : note de la maison sur 100, carte vitrine à partager en capture, visite guidée de la maison, et un nouveau format **Room tour** qui rapporte selon la note.
 
+## Lot 5 (v0.9) : business et fun
+
+- **Sponsors** (appli 🤝) : 7 marques inventées (boisson, chips, manette, stockage en ligne, crème, voiture… et une appli de « placement miracle » louche). Offres par message le matin, négociation (+30 % ou l'offre s'en va), contrat avec délai, case « Placement » dans le menu de tournage. Le placement forcé dans le mauvais format ou une vidéo ratée paient moins ; un contrat raté fâche la marque 14 jours et baisse ta réputation auprès des autres.
+- **Merch** (appli 👕, niveau 3) : choisis le nom et la couleur de ta marque, commande du stock (remise sur les gros volumes), règle tes prix. Les ventes se font la nuit selon tes abonnés, la confiance et la **hype** (promo en vidéo, meet-ups). Trop cher = les fans râlent ; rupture de stock = la hype retombe. Présentoir avec tes t-shirts dans le loft.
+- **Événements surprises** au réveil : une star te repartage, panne d'Internet, journaliste, ta vidéo copiée, fuite d'eau, invitation à la télé (avec sa cinématique), colis d'un abonné. Chaque fois un vrai choix.
+- **Histoire en 7 chapitres** (appli 📖 + encart à l'écran) : des objectifs, des messages de tes parents et des récompenses, jusqu'à 10 millions.
+- **33 succès** (appli 🏆) avec une petite carte animée. On peut les relier à de vrais badges Roblox dans `Config.Badges`.
+- **Récompense du jour** : calendrier de 7 jours sur les vrais jours de connexion, cadeau exclusif le 7e jour.
+- **Mode photo** (touche K ou appli 📸) : caméra libre, 6 filtres, flou, poses, carte de profil à afficher, vraie capture Roblox quand c'est possible.
+- **Cérémonie des Pépites d'Or** tous les 28 jours sur la Grande Place : 3 catégories, nommés, enveloppe, tu montes sur scène si tu gagnes.
+- **Défis de la semaine** (appli 🗓) : 3 défis, +300 € chacun, et les 3 donnent un objet exclusif (thème Aurore, casquette dorée, ton nom en néon derrière toi, tapis rouge, statue).
+- **Fin cachée** à 10 millions d'abonnés : tes parents rentrent, retrouvailles sur la plage au coucher du soleil, générique. La partie continue ensuite.
+
 ## Aperçu 3D sans Studio
 
 Le dossier `outils/apercu` construit l'appart avec le vrai code et en fait des images (voir son `LISEZMOI.md`).
@@ -132,6 +145,6 @@ Le projet utilise [Rojo](https://rojo.space).
 
 Pour revoir l'intro avec une partie déjà sauvegardée, il faut supprimer la sauvegarde (ou changer `NomDataStore` dans `Config.luau`).
 
-## Prochains lots (voir la présentation)
+## Prochaine étape
 
-5. Business et fun : sponsors, marque de merch, événements surprises, histoire en quêtes, succès, récompense du jour, mode photo, cérémonie, défis de la semaine, fin cachée.
+L'intro animée ELYX Studio au lancement, et le vrai nom du jeu.

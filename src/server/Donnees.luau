@@ -152,6 +152,44 @@ export type Partie = {
 	Look: { Cle: string, Jours: number, Jour: number }, -- même tenue plusieurs jours de suite
 	RoomTour: { Jour: number, Note: number }, -- dernier room tour
 	Nouveautes: number, -- changements dans la maison depuis le dernier room tour
+	-- ajouté au lot 5 : business et fun
+	Sponsor: {
+		Offre: string, -- sponsor qui propose un contrat ("" : aucun)
+		OffreJusqua: number,
+		OffreMult: number, -- après négociation
+		Negocie: boolean,
+		Id: string, -- contrat en cours ("" : aucun)
+		Faites: number,
+		Fin: number,
+		ParVideo: number,
+		Prime: number,
+		Remplis: number,
+		Reputation: number, -- 0 à 5 : les marques se parlent entre elles
+		Faches: { [string]: number }, -- marque fâchée jusqu'au jour…
+		Gains: number,
+	},
+	Merch: {
+		Cree: boolean,
+		Nom: string,
+		Couleur: string,
+		Stock: { [string]: number },
+		Prix: { [string]: number },
+		Ventes: number,
+		Hype: number,
+		Gains: number,
+		Hier: number, -- ventes de la dernière nuit
+		HierArgent: number,
+		Ruptures: { string },
+	},
+	Surprise: { Dernier: number, Panne: number, Copie: boolean, Tele: number },
+	Chapitre: number, -- chapitre de l'histoire en cours (8 : fini)
+	Succes: { string },
+	Stats: { [string]: number }, -- compteurs pour toujours (buzz, achats, plage…)
+	Connexion: { Dernier: number, Serie: number, Total: number }, -- vraie journée (jour UTC)
+	Ceremonie: { Saison: number, Pepites: { string }, Nommes: number },
+	Hebdo: { Num: number, Ids: { string }, Compte: { [string]: number }, Faits: { string }, Bonus: boolean },
+	Exclusifs: { string },
+	Fin: { Etape: number, Vue: boolean }, -- la fin cachée (10 M)
 }
 
 local Donnees = {}
@@ -233,6 +271,43 @@ function Donnees.Nouvelle(): Partie
 		Look = { Cle = "", Jours = 0, Jour = 0 },
 		RoomTour = { Jour = 0, Note = 0 },
 		Nouveautes = 0,
+		Sponsor = {
+			Offre = "",
+			OffreJusqua = 0,
+			OffreMult = 1,
+			Negocie = false,
+			Id = "",
+			Faites = 0,
+			Fin = 0,
+			ParVideo = 0,
+			Prime = 0,
+			Remplis = 0,
+			Reputation = 3,
+			Faches = {},
+			Gains = 0,
+		},
+		Merch = {
+			Cree = false,
+			Nom = "",
+			Couleur = "noir",
+			Stock = {},
+			Prix = {},
+			Ventes = 0,
+			Hype = 1,
+			Gains = 0,
+			Hier = 0,
+			HierArgent = 0,
+			Ruptures = {},
+		},
+		Surprise = { Dernier = 0, Panne = 0, Copie = false, Tele = 0 },
+		Chapitre = 1,
+		Succes = {},
+		Stats = {},
+		Connexion = { Dernier = 0, Serie = 0, Total = 0 },
+		Ceremonie = { Saison = 0, Pepites = {}, Nommes = 0 },
+		Hebdo = { Num = 0, Ids = {}, Compte = {}, Faits = {}, Bonus = false },
+		Exclusifs = {},
+		Fin = { Etape = 0, Vue = false },
 	}
 end
 

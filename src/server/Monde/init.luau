@@ -144,6 +144,10 @@ function Monde.ReglerMaison(etat: EtatMaison)
 	Monde.AfficherAppart(dernierPossedes)
 end
 
+function Monde.AfficherExclusifs(ids: { string }, pseudo: string, marque: string?, couleur: string?)
+	Maisons.AfficherExclusifs(ids, pseudo, marque, couleur)
+end
+
 function Monde.Logement(): string
 	return maison.Logement
 end

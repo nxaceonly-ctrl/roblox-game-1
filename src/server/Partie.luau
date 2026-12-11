@@ -18,6 +18,7 @@ local Live = require(script.Parent.Live)
 local Fans = require(script.Parent.Fans)
 local VieVille = require(script.Parent.VieVille)
 local Progression = require(script.Parent.Progression)
+local Gloire = require(script.Parent.Gloire)
 local Maison = require(ReplicatedStorage.Shared.Maison)
 
 type Partie = Donnees.Partie
@@ -103,6 +104,7 @@ local function envoyerEtat(joueur: Player)
 	avancerTuto(p)
 	VieVille.Besoins(joueur, p)
 	VieVille.MettreAJourMonde(p)
+	Gloire.Verifier(joueur, p)
 	local niveau = Niveaux.Pour(p.Abonnes)
 	local videos = {}
 	for i = #p.Videos, math.max(1, #p.Videos - 4), -1 do
@@ -145,6 +147,7 @@ local function envoyerEtat(joueur: Player)
 		Communaute = Communaute.EtatClient(p, joueur.DisplayName),
 		Vie = VieVille.EtatClient(p),
 		Maison = Progression.EtatClient(p),
+		Carriere = Gloire.EtatClient(p),
 	})
 	if not session.Occupe then
 		Monde.ReglerHeure(p.Heure)
@@ -218,6 +221,7 @@ local function acheter(joueur: Player, id: string)
 	if p.Tuto == 3 then
 		p.Tuto = 4
 	end
+	Activites.Compter(joueur, p, "achats")
 	Monde.Vendeur("point")
 	Scene:FireClient(joueur, "Achat", { Nom = objet.Nom, Prix = prix })
 	envoyerEtat(joueur)
@@ -366,6 +370,7 @@ local function dormir(joueur: Player)
 	p.VuesTotales += vuesNuit
 	p.Argent += argentNuit
 	VieVille.Banque(p, "Revenus pub de la nuit", argentNuit)
+	local merchNuit = Gloire.Nuit(joueur, p)
 
 	p.Jour += 1
 	p.Heure = Config.HeureReveil
@@ -375,6 +380,7 @@ local function dormir(joueur: Player)
 	Activites.Preparer(joueur, p)
 	Studio.Matin(joueur, p)
 	Communaute.Matin(joueur, p, vuesNuit)
+	Gloire.Matin(joueur, p)
 
 	-- Livraisons du matin
 	local livres = 0
@@ -411,6 +417,7 @@ local function dormir(joueur: Player)
 		Buzz = buzz,
 		Fail = fail,
 		Salaires = salaires,
+		Merch = merchNuit,
 		PlanLit = { Progression.Lit(p) * Vector3.new(0, 11, 4.5), Progression.Lit(p) * Vector3.new(0, 1.5, 0) },
 		NiveauAvant = niveauAvant,
 		NiveauApres = niveauApres.Numero,
@@ -429,6 +436,7 @@ local function dormir(joueur: Player)
 	envoyerEtat(joueur)
 	task.delay(1.5, Communaute.ApresReveil, joueur, p)
 	task.delay(4, Progression.ApresReveil, joueur, p)
+	task.delay(9, Gloire.ApresReveil, joueur, p)
 end
 
 -- ---------------------------------------------------------------- joueurs
@@ -457,6 +465,7 @@ local function joueurArrive(joueur: Player)
 	Monde.AfficherCartons(partie.Cartons)
 	Activites.Preparer(joueur, partie)
 	Monde.Foule(if partie.MeetUp.Jour == partie.Jour and not partie.MeetUp.Fait then 12 else 0)
+	task.spawn(Gloire.Arrivee, joueur, partie)
 	if not peutSauver then
 		notifier(joueur, "Sauvegarde indisponible : ta partie ne sera pas gardée cette fois.", "erreur")
 	end
@@ -513,7 +522,9 @@ function Partie.Demarrer()
 			Communaute.ApresVideo(joueur, p)
 		end,
 		Live = Live.Lancer,
-		LiveRaison = Live.Raison,
+		LiveRaison = function(p)
+			return Gloire.Raison(p, "bureau") or Live.Raison(p)
+		end,
 		Compter = Activites.Compter,
 		Dialogue = function(joueur, nom, texte)
 			Dialogue:FireClient(joueur, nom, texte)
@@ -527,6 +538,12 @@ function Partie.Demarrer()
 			BonusCTR = Progression.BonusCTR,
 			Plans = Progression.Plans,
 			Placer = Progression.Placer,
+		},
+		Carriere = {
+			MenuInfo = Gloire.MenuInfo,
+			Raison = Gloire.Raison,
+			Bonus = Gloire.Bonus,
+			Video = Gloire.Video,
 		},
 		Remotes = {
 			MenuTournage = MenuTournage,
@@ -708,12 +725,44 @@ function Partie.Demarrer()
 			end
 		end,
 	})
+	Gloire.Initialiser({
+		Partie = partieDe,
+		Occupe = occupe,
+		SetOccupe = setOccupe,
+		Depenser = depenser,
+		Avancer = avancer,
+		EnergieMax = energieMax,
+		Notifier = notifier,
+		EnvoyerEtat = envoyerEtat,
+		Dialogue = dialogue,
+		Choix = choix,
+		Scene = scene,
+		Banque = VieVille.Banque,
+		Message = Communaute.Message,
+		Habiller = VieVille.Habiller,
+		A = Progression.A,
+		AfficherExclusifs = function(p, pseudo)
+			Monde.AfficherExclusifs(p.Exclusifs, pseudo, if p.Merch.Cree then p.Merch.Nom else nil, p.Merch.Couleur)
+		end,
+		Teleporter = function(joueur, cf)
+			local perso = joueur.Character
+			if perso then
+				local h = perso:FindFirstChildOfClass("Humanoid")
+				if h then
+					h.Sit = false
+				end
+				perso:PivotTo(cf)
+			end
+		end,
+	})
 	local ACTIONS_VILLE = { vehicule = true, manger = true, nourrir = true, jouer = true, caresser = true }
 	ActionTel.OnServerEvent:Connect(function(joueur, action, a, b)
 		if type(action) == "string" and ACTIONS_VILLE[action] then
 			VieVille.Action(joueur, action, a)
 		elseif type(action) == "string" and Progression.Actions[action] then
 			Progression.Action(joueur, action, a, b)
+		elseif type(action) == "string" and (Gloire.Actions :: any)[action] then
+			Gloire.Action(joueur, action, a, b)
 		else
 			Communaute.Action(joueur, action, a, b)
 		end
@@ -779,6 +828,7 @@ function Partie.Demarrer()
 			return VieVille.Declencher(joueur, id) or Progression.Declencher(joueur, id)
 		end,
 		Manger = VieVille.Manger,
+		ApresCompter = Gloire.Compter,
 	})
 	MiniJeu.OnServerEvent:Connect(function(joueur, jeton, score)
 		local s = sessions[joueur]

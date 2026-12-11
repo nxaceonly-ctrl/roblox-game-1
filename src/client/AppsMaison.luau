@@ -127,6 +127,7 @@ Telephone.App({
 					{
 						Texte = if possede
 							then "Mettre ce thème"
+							elseif t.Exclusif then "🎁 Défis de la semaine"
 							elseif e.Niveau < t.Niveau then `🔒 Niveau {t.Niveau}`
 							else `Acheter ({t.Prix} €)`,
 						Couleur = if possede or e.Niveau >= t.Niveau then C.Violet else C.Fond,

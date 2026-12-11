@@ -282,21 +282,22 @@ local function accessoires(perso: Model, portes: { string })
 	end
 	local cyl = CFrame.Angles(0, 0, math.rad(90))
 	for _, id in portes do
-		if id == "casquette" then
+		if id == "casquette" or id == "casquette_or" then
+			local orr = id == "casquette_or"
 			piece(
 				tete,
 				Vector3.new(0.5, 1.3, 1.3),
 				CFrame.new(0, h * 0.42, 0.05) * cyl,
-				Color3.fromRGB(220, 40, 60),
-				Enum.Material.Fabric,
+				if orr then Color3.fromRGB(245, 195, 60) else Color3.fromRGB(220, 40, 60),
+				if orr then Enum.Material.Foil else Enum.Material.Fabric,
 				Enum.PartType.Cylinder
 			)
 			piece(
 				tete,
 				Vector3.new(1.1, 0.08, 0.7),
 				CFrame.new(0, h * 0.3, -0.75),
-				Color3.fromRGB(200, 30, 50),
-				Enum.Material.Fabric
+				if orr then Color3.fromRGB(230, 175, 40) else Color3.fromRGB(200, 30, 50),
+				if orr then Enum.Material.Foil else Enum.Material.Fabric
 			)
 		elseif id == "bonnet" then
 			piece(

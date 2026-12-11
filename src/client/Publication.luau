@@ -26,6 +26,10 @@ export type DonneesMenu = {
 	Drone: number,
 	Inspiration: number,
 	Live: { Bloque: string? }?,
+	Carriere: {
+		Sponsor: { Nom: string, Emoji: string, Formats: { string }, Reste: number }?,
+		Merch: string?,
+	}?,
 }
 
 local function interrupteur(parent: Instance, y: number, texte: string, actif: boolean, auChangement: (boolean) -> ())
@@ -88,7 +92,11 @@ function Publication.Menu(d: DonneesMenu): any?
 	local nom = Ui.Texte(droite, "", UDim2.new(1, 0, 0, 30), UDim2.fromOffset(0, 0), 22, C.Texte, true)
 	local desc = Ui.Texte(droite, "Choisis un format.", UDim2.new(1, 0, 0, 64), UDim2.fromOffset(0, 32), 14, C.Doux)
 	desc.TextYAlignment = Enum.TextYAlignment.Top
-	local options = Instance.new("Frame")
+	local options = Instance.new("ScrollingFrame")
+	options.BorderSizePixel = 0
+	options.ScrollBarThickness = 4
+	options.CanvasSize = UDim2.new()
+	options.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	options.BackgroundTransparency = 1
 	options.Size = UDim2.new(1, 0, 1, -170)
 	options.Position = UDim2.fromOffset(0, 100)
@@ -100,8 +108,17 @@ function Publication.Menu(d: DonneesMenu): any?
 			fin(nil)
 		end)
 
-	local choix: any =
-		{ Format = "", Serie = 0, NomSerie = 1, Sujet = false, Collab = false, Drone = false, Finale = false }
+	local choix: any = {
+		Format = "",
+		Serie = 0,
+		NomSerie = 1,
+		Sujet = false,
+		Collab = false,
+		Drone = false,
+		Finale = false,
+		Sponsor = false,
+		Merch = false,
+	}
 	local cartes: { [string]: TextButton } = {}
 
 	local function afficherOptions(opt: OptionFormat)
@@ -175,6 +192,31 @@ function Publication.Menu(d: DonneesMenu): any?
 			choix.Drone = true
 			interrupteur(options, y, "🚁 Plans au drone", true, function(v)
 				choix.Drone = v
+			end)
+			y += 46
+		end
+		local carriere = d.Carriere
+		local sponsor = carriere and carriere.Sponsor
+		if sponsor then
+			local va = table.find(sponsor.Formats, opt.Id) ~= nil
+			choix.Sponsor = va
+			interrupteur(
+				options,
+				y,
+				`{sponsor.Emoji} Placement {sponsor.Nom}{if va then "" else " (forcé ici)"} · reste {sponsor.Reste}`,
+				va,
+				function(v)
+					choix.Sponsor = v
+				end
+			)
+			y += 46
+		else
+			choix.Sponsor = false
+		end
+		if carriere and carriere.Merch then
+			choix.Merch = false
+			interrupteur(options, y, `👕 Porter et montrer « {carriere.Merch} »`, false, function(v)
+				choix.Merch = v
 			end)
 			y += 46
 		end

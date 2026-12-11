@@ -115,6 +115,7 @@ export type Theme = {
 	Couleurs: { Color3 }, -- couleurs des LED (plusieurs = ça défile)
 	Mur: Color3, -- couleur du mur derrière le bureau
 	Description: string,
+	Exclusif: boolean?, -- gagné avec les défis de la semaine, pas en vente
 }
 
 local RGB = Color3.fromRGB
@@ -196,6 +197,18 @@ Maison.Themes = {
 		Couleurs = { RGB(255, 205, 120) },
 		Mur = RGB(30, 26, 22),
 		Description = "Noir et or. Un petit +0,25 étoile sur TOUS les formats.",
+	},
+	{
+		Id = "aurore",
+		Nom = "Aurore",
+		Emoji = "🌌",
+		Prix = 0,
+		Niveau = 1,
+		Formats = { "asmr", "vlog", "gaming", "short" },
+		Couleurs = { RGB(60, 255, 170), RGB(40, 200, 255), RGB(170, 80, 255), RGB(60, 255, 170) },
+		Mur = RGB(14, 22, 34),
+		Description = "Exclusif : vert-violet qui ondule, comme une aurore boréale.",
+		Exclusif = true,
 	},
 } :: { Theme }
 
@@ -423,6 +436,15 @@ Maison.Accessoires = {
 		Prix = 0,
 		Niveau = 10,
 		Formats = { "*" },
+		Place = "tete",
+	},
+	{
+		Id = "casquette_or",
+		Nom = "Casquette dorée",
+		Emoji = "🧢",
+		Prix = 0,
+		Niveau = 1,
+		Formats = { "vlog", "short", "gaming", "defi24h" },
 		Place = "tete",
 	},
 } :: { Accessoire }

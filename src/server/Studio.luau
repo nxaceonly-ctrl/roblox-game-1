@@ -48,6 +48,20 @@ export type Contexte = {
 		Plans: (p: Partie, lieu: string) -> ({ Vector3 }?, { Vector3 }?),
 		Placer: (joueur: Player, lieu: string) -> (),
 	},
+	Carriere: {
+		MenuInfo: (p: Partie) -> any,
+		Raison: (p: Partie, lieu: string) -> string?,
+		Bonus: (p: Partie, formatId: string, lieu: string) -> (number, { string }),
+		Video: (
+			joueur: Player,
+			p: Partie,
+			formatId: string,
+			etoiles: number,
+			sponsor: boolean,
+			merch: boolean,
+			lignes: { string }
+		) -> number,
+	},
 	Remotes: {
 		MenuTournage: RemoteEvent,
 		DebutTournage: RemoteEvent,
@@ -69,6 +83,8 @@ type EnCours = {
 	Drone: number, -- gamme du drone utilisé (0 : aucun)
 	Facilite: number,
 	Maison: { Facilite: number, MultEnergie: number, MoinsMontage: number, Ordinateur: number, Monteuse: boolean },
+	Sponsor: boolean,
+	Merch: boolean,
 }
 
 local Studio = {}
@@ -129,6 +145,10 @@ local function raisonBloque(p: Partie, format: Formats.Format, lieu: string): st
 	local genre = Spots.Genre(lieu)
 	if not table.find(format.Lieux, genre) then
 		return "Pas ici"
+	end
+	local panne = ctx.Carriere.Raison(p, lieu)
+	if panne then
+		return panne
 	end
 	local niveau = Niveaux.Pour(p.Abonnes).Numero
 	if niveau < format.Niveau then
@@ -202,6 +222,7 @@ function Studio.Menu(joueur: Player, lieu: string)
 		Drone = if Spots.Genre(lieu) == "ville" then g.Drone or 0 else 0,
 		Inspiration = p.Inspiration,
 		Live = if lieu == "bureau" then { Bloque = ctx.LiveRaison(p) } else nil,
+		Carriere = ctx.Carriere.MenuInfo(p),
 	})
 end
 
@@ -338,6 +359,8 @@ local function lancer(joueur: Player, choixBrut: unknown)
 		Drone = drone,
 		Facilite = facilite,
 		Maison = lm,
+		Sponsor = choix.Sponsor == true,
+		Merch = choix.Merch == true,
 	}
 	ctx.Remotes.DebutTournage:FireClient(joueur, {
 		Format = format.Id,
@@ -427,6 +450,11 @@ local function finir(joueur: Player, resultatBrut: unknown)
 	for _, l in lignesMaison do
 		table.insert(lignes, l)
 	end
+	local bonusCarriere, lignesCarriere = ctx.Carriere.Bonus(p, format.Id, t.Lieu)
+	bonus += bonusCarriere
+	for _, l in lignesCarriere do
+		table.insert(lignes, l)
+	end
 	local fois = p.LieuxFilmes[t.Lieu] or 0
 	if spot then
 		if fois == 0 then
@@ -476,6 +504,7 @@ local function finir(joueur: Player, resultatBrut: unknown)
 	vues *= ctr / 5
 	table.insert(lignes, `🖼 Miniature : {texteNombre(arrondi(ctr, 0.1))} % de clics`)
 	vues *= effetTon.Vues
+	vues *= ctx.Carriere.Video(joueur, p, format.Id, etoiles, t.Sponsor, t.Merch, lignes)
 	local tendance = Tendances.Mult(p.Jour, format.Id)
 	if tendance > 1 then
 		table.insert(lignes, "📈 Format en tendance : vues ×1,5")
@@ -610,6 +639,9 @@ local function finir(joueur: Player, resultatBrut: unknown)
 	end
 	if ctr >= 8 then
 		ctx.Compter(joueur, p, "miniature8")
+	end
+	if buzz then
+		ctx.Compter(joueur, p, "buzz")
 	end
 
 	ctx.Remotes.Scene:FireClient(joueur, "Publication", {

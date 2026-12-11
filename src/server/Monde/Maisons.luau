@@ -697,4 +697,108 @@ function Maisons.AfficherTrophees(ids: { string })
 	end
 end
 
+-- ---------------------------------------------------------------- objets exclusifs et merch (lot 5)
+
+local exclusifsDossier: Instance? = nil
+local COULEURS_MERCH: { [string]: Color3 } = {
+	noir = RGB(25, 25, 28),
+	blanc = RGB(240, 240, 240),
+	rouge = RGB(220, 40, 60),
+	violet = RGB(139, 108, 255),
+	turquoise = RGB(46, 211, 183),
+}
+Maisons.PositionMerch = A(-19, 0, 8)
+
+function Maisons.AfficherExclusifs(ids: { string }, pseudo: string, marque: string?, couleur: string?)
+	if exclusifsDossier then
+		exclusifsDossier:Destroy()
+	end
+	local d = Outils.Dossier("Exclusifs", racine)
+	exclusifsDossier = d
+	local HB = Lieux.HauteurBureau
+	local bureaux = {}
+	for _, r in reperes do
+		table.insert(bureaux, r.Bureau)
+	end
+	if table.find(ids, "neon_nom") then
+		for _, cf in tropheesReperes do
+			local m = Outils.Modele("NeonNom", d)
+			local fond =
+				Outils.L(cf, m, "FondNeon", V(7.4, 1.5, 0.08), V(0, 2.5, 0.02), RGB(12, 10, 16), M.SmoothPlastic)
+			local t =
+				Outils.Texte(fond, Enum.NormalId.Front, string.upper(pseudo), RGB(255, 60, 170), Enum.Font.GothamBlack)
+			t.TextStrokeColor3 = RGB(255, 170, 230)
+			t.TextStrokeTransparency = 0.4
+			local gui = t.Parent :: SurfaceGui
+			gui.LightInfluence = 0
+			gui.Brightness = 3
+			Outils.Lumiere(fond, "Surface", RGB(255, 60, 170), 8, 1.5, Enum.NormalId.Front, 120, false)
+		end
+	end
+	for _, R in bureaux do
+		if table.find(ids, "tapis_rouge") then
+			local m = Outils.Modele("TapisRouge", d)
+			Outils.L(R, m, "Tapis", V(6.4, 0.05, 6), V(0, 0.04, 3.6), RGB(170, 20, 30), M.Fabric)
+			for _, x in { -3.1, 3.1 } do
+				Outils.L(R, m, "Galon", V(0.18, 0.06, 6), V(x, 0.05, 3.6), RGB(230, 180, 60), M.Foil)
+			end
+		end
+		if table.find(ids, "statue") then
+			local m = Outils.Modele("Statue", d)
+			local OR = RGB(240, 190, 60)
+			local base = CFrame.new(-3.3, HB, -0.9)
+			local function sp(nom: string, taille: Vector3, pos: Vector3, couleur: Color3, mat: Enum.Material)
+				local x = Outils.L(R * base, m, nom, taille, pos, couleur, mat)
+				x.CanCollide = false
+				return x
+			end
+			sp("Socle", V(0.8, 0.3, 0.8), V(0, 0.15, 0), RGB(25, 25, 28), M.Marble)
+			sp("Jambes", V(0.36, 0.5, 0.2), V(0, 0.55, 0), OR, M.Foil)
+			sp("Corps", V(0.46, 0.5, 0.26), V(0, 1.05, 0), OR, M.Foil)
+			sp("BrasLeve", V(0.12, 0.5, 0.12), V(0.3, 1.45, 0), OR, M.Foil)
+			sp("Bras", V(0.12, 0.45, 0.12), V(-0.3, 1.05, 0), OR, M.Foil)
+			local tete = sp("Tete", V(0.34, 0.34, 0.34), V(0, 1.5, 0), OR, M.Foil)
+			tete.Shape = Enum.PartType.Ball
+			sp("Etoile", V(0.22, 0.22, 0.05), V(0.3, 1.8, 0), RGB(255, 240, 160), M.Neon)
+		end
+	end
+	-- présentoir de la marque de merch dans le loft
+	if marque then
+		local c = COULEURS_MERCH[couleur or "noir"] or COULEURS_MERCH.noir
+		local m = Outils.Modele("PresentoirMerch", d)
+		local R = CFrame.new(Maisons.PositionMerch) * ry(90)
+		for _, x in { -2.6, 2.6 } do
+			Outils.L(R, m, "Montant", V(0.15, 5.4, 0.15), V(x, 2.7, 0), ACIER, M.Metal)
+			Outils.L(R, m, "Pied", V(0.2, 0.1, 1.6), V(x, 0.05, 0), ACIER, M.Metal)
+		end
+		Outils.L(R, m, "Barre", V(5.4, 0.1, 0.1), V(0, 5.1, 0), ACIER, M.Metal)
+		for k = 0, 4 do
+			local x = -2 + k
+			Outils.L(R, m, "Cintre", V(0.6, 0.05, 0.05), V(x, 4.95, 0), RGB(200, 200, 205), M.Metal)
+			local t = Outils.L(R, m, "TShirt", V(0.95, 1.5, 0.14), V(x, 4.1, 0), c, M.Fabric)
+			Outils.L(R, m, "Manches", V(1.35, 0.4, 0.12), V(x, 4.6, 0), c, M.Fabric)
+			if k % 2 == 0 then
+				Outils.Texte(
+					t,
+					Enum.NormalId.Back,
+					marque,
+					if couleur == "blanc" then RGB(20, 20, 20) else RGB(250, 250, 250),
+					Enum.Font.GothamBlack
+				)
+			end
+		end
+		local enseigne = Outils.L(R, m, "Enseigne", V(5.6, 0.9, 0.12), V(0, 6.2, 0), RGB(18, 18, 22), M.SmoothPlastic)
+		Outils.Texte(
+			enseigne,
+			Enum.NormalId.Back,
+			`👕 {marque}`,
+			c:Lerp(RGB(255, 255, 255), 0.35),
+			Enum.Font.GothamBlack
+		)
+		for k = 0, 2 do
+			Outils.L(R, m, "Pile", V(1.2, 0.35, 1), V(-1.5 + k * 1.5, 0.2 + 0, 1.2), c, M.Fabric)
+		end
+	end
+end
+
 return Maisons
