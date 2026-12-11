@@ -28,6 +28,9 @@
       "$properties": {
         "MaxPlayers": 1
       }
+    },
+    "ReplicatedFirst": {
+      "$path": "src/first"
     }
   }
 }

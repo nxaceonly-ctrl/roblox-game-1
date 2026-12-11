@@ -4,7 +4,7 @@
 
 local Config = {
 	NomDuJeu = "Zéro Abonné",
-	Version = "0.9.0",
+	Version = "0.9.1",
 	-- Badges Roblox des succès : mets ici l'Id du badge créé sur le site (0 = pas de badge)
 	Badges = {} :: { [string]: number },
 

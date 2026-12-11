@@ -50,6 +50,12 @@ Etat.OnClientEvent:Connect(function(etat: Interface.EtatClient)
 	if not etat.IntroVue and not introLancee then
 		introLancee = true
 		task.spawn(function()
+			-- on attend la fin de l'intro ELYX Studio
+			local joueur = game:GetService("Players").LocalPlayer
+			local t0 = os.clock()
+			while not joueur:GetAttribute("IntroElyxFinie") and os.clock() - t0 < 30 do
+				task.wait(0.1)
+			end
 			Scenes.Intro()
 			IntroFinie:FireServer()
 		end)

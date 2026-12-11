@@ -145,6 +145,10 @@ Le projet utilise [Rojo](https://rojo.space).
 
 Pour revoir l'intro avec une partie déjà sauvegardée, il faut supprimer la sauvegarde (ou changer `NomDataStore` dans `Config.luau`).
 
+## Intro ELYX Studio (v0.9.1)
+
+Au lancement, l'intro « ELYX Studio » remplace l'écran de chargement de Roblox (`src/first/ElyxIntro.client.luau`, dans ReplicatedFirst) : halo rouge, trait de lumière, emblème en losange, lettres ELYX avec un glitch, reflet, « STUDIO », braises, puis fondu sur le jeu. Clic, toucher ou espace pour la passer. L'intro du jeu attend sa fin.
+
 ## Prochaine étape
 
-L'intro animée ELYX Studio au lancement, et le vrai nom du jeu.
+Le vrai nom du jeu.
