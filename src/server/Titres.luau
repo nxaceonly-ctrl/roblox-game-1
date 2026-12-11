@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Grades = require(ReplicatedStorage.Shared.Grades)
+local Robux = require(script.Parent.Robux)
 
 local RGB = Color3.fromRGB
 
@@ -45,14 +46,86 @@ local function billboard(tete: BasePart): BillboardGui
 	degrade.Name = "Degrade"
 	degrade.Rotation = 90
 	degrade.Parent = titre
-	label("Nom", 17, 30, 22).Font = Enum.Font.GothamBold
+	local nom = label("Nom", 17, 30, 22)
+	nom.Font = Enum.Font.GothamBold
+	local degradeNom = Instance.new("UIGradient")
+	degradeNom.Name = "Degrade"
+	degradeNom.Enabled = false
+	degradeNom.Parent = nom
 	local abo = label("Abonnes", 14, 52, 18)
 	abo.Font = Enum.Font.GothamMedium
 	abo.TextColor3 = RGB(220, 216, 240)
 	return b
 end
 
-function Titres.Afficher(joueur: Player, p: any, vip: boolean)
+local ARC = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, RGB(255, 70, 90)),
+	ColorSequenceKeypoint.new(0.2, RGB(255, 180, 60)),
+	ColorSequenceKeypoint.new(0.4, RGB(255, 240, 90)),
+	ColorSequenceKeypoint.new(0.6, RGB(80, 230, 140)),
+	ColorSequenceKeypoint.new(0.8, RGB(80, 170, 255)),
+	ColorSequenceKeypoint.new(1, RGB(190, 100, 255)),
+})
+
+-- Aura (étincelles) et traînée néon, achetées dans la boutique
+local function effets(perso: Model, p: any, palier: Grades.Palier)
+	local racine = perso:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not racine then
+		return
+	end
+	local vip = Robux.NiveauVip(p)
+	local veutAura = Robux.APass(p, "aura") or vip >= 3
+	local aura = racine:FindFirstChild("AuraStar") :: ParticleEmitter?
+	if veutAura and not aura then
+		local e = Instance.new("ParticleEmitter")
+		e.Name = "AuraStar"
+		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		e.Rate = 14
+		e.Lifetime = NumberRange.new(1, 1.6)
+		e.Speed = NumberRange.new(0.6, 1.4)
+		e.SpreadAngle = Vector2.new(180, 180)
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) })
+		e.Transparency = NumberSequence.new(0.1, 1)
+		e.LightEmission = 1
+		e.Acceleration = Vector3.new(0, 1.5, 0)
+		e.Parent = racine
+		aura = e
+	elseif not veutAura and aura then
+		aura:Destroy()
+		aura = nil
+	end
+	if aura then
+		aura.Color = if vip >= 3
+			then ColorSequence.new(RGB(255, 60, 80), RGB(255, 200, 80))
+			else ColorSequence.new(RGB(255, 225, 130))
+	end
+	local trainee = racine:FindFirstChild("TraineeNeon") :: Trail?
+	if Robux.APass(p, "trainee") and not trainee then
+		local a0 = Instance.new("Attachment")
+		a0.Name = "TraineeHaut"
+		a0.Position = Vector3.new(0, 0.9, 0.3)
+		a0.Parent = racine
+		local a1 = Instance.new("Attachment")
+		a1.Name = "TraineeBas"
+		a1.Position = Vector3.new(0, -1.6, 0.3)
+		a1.Parent = racine
+		local t = Instance.new("Trail")
+		t.Name = "TraineeNeon"
+		t.Attachment0 = a0
+		t.Attachment1 = a1
+		t.Lifetime = 0.45
+		t.LightEmission = 1
+		t.Transparency = NumberSequence.new(0.2, 1)
+		t.MinLength = 0.2
+		t.Parent = racine
+		trainee = t
+	end
+	if trainee then
+		trainee.Color = ColorSequence.new(palier.Couleur, palier.Couleur2)
+	end
+end
+
+function Titres.Afficher(joueur: Player, p: any)
 	local perso = joueur.Character
 	local tete = perso and perso:FindFirstChild("Head") :: BasePart?
 	if not perso or not tete then
@@ -64,21 +137,55 @@ function Titres.Afficher(joueur: Player, p: any, vip: boolean)
 	end
 	local grade = Grades.Pour(p.Abonnes)
 	local palier = Grades.Palier(grade)
+	local vip = Robux.NiveauVip(p)
 	local bb = billboard(tete)
 	local titre = bb:FindFirstChild("Titre") :: TextLabel
 	titre.Text = `{palier.Icone} {string.upper(grade.Nom)}`
 	local degrade = titre:FindFirstChild("Degrade") :: UIGradient
 	degrade.Color = ColorSequence.new(palier.Couleur, palier.Couleur2:Lerp(palier.Couleur, 0.35))
 	local nom = bb:FindFirstChild("Nom") :: TextLabel
-	nom.Text = (if vip then "👑 " else "") .. joueur.DisplayName
-	nom.TextColor3 = if vip then RGB(255, 210, 80) else RGB(255, 255, 255)
+	local degradeNom = nom:FindFirstChild("Degrade") :: UIGradient
+	local prefixe = if vip >= 3 then "🔥 " elseif vip == 2 then "💜 VIP+ " elseif vip == 1 then "👑 " else ""
+	nom.Text = prefixe .. joueur.DisplayName
+	nom.TextColor3 = Color3.new(1, 1, 1)
+	degradeNom.Enabled = true
+	if Robux.APass(p, "nom_arc") then
+		degradeNom.Color = ARC
+		bb:SetAttribute("Anime", "arc")
+	elseif vip >= 3 then
+		degradeNom.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, RGB(255, 40, 60)),
+			ColorSequenceKeypoint.new(0.5, RGB(255, 170, 170)),
+			ColorSequenceKeypoint.new(1, RGB(255, 40, 60)),
+		})
+		bb:SetAttribute("Anime", "elyx")
+	elseif vip == 2 then
+		degradeNom.Color = ColorSequence.new(RGB(210, 170, 255), RGB(150, 90, 255))
+		bb:SetAttribute("Anime", nil)
+	elseif vip == 1 then
+		degradeNom.Color = ColorSequence.new(RGB(255, 230, 130), RGB(255, 190, 50))
+		bb:SetAttribute("Anime", nil)
+	else
+		degradeNom.Enabled = false
+		bb:SetAttribute("Anime", nil)
+	end
 	local abo = bb:FindFirstChild("Abonnes") :: TextLabel
 	abo.Text = `{Grades.Court(p.Abonnes)} abonnés`
+	effets(perso, p, palier)
+end
+
+local partieDe: (Player) -> any
+
+function Titres.Style(joueur: Player)
+	local p = partieDe and partieDe(joueur)
+	if p then
+		Titres.Afficher(joueur, p)
+	end
 end
 
 -- À chaque envoi d'état : met le titre à jour et lance la promotion si on vient d'en changer.
 -- Pendant une cinématique (occupe), on attend la prochaine fois.
-function Titres.Verifier(joueur: Player, p: any, occupe: boolean, vip: boolean)
+function Titres.Verifier(joueur: Player, p: any, occupe: boolean)
 	local grade = Grades.Pour(p.Abonnes)
 	if p.Grade == 0 then
 		p.Grade = grade.Numero -- ancienne sauvegarde ou nouvelle partie : pas de promotion
@@ -88,10 +195,11 @@ function Titres.Verifier(joueur: Player, p: any, occupe: boolean, vip: boolean)
 		p.Grade = grade.Numero
 		Promotion:FireClient(joueur, grade.Numero, ancien)
 	end
-	Titres.Afficher(joueur, p, vip)
+	Titres.Afficher(joueur, p)
 end
 
-function Titres.Initialiser(partie: (Player) -> any, vip: (Player) -> boolean)
+function Titres.Initialiser(partie: (Player) -> any)
+	partieDe = partie
 	Promotion = Instance.new("RemoteEvent")
 	Promotion.Name = "Promotion"
 	Promotion.Parent = ReplicatedStorage:WaitForChild("Remotes")
@@ -100,7 +208,7 @@ function Titres.Initialiser(partie: (Player) -> any, vip: (Player) -> boolean)
 			perso:WaitForChild("Head", 10)
 			local p = partie(joueur)
 			if p then
-				Titres.Afficher(joueur, p, vip(joueur))
+				Titres.Afficher(joueur, p)
 			end
 		end)
 	end

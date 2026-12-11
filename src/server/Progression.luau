@@ -689,7 +689,13 @@ function Progression.Action(joueur: Player, action: string, x: unknown, y: unkno
 		end
 		if not table.find(p.Themes, x) then
 			if t.Exclusif then
-				ctx.Notifier(joueur, "🎁 Ce thème se gagne avec les défis de la semaine.", "erreur")
+				ctx.Notifier(
+					joueur,
+					if t.Boutique
+						then "🛒 Ce thème est dans la boutique (onglet Style)."
+						else "🎁 Ce thème se gagne avec les défis de la semaine.",
+					"erreur"
+				)
 				return
 			end
 			if niveau(p) < t.Niveau then

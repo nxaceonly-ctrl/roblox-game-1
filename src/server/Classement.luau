@@ -148,16 +148,28 @@ local function chargerNoms(ids: { number })
 end
 
 local function chargerVips(ids: { number })
-	local pass = Produits.PassParCle("vip")
-	if not pass or pass.Id == 0 then
+	local passes = {}
+	for _, pass in Produits.Pass do
+		if pass.RangVip and pass.Id ~= 0 then
+			table.insert(passes, pass.Id)
+		end
+	end
+	if #passes == 0 then
 		return
 	end
 	for _, id in ids do
 		if vips[id] == nil then
-			local ok, possede = pcall(function()
-				return MarketplaceService:UserOwnsGamePassAsync(id, pass.Id)
-			end)
-			vips[id] = ok and possede == true
+			local vip = false
+			for _, passId in passes do
+				local ok, possede = pcall(function()
+					return MarketplaceService:UserOwnsGamePassAsync(id, passId)
+				end)
+				if ok and possede then
+					vip = true
+					break
+				end
+			end
+			vips[id] = vip
 		end
 	end
 end

@@ -1,10 +1,10 @@
 --!strict
--- La boutique Robux, côté serveur : achats de produits (ProcessReceipt) et pass.
+-- La boutique Robux, côté serveur : achats de produits (ProcessReceipt), pass, VIP, boosts temporaires.
 --
 -- Règles suivies pour ne jamais perdre ni doubler un achat :
 --  · chaque reçu (PurchaseId) n'est accordé qu'une fois : on garde les 100 derniers dans la sauvegarde ;
 --  · on accorde, on note le reçu, on SAUVEGARDE, et seulement alors on répond PurchaseGranted ;
---  · si la sauvegarde échoue, on annule et on répond NotProcessedYet : Roblox réessaiera plus tard ;
+--  · si la sauvegarde échoue, on remet tout comme avant et on répond NotProcessedYet : Roblox réessaiera ;
 --  · on ne donne jamais rien depuis PromptProductPurchaseFinished (ce n'est pas une preuve d'achat).
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Produits = require(ReplicatedStorage.Shared.Produits)
+local Catalogue = require(ReplicatedStorage.Shared.Catalogue)
 
 type Contexte = {
 	Partie: (Player) -> any,
@@ -22,7 +23,9 @@ type Contexte = {
 	EnvoyerEtat: (Player) -> (),
 	EnergieMax: (any) -> number,
 	Livrer: (Player, any) -> number,
+	AfficherCartons: (any) -> (),
 	Banque: (any, string, number) -> (),
+	Style: (Player) -> (), -- remet à jour titre, aura, traînée
 }
 
 local Robux = {}
@@ -30,40 +33,212 @@ local Robux = {}
 local ctx: Contexte
 local Merci: RemoteEvent
 
+-- ---------------------------------------------------------------- avantages
+
 function Robux.APass(p: any, cle: string): boolean
 	return p.Achats.Passes[cle] == true
 end
 
--- Donne le produit. Renvoie de quoi l'annuler, ou nil si c'est impossible maintenant.
-local function accorder(joueur: Player, p: any, produit: Produits.Developpeur): (() -> ())?
-	if produit.Argent then
-		local montant = produit.Argent
-		p.Argent += montant
-		ctx.Banque(p, `Boutique : {produit.Nom}`, montant)
-		return function()
-			p.Argent -= montant
-		end
-	elseif produit.Cle == "energie" then
-		local avant = p.Energie
-		p.Energie = ctx.EnergieMax(p)
-		return function()
-			p.Energie = avant
-		end
-	elseif produit.Cle == "livraison" then
-		local commandes = table.clone(p.Commandes)
-		local cartons = table.clone(p.Cartons)
-		ctx.Livrer(joueur, p)
-		return function()
-			p.Commandes = commandes
-			p.Cartons = cartons
-		end
-	elseif produit.Cle == "viral" then
-		p.Achats.Viral += 3
-		return function()
-			p.Achats.Viral -= 3
+function Robux.NiveauVip(p: any): number
+	local n = 0
+	for _, pass in Produits.Pass do
+		if pass.RangVip and Robux.APass(p, pass.Cle) then
+			n = math.max(n, pass.RangVip)
 		end
 	end
-	return nil
+	return n
+end
+
+function Robux.Vip(p: any)
+	return Produits.Vip[Robux.NiveauVip(p)]
+end
+
+function Robux.Express(p: any): boolean
+	return Robux.APass(p, "express") or Robux.Vip(p).Express
+end
+
+function Robux.EnergieBonus(p: any): number
+	return Robux.Vip(p).Energie + (if Robux.APass(p, "endurance") then 30 else 0)
+end
+
+-- Boost temporaire actif cette nuit ?
+function Robux.Temp(p: any, genre: string): boolean
+	local fin = p.Achats.Temp[genre]
+	return fin ~= nil and p.Jour < fin
+end
+
+-- Multiplicateurs appliqués pendant la nuit
+function Robux.MultArgent(p: any): number
+	return Robux.Vip(p).Argent
+		* (if Robux.APass(p, "argent_x2") then 2 else 1)
+		* (if Robux.Temp(p, "argent") then 2 else 1)
+end
+
+function Robux.MultAbonnes(p: any): number
+	return (if Robux.APass(p, "charisme") then 1.2 else 1) * (if Robux.Temp(p, "abonnes") then 2 else 1)
+end
+
+function Robux.MultVues(p: any): number
+	return if Robux.Temp(p, "vues") then 1.5 else 1
+end
+
+-- Cadeau VIP du matin (appelé une fois le jour passé). Renvoie le montant donné.
+function Robux.CadeauDuMatin(p: any): number
+	local montant = Robux.Vip(p).Cadeau
+	if montant <= 0 or p.Achats.Cadeau >= p.Jour then
+		return 0
+	end
+	p.Achats.Cadeau = p.Jour
+	p.Argent += montant
+	ctx.Banque(p, "Cadeau VIP du matin", montant)
+	return montant
+end
+
+local function offreDebutDispo(p: any): boolean
+	return not p.Achats.Packs.pack_debut and os.time() - p.Achats.Debut < Produits.DureeDebut
+end
+
+function Robux.EtatClient(p: any): any
+	local temp = {}
+	for genre in Produits.Temporaires do
+		local fin = p.Achats.Temp[genre]
+		temp[genre] = if fin and fin > p.Jour then fin - p.Jour else 0
+	end
+	local jourUtc = os.time() // 86400
+	return {
+		Passes = p.Achats.Passes,
+		Packs = p.Achats.Packs,
+		Viral = p.Achats.Viral,
+		Idees = p.Achats.Idees,
+		Temp = temp,
+		Vip = Robux.NiveauVip(p),
+		Debut = if offreDebutDispo(p) then Produits.DureeDebut - (os.time() - p.Achats.Debut) else 0,
+		Offres = Produits.OffresDuJour(jourUtc),
+		FinOffres = 86400 - os.time() % 86400,
+	}
+end
+
+-- ---------------------------------------------------------------- produits
+
+-- Objets du magasin offerts : livrés tout de suite, ou remboursés si on a déjà aussi bien
+local function donnerObjets(p: any, ids: { string }): (number, number)
+	local livres, rembourse = 0, 0
+	for _, id in ids do
+		local o = Catalogue.Obtenir(id)
+		if o then
+			local deja = table.find(p.Possedes, id) or table.find(p.Cartons, id)
+			local mieux = o.Categorie ~= "Meuble" and Catalogue.MeilleureGamme(p.Possedes, o.Categorie) >= o.Gamme
+			if deja or mieux then
+				rembourse += o.Prix
+			else
+				-- s'il était commandé, on l'enlève des commandes : il arrive tout de suite
+				for i, c in p.Commandes do
+					if c.Id == id then
+						table.remove(p.Commandes, i)
+						break
+					end
+				end
+				table.insert(p.Cartons, id)
+				livres += 1
+			end
+		end
+	end
+	if rembourse > 0 then
+		p.Argent += rembourse
+	end
+	return livres, rembourse
+end
+
+local function ajouterTemp(p: any, temp: { [string]: number })
+	for genre, nuits in temp do
+		local fin = p.Achats.Temp[genre] or 0
+		p.Achats.Temp[genre] = math.max(fin, p.Jour) + nuits
+	end
+end
+
+-- Photo de ce que l'achat peut changer, pour tout remettre si la sauvegarde échoue
+local function photo(p: any): () -> ()
+	local a = p.Achats
+	local avant = {
+		Argent = p.Argent,
+		Energie = p.Energie,
+		Faim = p.Faim,
+		Hygiene = p.Hygiene,
+		Cartons = table.clone(p.Cartons),
+		Commandes = table.clone(p.Commandes),
+		Themes = table.clone(p.Themes),
+		Banque = table.clone(p.Banque),
+		Viral = a.Viral,
+		Idees = a.Idees,
+		Temp = table.clone(a.Temp),
+		Packs = table.clone(a.Packs),
+		Robux = a.Robux,
+	}
+	return function()
+		p.Argent = avant.Argent
+		p.Energie = avant.Energie
+		p.Faim = avant.Faim
+		p.Hygiene = avant.Hygiene
+		p.Cartons = avant.Cartons
+		p.Commandes = avant.Commandes
+		p.Themes = avant.Themes
+		p.Banque = avant.Banque
+		a.Viral = avant.Viral
+		a.Idees = avant.Idees
+		a.Temp = avant.Temp
+		a.Packs = avant.Packs
+		a.Robux = avant.Robux
+	end
+end
+
+-- Donne le produit et renvoie le texte de remerciement
+local function accorder(joueur: Player, p: any, d: Produits.Developpeur): string
+	local details = {}
+	if d.Cle == "energie" then
+		p.Energie = ctx.EnergieMax(p)
+	elseif d.Cle == "repas" then
+		p.Faim = 100
+		p.Hygiene = 100
+		p.Energie = math.min(ctx.EnergieMax(p), p.Energie + 20)
+	elseif d.Cle == "livraison" then
+		local n = ctx.Livrer(joueur, p)
+		table.insert(details, if n > 0 then `{n} colis devant ta porte` else "rien n'était en route")
+	end
+	if d.Objets then
+		local livres, rembourse = donnerObjets(p, d.Objets)
+		if livres > 0 then
+			table.insert(details, `{livres} carton(s) devant ta porte`)
+			ctx.AfficherCartons(p)
+		end
+		if rembourse > 0 then
+			table.insert(details, `{rembourse} € pour ce que tu avais déjà`)
+		end
+	end
+	if d.Theme and not table.find(p.Themes, d.Theme) then
+		table.insert(p.Themes, d.Theme)
+		table.insert(details, "nouveau thème dans l'appli Maison")
+	end
+	if d.Argent then
+		p.Argent += d.Argent
+		ctx.Banque(p, `Boutique : {d.Nom}`, d.Argent)
+	end
+	if d.Viral then
+		p.Achats.Viral += d.Viral
+	end
+	if d.Idees then
+		p.Achats.Idees += d.Idees
+	end
+	if d.Temp then
+		ajouterTemp(p, d.Temp)
+	end
+	if d.Unique then
+		p.Achats.Packs[d.Cle] = true
+	end
+	local texte = `{d.Icone} {d.Nom} : c'est à toi !`
+	if #details > 0 then
+		texte ..= ` ({table.concat(details, ", ")})`
+	end
+	return texte
 end
 
 local function traiterRecu(recu: any): Enum.ProductPurchaseDecision
@@ -76,39 +251,53 @@ local function traiterRecu(recu: any): Enum.ProductPurchaseDecision
 	if table.find(p.Achats.Recus, id) then
 		return Enum.ProductPurchaseDecision.PurchaseGranted -- déjà accordé
 	end
-	local produit = Produits.ParId(recu.ProductId)
-	if not produit then
+	local d = Produits.ParId(recu.ProductId)
+	if not d then
 		warn("[Boutique] produit inconnu :", recu.ProductId)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
-	local annuler = accorder(joueur, p, produit)
-	if not annuler then
+	local annuler = photo(p)
+	local recusAvant = table.clone(p.Achats.Recus)
+	local ok, texte = pcall(accorder, joueur, p, d)
+	if not ok then
+		warn("[Boutique] erreur en accordant", d.Cle, texte)
+		annuler()
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 	table.insert(p.Achats.Recus, id)
 	while #p.Achats.Recus > 100 do
 		table.remove(p.Achats.Recus, 1)
 	end
-	local robuxAvant = p.Achats.Robux
 	p.Achats.Robux += tonumber(recu.CurrencySpent) or 0
 
 	local sauve = ctx.PeutSauver(joueur) and ctx.Sauver(joueur)
 	-- dans Studio sans sauvegarde, on accepte quand même (les achats de test sont gratuits)
 	if not sauve and not (RunService:IsStudio() and not ctx.PeutSauver(joueur)) then
 		annuler()
-		table.remove(p.Achats.Recus, table.find(p.Achats.Recus, id) :: number)
-		p.Achats.Robux = robuxAvant
+		p.Achats.Recus = recusAvant
 		ctx.Notifier(joueur, "Achat reçu, mais la sauvegarde ne répond pas : il sera crédité très vite.", "erreur")
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
-	Merci:FireClient(joueur, "produit", produit.Cle)
-	ctx.Notifier(joueur, `{produit.Icone} {produit.Nom} : c'est à toi ! Merci pour ton soutien ❤`, "achat")
+	Merci:FireClient(joueur, "produit", d.Cle)
+	ctx.Notifier(joueur, `{texte} Merci pour ton soutien ❤`, "achat")
 	ctx.EnvoyerEtat(joueur)
 	return Enum.ProductPurchaseDecision.PurchaseGranted
 end
 
+-- ---------------------------------------------------------------- pass
+
+-- Ce que donne un pass dès qu'on l'a (thème offert…)
+local function appliquerPass(p: any)
+	if (Robux.APass(p, "theme_elyx") or Robux.NiveauVip(p) >= 3) and not table.find(p.Themes, "elyx") then
+		table.insert(p.Themes, "elyx")
+	end
+end
+
 -- Vérifie les pass du joueur (à l'arrivée). Si Roblox ne répond pas, on garde ce qui était sauvegardé.
 function Robux.VerifierPass(joueur: Player, p: any)
+	if p.Achats.Debut == 0 then
+		p.Achats.Debut = os.time()
+	end
 	for _, pass in Produits.Pass do
 		if pass.Id ~= 0 then
 			local ok, possede = pcall(function()
@@ -119,6 +308,7 @@ function Robux.VerifierPass(joueur: Player, p: any)
 			end
 		end
 	end
+	appliquerPass(p)
 end
 
 function Robux.Initialiser(contexte: Contexte)
@@ -139,11 +329,11 @@ function Robux.Initialiser(contexte: Contexte)
 			return
 		end
 		p.Achats.Passes[pass.Cle] = true
-		if pass.Cle == "endurance" or pass.Cle == "vip" then
-			p.Energie = math.min(ctx.EnergieMax(p), p.Energie + (if pass.Cle == "vip" then 10 else 30))
-		end
+		appliquerPass(p)
+		p.Energie = math.min(ctx.EnergieMax(p), p.Energie + Robux.EnergieBonus(p))
 		Merci:FireClient(joueur, "pass", pass.Cle)
 		ctx.Notifier(joueur, `{pass.Icone} {pass.Nom} activé pour toujours. Merci ❤`, "achat")
+		ctx.Style(joueur)
 		ctx.EnvoyerEtat(joueur)
 		if ctx.PeutSauver(joueur) then
 			task.spawn(ctx.Sauver, joueur)

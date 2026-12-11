@@ -81,8 +81,7 @@ end
 
 local function energieMax(p: Partie): number
 	local gammeLit = Catalogue.MeilleureGamme(p.Possedes, "Lit")
-	local bonusPass = (if Robux.APass(p, "vip") then 10 else 0) + (if Robux.APass(p, "endurance") then 30 else 0)
-	return Config.EnergieMax + (Catalogue.ConfortLit[gammeLit] or 0) + p.Forme * 2 + bonusPass
+	return Config.EnergieMax + (Catalogue.ConfortLit[gammeLit] or 0) + p.Forme * 2 + Robux.EnergieBonus(p)
 end
 
 local function gammes(p: Partie): { [string]: number }
@@ -110,7 +109,7 @@ local function envoyerEtat(joueur: Player)
 	VieVille.Besoins(joueur, p)
 	VieVille.MettreAJourMonde(p)
 	Gloire.Verifier(joueur, p)
-	Titres.Verifier(joueur, p, session.Occupe, Robux.APass(p, "vip"))
+	Titres.Verifier(joueur, p, session.Occupe)
 	local niveau = Niveaux.Pour(p.Abonnes)
 	local grade = Grades.Pour(p.Abonnes)
 	local gradeSuivant = Grades.Suivant(grade.Numero)
@@ -164,7 +163,7 @@ local function envoyerEtat(joueur: Player)
 			Suivant = if gradeSuivant then gradeSuivant.Nom else nil,
 			SuivantAbonnes = if gradeSuivant then gradeSuivant.Abonnes else nil,
 		},
-		Boutique = { Passes = p.Achats.Passes, Viral = p.Achats.Viral },
+		Boutique = Robux.EtatClient(p),
 	})
 	if not session.Occupe then
 		Monde.ReglerHeure(p.Heure)
@@ -254,7 +253,7 @@ local function acheter(joueur: Player, id: string)
 	p.Argent -= prix
 	VieVille.Banque(p, `Électro Comptoir : {objet.Nom}`, -prix)
 	table.insert(p.Commandes, { Id = id, JourLivraison = p.Jour + Config.DelaiLivraisonJours })
-	if Robux.APass(p, "express") then
+	if Robux.Express(p) then
 		livrerMaintenant(joueur, p)
 		notifier(joueur, "📦 Livraison express : ton carton t'attend déjà devant la porte !", "carton")
 	end
@@ -376,6 +375,9 @@ local function dormir(joueur: Player)
 	local fail: string? = nil
 	for _, video in p.Videos do
 		local vues, abonnes = Studio.Nuit(p, video, gammeAmbiance)
+		-- boutique : boosts de vues et d'abonnés
+		vues = math.floor(vues * Robux.MultVues(p))
+		abonnes *= Robux.MultVues(p) * Robux.MultAbonnes(p)
 		local format = Formats.Obtenir(video.Format)
 		local multArgent = if format then format.MultArgent else 1
 		video.VuesTotales += vues
@@ -405,12 +407,7 @@ local function dormir(joueur: Player)
 	if Progression.Employe(p, "sam") then
 		argentNuit *= 1.15
 	end
-	if Robux.APass(p, "argent_x2") then
-		argentNuit *= 2
-	end
-	if Robux.APass(p, "vip") then
-		argentNuit *= 1.1
-	end
+	argentNuit *= Robux.MultArgent(p)
 	Classement.AjouterVues(p, vuesNuit)
 	argentNuit = math.floor(argentNuit)
 	p.Abonnes += abonnesNuit
@@ -421,6 +418,7 @@ local function dormir(joueur: Player)
 
 	p.Jour += 1
 	p.Heure = Config.HeureReveil
+	local cadeauVip = Robux.CadeauDuMatin(p)
 	p.Energie = energieMax(p)
 	VieVille.Nuit(p)
 	local salaires = Progression.Nuit(joueur, p)
@@ -484,6 +482,9 @@ local function dormir(joueur: Player)
 	task.delay(1.5, Communaute.ApresReveil, joueur, p)
 	task.delay(4, Progression.ApresReveil, joueur, p)
 	task.delay(9, Gloire.ApresReveil, joueur, p)
+	if cadeauVip > 0 then
+		task.delay(2.5, notifier, joueur, `🎁 Cadeau VIP du matin : +{cadeauVip} €`, "argent")
+	end
 end
 
 -- ---------------------------------------------------------------- joueurs
@@ -543,9 +544,9 @@ function Partie.Demarrer()
 	end
 	local function estVip(joueur: Player): boolean
 		local p = partieJoueur(joueur)
-		return p ~= nil and Robux.APass(p, "vip")
+		return p ~= nil and Robux.NiveauVip(p) > 0
 	end
-	Titres.Initialiser(partieJoueur, estVip)
+	Titres.Initialiser(partieJoueur)
 	Classement.Initialiser({ Partie = partieJoueur, Vip = estVip })
 	Robux.Initialiser({
 		Partie = partieJoueur,
@@ -561,7 +562,11 @@ function Partie.Demarrer()
 		EnvoyerEtat = envoyerEtat,
 		EnergieMax = energieMax,
 		Livrer = livrerMaintenant,
+		AfficherCartons = function(p)
+			Monde.AfficherCartons(p.Cartons)
+		end,
 		Banque = VieVille.Banque,
+		Style = Titres.Style,
 	})
 
 	-- la création de vidéos (menu, tournage, montage, miniature, titre, séries, collabs)
@@ -593,7 +598,14 @@ function Partie.Demarrer()
 				siege:Sit(humanoide)
 			end
 		end,
-		ConsommerInspiration = Activites.ConsommerInspiration,
+		ConsommerInspiration = function(p)
+			-- carnet d'idées de la boutique : inspiration au maximum, sans toucher à la réserve
+			if p.Achats.Idees > 0 then
+				p.Achats.Idees -= 1
+				return 1
+			end
+			return Activites.ConsommerInspiration(p)
+		end,
 		ApresVideo = function(joueur, p, formatId, lieu, etoiles)
 			Activites.ApresVideo(joueur, p, formatId, lieu, etoiles)
 			Communaute.ApresVideo(joueur, p)

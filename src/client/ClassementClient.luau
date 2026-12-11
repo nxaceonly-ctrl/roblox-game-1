@@ -352,7 +352,7 @@ end
 
 local prix: { [string]: number } = {}
 
-local function prixReel(id: number, genre: Enum.InfoType, defaut: number, maj: (number) -> ())
+local function prixReel(id: number, genre: Enum.InfoType, maj: (number) -> ())
 	if id == 0 then
 		return
 	end
@@ -365,74 +365,200 @@ local function prixReel(id: number, genre: Enum.InfoType, defaut: number, maj: (
 		local ok, info = pcall(function()
 			return MarketplaceService:GetProductInfo(id, genre)
 		end)
-		local p = if ok and info and (info :: any).PriceInRobux then (info :: any).PriceInRobux else defaut
-		prix[cle] = p
-		maj(p)
+		if ok and info and (info :: any).PriceInRobux then
+			prix[cle] = (info :: any).PriceInRobux
+			maj(prix[cle])
+		end
 	end)
 end
 
+local function duree(secondes: number): string
+	secondes = math.max(0, math.floor(secondes))
+	local j = secondes // 86400
+	local h = (secondes % 86400) // 3600
+	local m = (secondes % 3600) // 60
+	if j > 0 then
+		return `{j} j {h} h`
+	elseif h > 0 then
+		return `{h} h {string.format("%02d", m)}`
+	end
+	return `{m} min {string.format("%02d", secondes % 60)}`
+end
+
+local function ruban(carte: Frame, texte: string, couleur: Color3)
+	local e = Ui.Boite(carte, UDim2.fromOffset(170, 24), UDim2.new(0.5, -85, 0, -12), couleur, 12)
+	e.ZIndex = carte.ZIndex + 2
+	local t = Ui.Texte(e, texte, UDim2.fromScale(1, 1), UDim2.new(), 13, C.Fond, true)
+	t.TextXAlignment = Enum.TextXAlignment.Center
+	t.ZIndex = e.ZIndex
+end
+
+local function boutonAchat(carte: Frame, texte: string, actif: boolean, pos: UDim2?, taille: UDim2?): TextButton
+	return Ui.Bouton(
+		carte,
+		texte,
+		taille or UDim2.new(1, -24, 0, 40),
+		pos or UDim2.new(0, 12, 1, -52),
+		if actif then VERT else C.Fond,
+		18
+	)
+end
+
+local function acheterProduit(d: Produits.Developpeur)
+	if d.Id == 0 then
+		Interface.Notifier("Bientôt disponible !", "info")
+		return
+	end
+	MarketplaceService:PromptProductPurchase(joueur, d.Id)
+end
+
+local function acheterPass(pass: Produits.Pass)
+	if pass.Id == 0 then
+		Interface.Notifier("Bientôt disponible !", "info")
+		return
+	end
+	MarketplaceService:PromptGamePassPurchase(joueur, pass.Id)
+end
+
+local function boutique(): any
+	return etat and etat.Boutique or {}
+end
+
+-- Carte d'un produit de développeur (argent, boost, coup de pouce, offre)
 local function carteProduit(parent: Instance, taille: UDim2, pos: UDim2, d: Produits.Developpeur)
+	local b = boutique()
+	local deja = d.Unique and b.Packs and b.Packs[d.Cle] == true
 	local c = Ui.Boite(parent, taille, pos, C.Carte, 14)
 	Ui.Contour(c, if d.Etiquette then OR else C.Violet, if d.Etiquette then 3 else 1)
 	if d.Etiquette then
-		local e = Ui.Boite(c, UDim2.fromOffset(150, 24), UDim2.new(0.5, -75, 0, -12), OR, 12)
-		local t = Ui.Texte(e, d.Etiquette, UDim2.fromScale(1, 1), UDim2.new(), 13, C.Fond, true)
-		t.TextXAlignment = Enum.TextXAlignment.Center
+		ruban(c, d.Etiquette, OR)
 	end
 	if d.Bonus then
-		local b = Ui.Boite(c, UDim2.fromOffset(74, 26), UDim2.new(1, -82, 0, 16), C.Rouge, 13)
-		local t = Ui.Texte(b, `+{d.Bonus} %`, UDim2.fromScale(1, 1), UDim2.new(), 14, C.Texte, true)
+		local bb = Ui.Boite(c, UDim2.fromOffset(74, 26), UDim2.new(1, -82, 0, 16), C.Rouge, 13)
+		local t = Ui.Texte(bb, `+{d.Bonus} %`, UDim2.fromScale(1, 1), UDim2.new(), 14, C.Texte, true)
 		t.TextXAlignment = Enum.TextXAlignment.Center
 	end
-	local icone = Ui.Texte(c, d.Icone, UDim2.new(1, 0, 0, 64), UDim2.fromOffset(0, 18), 52)
+	local icone = Ui.Texte(c, d.Icone, UDim2.new(1, 0, 0, 60), UDim2.fromOffset(0, 18), 50)
 	icone.TextXAlignment = Enum.TextXAlignment.Center
-	local nom = Ui.Texte(c, d.Nom, UDim2.new(1, -20, 0, 24), UDim2.fromOffset(10, 86), 17, C.Texte, true)
+	local nom = Ui.Texte(c, d.Nom, UDim2.new(1, -20, 0, 24), UDim2.fromOffset(10, 82), 17, C.Texte, true)
 	nom.TextXAlignment = Enum.TextXAlignment.Center
-	if d.Argent then
+	local y = 108
+	if d.Argent and d.Onglet == "argent" or d.Onglet == "offre" and d.Argent and not d.Objets then
 		local a = Ui.Texte(
 			c,
-			`+{Grades.Nombre(d.Argent)} €`,
+			`+{Grades.Nombre(d.Argent or 0)} €`,
 			UDim2.new(1, -20, 0, 30),
-			UDim2.fromOffset(10, 110),
+			UDim2.fromOffset(10, y),
 			26,
 			C.Turquoise,
 			true
 		)
 		a.TextXAlignment = Enum.TextXAlignment.Center
 		a.Font = Enum.Font.GothamBlack
+		y += 34
 	end
-	local desc = Ui.Texte(
+	local desc = Ui.Texte(c, d.Description, UDim2.new(1, -24, 0, 52), UDim2.fromOffset(12, y), 13, C.Doux)
+	desc.TextXAlignment = Enum.TextXAlignment.Center
+	desc.TextYAlignment = Enum.TextYAlignment.Top
+	-- boost temporaire déjà actif
+	if d.Temp and b.Temp then
+		local actifs = {}
+		for genre in d.Temp do
+			local reste = b.Temp[genre] or 0
+			if reste > 0 then
+				table.insert(actifs, `{Produits.Temporaires[genre].Icone} {reste} nuit(s)`)
+			end
+		end
+		if #actifs > 0 then
+			local x = Ui.Texte(
+				c,
+				`Actif : {table.concat(actifs, " · ")} (ça s'ajoute)`,
+				UDim2.new(1, -24, 0, 18),
+				UDim2.new(0, 12, 1, -74),
+				12,
+				C.Or,
+				true
+			)
+			x.TextXAlignment = Enum.TextXAlignment.Center
+		end
+	end
+	local texte = if deja then "✓ Déjà acheté" elseif d.Id == 0 then "Bientôt" else `R$ {Grades.Nombre(d.Robux)}`
+	local bouton = boutonAchat(c, texte, not deja and d.Id ~= 0)
+	if not deja then
+		prixReel(d.Id, Enum.InfoType.Product, function(p)
+			bouton.Text = `R$ {Grades.Nombre(p)}`
+		end)
+		bouton.Activated:Connect(function()
+			acheterProduit(d)
+		end)
+	end
+	return c
+end
+
+-- Carte large d'un pack youtubeur (contenu détaillé)
+local function cartePack(parent: Instance, taille: UDim2, pos: UDim2, d: Produits.Developpeur, grand: boolean?)
+	local b = boutique()
+	local deja = b.Packs and b.Packs[d.Cle] == true
+	local c = Ui.Boite(parent, taille, pos, if grand then RGB(48, 20, 40) else C.Carte, 14)
+	Ui.Contour(c, if d.Etiquette then OR else C.Rouge, if grand then 3 else 2)
+	if d.Etiquette then
+		ruban(c, d.Etiquette, OR)
+	end
+	local tailleIcone = if grand then 72 else 52
+	Ui.Texte(c, d.Icone, UDim2.fromOffset(tailleIcone + 10, tailleIcone + 10), UDim2.fromOffset(16, 14), tailleIcone)
+	local x0 = tailleIcone + 34
+	local nom = Ui.Texte(
+		c,
+		d.Nom,
+		UDim2.new(1, -x0 - 16, 0, 28),
+		UDim2.fromOffset(x0, 16),
+		if grand then 26 else 20,
+		C.Texte,
+		true
+	)
+	nom.Font = Enum.Font.GothamBlack
+	Ui.Texte(
 		c,
 		d.Description,
-		UDim2.new(1, -24, 0, 50),
-		UDim2.fromOffset(12, if d.Argent then 142 else 114),
+		UDim2.new(1, -x0 - 16, 0, 36),
+		UDim2.fromOffset(x0, if grand then 48 else 42),
 		13,
 		C.Doux
 	)
-	desc.TextXAlignment = Enum.TextXAlignment.Center
-	desc.TextYAlignment = Enum.TextYAlignment.Top
-	local bouton = Ui.Bouton(
+	local contenuPack: { string } = d.Contenu or {}
+	for i, ligne in contenuPack do
+		Ui.Texte(
+			c,
+			`✔ {ligne}`,
+			UDim2.new(1, -40, 0, 20),
+			UDim2.fromOffset(20, (if grand then 90 else 80) + i * 22),
+			14,
+			C.Texte
+		)
+	end
+	local texte = if deja then "✓ Déjà acheté" elseif d.Id == 0 then "Bientôt" else `R$ {Grades.Nombre(d.Robux)}`
+	local bouton = boutonAchat(
 		c,
-		if d.Id == 0 then "Bientôt" else `R$ {Grades.Court(d.Robux)}`,
-		UDim2.new(1, -24, 0, 40),
-		UDim2.new(0, 12, 1, -52),
-		if d.Id == 0 then C.Fond else VERT,
-		18
+		texte,
+		not deja and d.Id ~= 0,
+		if grand then UDim2.new(1, -236, 1, -60) else nil,
+		if grand then UDim2.fromOffset(220, 46) else nil
 	)
-	prixReel(d.Id, Enum.InfoType.Product, d.Robux, function(p)
-		bouton.Text = `R$ {Grades.Court(p)}`
-	end)
-	bouton.Activated:Connect(function()
-		if d.Id == 0 then
-			Interface.Notifier("Bientôt disponible !", "info")
-			return
-		end
-		MarketplaceService:PromptProductPurchase(joueur, d.Id)
-	end)
+	if not deja then
+		prixReel(d.Id, Enum.InfoType.Product, function(p)
+			bouton.Text = `R$ {Grades.Nombre(p)}`
+		end)
+		bouton.Activated:Connect(function()
+			acheterProduit(d)
+		end)
+	end
+	return c
 end
 
 local function cartePass(parent: Instance, taille: UDim2, pos: UDim2, pass: Produits.Pass)
-	local possede = etat and etat.Boutique and etat.Boutique.Passes[pass.Cle] == true
+	local b = boutique()
+	local possede = b.Passes and b.Passes[pass.Cle] == true
+	local inclus = pass.RangVip ~= nil and not possede and (b.Vip or 0) > pass.RangVip
 	local c = Ui.Boite(parent, taille, pos, C.Carte, 14)
 	Ui.Contour(c, pass.Couleur, if possede then 3 else 2)
 	Ui.Texte(c, pass.Icone, UDim2.fromOffset(64, 64), UDim2.fromOffset(14, 10), 46)
@@ -440,35 +566,108 @@ local function cartePass(parent: Instance, taille: UDim2, pos: UDim2, pass: Prod
 		Enum.Font.GothamBlack
 	Ui.Texte(c, pass.Description, UDim2.new(1, -96, 0, 34), UDim2.fromOffset(84, 40), 13, C.Doux)
 	for i, a in pass.Avantages do
-		Ui.Texte(c, `✔ {a}`, UDim2.new(1, -28, 0, 20), UDim2.fromOffset(16, 70 + i * 22), 14, C.Texte)
+		Ui.Texte(c, `✔ {a}`, UDim2.new(1, -28, 0, 20), UDim2.fromOffset(16, 66 + i * 22), 14, C.Texte)
 	end
 	local texte = if possede
 		then "✓ Possédé"
+		elseif inclus then "✓ Inclus dans ton VIP"
 		elseif pass.Id == 0 then "Bientôt"
-		else `R$ {Grades.Court(pass.Robux)}`
-	local bouton = Ui.Bouton(
-		c,
-		texte,
-		UDim2.new(1, -24, 0, 40),
-		UDim2.new(0, 12, 1, -52),
-		if possede or pass.Id == 0 then C.Fond else VERT,
-		18
-	)
-	if not possede then
-		prixReel(pass.Id, Enum.InfoType.GamePass, pass.Robux, function(p)
-			bouton.Text = `R$ {Grades.Court(p)}`
+		else `R$ {Grades.Nombre(pass.Robux)}`
+	local bouton = boutonAchat(c, texte, not possede and not inclus and pass.Id ~= 0)
+	if not possede and not inclus then
+		prixReel(pass.Id, Enum.InfoType.GamePass, function(p)
+			bouton.Text = `R$ {Grades.Nombre(p)}`
+		end)
+		bouton.Activated:Connect(function()
+			acheterPass(pass)
 		end)
 	end
-	bouton.Activated:Connect(function()
-		if possede then
-			return
-		end
-		if pass.Id == 0 then
-			Interface.Notifier("Bientôt disponible !", "info")
-			return
-		end
-		MarketplaceService:PromptGamePassPurchase(joueur, pass.Id)
-	end)
+	return c
+end
+
+-- Colonne d'un niveau VIP
+local function carteVip(parent: Instance, taille: UDim2, pos: UDim2, pass: Produits.Pass, recommande: boolean)
+	local b = boutique()
+	local niveau = b.Vip or 0
+	local rang = pass.RangVip or 1
+	local possede = niveau >= rang
+	local c = Ui.Boite(parent, taille, pos, C.Carte, 16)
+	Ui.Contour(c, pass.Couleur, if recommande then 4 else 2)
+	local fond = Instance.new("UIGradient")
+	fond.Color = ColorSequence.new(pass.Couleur:Lerp(C.Carte, 0.75), C.Carte)
+	fond.Rotation = 90
+	fond.Parent = c
+	if recommande then
+		ruban(c, "RECOMMANDÉ", pass.Couleur)
+	end
+	local icone = Ui.Texte(c, pass.Icone, UDim2.new(1, 0, 0, 70), UDim2.fromOffset(0, 22), 58)
+	icone.TextXAlignment = Enum.TextXAlignment.Center
+	local nom = Ui.Texte(c, pass.Nom, UDim2.new(1, -20, 0, 34), UDim2.fromOffset(10, 96), 28, pass.Couleur, true)
+	nom.TextXAlignment = Enum.TextXAlignment.Center
+	nom.Font = Enum.Font.GothamBlack
+	local desc = Ui.Texte(c, pass.Description, UDim2.new(1, -24, 0, 34), UDim2.fromOffset(12, 132), 13, C.Doux)
+	desc.TextXAlignment = Enum.TextXAlignment.Center
+	desc.TextYAlignment = Enum.TextYAlignment.Top
+	local liste = Instance.new("Frame")
+	liste.BackgroundTransparency = 1
+	liste.Size = UDim2.new(1, -28, 0, 0)
+	liste.AutomaticSize = Enum.AutomaticSize.Y
+	liste.Position = UDim2.fromOffset(16, 172)
+	liste.Parent = c
+	local l = Instance.new("UIListLayout")
+	l.Padding = UDim.new(0, 8)
+	l.SortOrder = Enum.SortOrder.LayoutOrder
+	l.Parent = liste
+	if rang > 1 then
+		local inc =
+			Ui.Texte(liste, "Tout le niveau d'avant, plus :", UDim2.new(1, 0, 0, 16), UDim2.new(), 12, C.Doux, true)
+		inc.LayoutOrder = 0
+	end
+	for i, a in pass.Avantages do
+		local x = Ui.Texte(liste, a, UDim2.new(1, 0, 0, 0), UDim2.new(), 14, C.Texte, true)
+		x.AutomaticSize = Enum.AutomaticSize.Y
+		x.LayoutOrder = i
+	end
+	local texte = if b.Passes and b.Passes[pass.Cle]
+		then "✓ Ton niveau"
+		elseif possede then "✓ Inclus"
+		elseif pass.Id == 0 then "Bientôt"
+		else `R$ {Grades.Nombre(pass.Robux)}`
+	local bouton =
+		boutonAchat(c, texte, not possede and pass.Id ~= 0, UDim2.new(0, 12, 1, -58), UDim2.new(1, -24, 0, 46))
+	if not possede then
+		prixReel(pass.Id, Enum.InfoType.GamePass, function(p)
+			bouton.Text = `R$ {Grades.Nombre(p)}`
+		end)
+		bouton.Activated:Connect(function()
+			acheterPass(pass)
+		end)
+	end
+end
+
+local function grille(
+	zone: Instance,
+	elements: { any },
+	colonnes: number,
+	hauteur: number,
+	y0: number,
+	dessin: (Instance, UDim2, UDim2, any) -> ()
+): number
+	local W = 744
+	local w = (W - (colonnes - 1) * 14) / colonnes
+	for i, e in elements do
+		local col = (i - 1) % colonnes
+		local lig = (i - 1) // colonnes
+		dessin(zone, UDim2.fromOffset(w, hauteur), UDim2.fromOffset(col * (w + 14), y0 + lig * (hauteur + 20)), e)
+	end
+	local lignes = math.ceil(#elements / colonnes)
+	return y0 + lignes * (hauteur + 20)
+end
+
+local function titreSection(zone: Instance, texte: string, y: number): TextLabel
+	local t = Ui.Texte(zone, texte, UDim2.new(1, 0, 0, 24), UDim2.fromOffset(0, y), 17, C.Or, true)
+	t.Font = Enum.Font.GothamBlack
+	return t
 end
 
 function ClassementClient.OuvrirBoutique(ongletDepart: string?)
@@ -479,7 +678,7 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 		return
 	end
 	Telephone.Ouvrir(false)
-	local f, contenu = Ui.Fenetre("🛒  BOUTIQUE", 900, 620, 80)
+	local f, contenu = Ui.Fenetre("🛒  BOUTIQUE ELYX", 1000, 680, 80)
 	fenetreBoutique = f
 	Ui.Contour(f, C.Rouge, 2)
 	local function fermer()
@@ -491,85 +690,228 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 	end
 	boutonFermer(f, fermer)
 
-	local onglet = ongletDepart or "argent"
-	local zone = Instance.new("Frame")
-	zone.BackgroundTransparency = 1
-	zone.Size = UDim2.new(1, -186, 1, 0)
-	zone.Position = UDim2.fromOffset(186, 0)
-	zone.Parent = contenu
+	-- bandeau d'état : VIP et boosts actifs
+	local bandeau = Ui.Texte(contenu, "", UDim2.new(1, -300, 0, 20), UDim2.fromOffset(240, -38), 14, C.Doux, true)
+	bandeau.TextXAlignment = Enum.TextXAlignment.Right
+
+	local onglet = ongletDepart or "une"
+	local zone = Ui.Liste(contenu, UDim2.new(1, -206, 1, 0), UDim2.fromOffset(206, 0), 0)
+	local layout = zone:FindFirstChildOfClass("UIListLayout")
+	if layout then
+		layout:Destroy() -- placement à la main
+	end
+	zone.AutomaticCanvasSize = Enum.AutomaticSize.None
 	local boutons: { [string]: TextButton } = {}
+	local minuteurs: { { Label: TextLabel, Fin: number, Avant: string } } = {}
+
+	local function minuteur(label: TextLabel, secondes: number, avant: string)
+		table.insert(minuteurs, { Label = label, Fin = os.clock() + secondes, Avant = avant })
+		label.Text = avant .. duree(secondes)
+	end
 
 	local function dessiner()
-		for c, b in boutons do
-			b.BackgroundColor3 = if c == onglet then C.Rouge else C.Carte
+		local b = boutique()
+		for c, bt in boutons do
+			bt.BackgroundColor3 = if c == onglet then C.Rouge else C.Carte
 		end
 		for _, e in zone:GetChildren() do
-			e:Destroy()
+			if e:IsA("GuiObject") then
+				e:Destroy()
+			end
 		end
-		local W = 674
-		if onglet == "argent" then
-			local packs = {}
-			for _, d in Produits.Developpeur do
-				if d.Onglet == "argent" then
-					table.insert(packs, d)
-				end
+		table.clear(minuteurs)
+		zone.CanvasPosition = Vector2.zero
+		-- bandeau
+		local morceaux = {}
+		local niveauVip = b.Vip or 0
+		if niveauVip > 0 then
+			table.insert(morceaux, ({ "👑 VIP", "💜 VIP+", "🔥 VIP Légende" })[niveauVip])
+		end
+		for genre, info in Produits.Temporaires do
+			local reste = b.Temp and b.Temp[genre] or 0
+			if reste > 0 then
+				table.insert(morceaux, `{info.Icone} {info.Nom} : {reste} nuit(s)`)
 			end
-			local w = (W - 28) / 3
-			for i, d in packs do
-				local col = (i - 1) % 3
-				local lig = (i - 1) // 3
-				carteProduit(zone, UDim2.fromOffset(w, 258), UDim2.fromOffset(col * (w + 14), 14 + lig * 278), d)
-			end
-		elseif onglet == "pass" then
-			local w = (W - 14) / 2
-			for i, pass in Produits.Pass do
-				local col = (i - 1) % 2
-				local lig = (i - 1) // 2
-				cartePass(zone, UDim2.fromOffset(w, 258), UDim2.fromOffset(col * (w + 14), 4 + lig * 272), pass)
-			end
-		else
-			local w = (W - 28) / 3
-			local i = 0
-			for _, d in Produits.Developpeur do
-				if d.Onglet == "boost" then
-					carteProduit(zone, UDim2.fromOffset(w, 258), UDim2.fromOffset(i * (w + 14), 14), d)
-					i += 1
-				end
-			end
-			if etat and etat.Boutique and etat.Boutique.Viral > 0 then
-				Ui.Texte(
+		end
+		if (b.Viral or 0) > 0 then
+			table.insert(morceaux, `🚀 {b.Viral} vidéo(s) boostée(s)`)
+		end
+		if (b.Idees or 0) > 0 then
+			table.insert(morceaux, `💡 {b.Idees} vidéo(s) inspirée(s)`)
+		end
+		bandeau.Text = table.concat(morceaux, "   ·   ")
+
+		local y = 16
+		if onglet == "une" then
+			-- offre de bienvenue
+			local debut = Produits.ParCle("pack_debut")
+			if debut and (b.Debut or 0) > 0 then
+				cartePack(zone, UDim2.fromOffset(744, 200), UDim2.fromOffset(0, y), debut, true)
+				local t = Ui.Texte(
 					zone,
-					`🚀 Vidéos boostées qui t'attendent : {etat.Boutique.Viral}`,
-					UDim2.new(1, 0, 0, 24),
-					UDim2.fromOffset(0, 290),
-					16,
-					C.Or,
+					"",
+					UDim2.fromOffset(300, 22),
+					UDim2.fromOffset(430, y + 200 - 46 - 42),
+					15,
+					C.Rouge,
 					true
 				)
+				t.TextXAlignment = Enum.TextXAlignment.Right
+				minuteur(t, b.Debut, "⏳ Se termine dans ")
+				y += 224
 			end
+			-- offres du jour
+			local titre = titreSection(zone, "", y)
+			minuteur(titre, b.FinOffres or 0, "🎯 OFFRES DU JOUR · nouvelles offres dans ")
+			y += 34
+			local offres = {}
+			for _, cle in b.Offres or {} do
+				local d = Produits.ParCle(cle)
+				if d then
+					table.insert(offres, d)
+				end
+			end
+			y = grille(zone, offres, 2, 250, y, carteProduit)
+			-- VIP mis en avant
+			titreSection(zone, "👑 DEVIENS VIP", y)
+			y += 34
+			local vips = {}
+			for _, p in Produits.Pass do
+				if p.RangVip then
+					table.insert(vips, p)
+				end
+			end
+			for i, p in vips do
+				local w = (744 - 28) / 3
+				local c =
+					Ui.Bouton(zone, "", UDim2.fromOffset(w, 74), UDim2.fromOffset((i - 1) * (w + 14), y), C.Carte, 16)
+				Ui.Contour(c, p.Couleur, 2)
+				Ui.Texte(
+					c,
+					`{p.Icone} {p.Nom}`,
+					UDim2.new(1, -20, 0, 26),
+					UDim2.fromOffset(12, 10),
+					18,
+					p.Couleur,
+					true
+				).Font =
+					Enum.Font.GothamBlack
+				Ui.Texte(c, p.Avantages[2] or "", UDim2.new(1, -20, 0, 22), UDim2.fromOffset(12, 40), 13, C.Doux)
+				c.Activated:Connect(function()
+					onglet = "vip"
+					dessiner()
+				end)
+			end
+			y += 94
+		elseif onglet == "argent" or onglet == "temp" or onglet == "conso" then
+			local liste = {}
+			for _, d in Produits.Developpeur do
+				if d.Onglet == onglet then
+					table.insert(liste, d)
+				end
+			end
+			local intro = if onglet == "argent"
+				then "💰 De l'argent du jeu, tout de suite. Plus le pack est gros, plus il y a de bonus."
+				elseif onglet == "temp" then "⏳ Des boosts de quelques nuits. En racheter un ajoute des nuits."
+				else "⚡ Des coups de pouce à usage unique, pour quand ça presse."
+			titreSection(zone, intro, y).TextColor3 = C.Doux
+			y += 34
+			y = grille(zone, liste, if onglet == "temp" then 2 else 3, 258, y, carteProduit)
+		elseif onglet == "pack" then
+			titreSection(zone, "🎒 Des setups complets livrés tout de suite. Un seul achat par pack.", y).TextColor3 =
+				C.Doux
+			y += 34
+			local liste = {}
+			for _, d in Produits.Developpeur do
+				if d.Onglet == "pack" and (d.Limite ~= "debut" or (b.Debut or 0) > 0) then
+					table.insert(liste, d)
+				end
+			end
+			y = grille(zone, liste, 2, 230, y, function(z, t, p, d)
+				cartePack(z, t, p, d)
+			end)
+			local note = Ui.Texte(
+				zone,
+				"Si tu as déjà un objet du pack (ou mieux), on te rembourse son prix en argent du jeu.",
+				UDim2.new(1, 0, 0, 20),
+				UDim2.fromOffset(0, y),
+				13,
+				C.Doux
+			)
+			note.TextXAlignment = Enum.TextXAlignment.Center
+			y += 30
+		elseif onglet == "vip" then
+			titreSection(zone, "👑 Trois niveaux de VIP, pour toujours. Chaque niveau inclut celui d'avant.", y).TextColor3 =
+				C.Doux
+			y += 34
+			local vips = {}
+			for _, p in Produits.Pass do
+				if p.RangVip then
+					table.insert(vips, p)
+				end
+			end
+			local w = (744 - 28) / 3
+			for i, p in vips do
+				carteVip(zone, UDim2.fromOffset(w, 470), UDim2.fromOffset((i - 1) * (w + 14), y + 12), p, i == 2)
+			end
+			y += 500
+		else -- style, pass
+			local liste = {}
+			for _, p in Produits.Pass do
+				if p.Onglet == onglet then
+					table.insert(liste, p)
+				end
+			end
+			local intro = if onglet == "style"
+				then "✨ Pour qu'on te reconnaisse de loin. Pour toujours."
+				else "🔓 Des avantages permanents pour ta chaîne."
+			titreSection(zone, intro, y).TextColor3 = C.Doux
+			y += 34
+			y = grille(zone, liste, 2, 236, y, cartePass)
 		end
+		zone.CanvasSize = UDim2.fromOffset(0, y + 16)
 	end
 	redessinerBoutique = dessiner
 
-	for i, o in { { "argent", "💰 Argent" }, { "pass", "👑 Pass" }, { "boost", "🚀 Boosts" } } do
-		local b =
-			Ui.Bouton(contenu, o[2], UDim2.fromOffset(170, 50), UDim2.fromOffset(0, 14 + (i - 1) * 60), C.Carte, 18)
-		boutons[o[1]] = b
+	for i, o in Produits.Onglets do
+		local b = Ui.Bouton(
+			contenu,
+			`{o.Icone} {o.Nom}`,
+			UDim2.fromOffset(190, 50),
+			UDim2.fromOffset(0, (i - 1) * 58),
+			C.Carte,
+			16
+		)
+		b.TextXAlignment = Enum.TextXAlignment.Left
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft = UDim.new(0, 16)
+		pad.Parent = b
+		boutons[o.Cle] = b
 		b.Activated:Connect(function()
-			onglet = o[1]
+			onglet = o.Cle
 			dessiner()
 		end)
 	end
 	local note = Ui.Texte(
 		contenu,
-		"Achats en Robux. Tout le jeu peut se finir sans rien acheter : c'est juste un coup de pouce, et un soutien à ELYX Studio ❤",
-		UDim2.fromOffset(170, 140),
-		UDim2.new(0, 0, 1, -150),
+		"Tout le jeu peut se finir sans rien acheter. Chaque achat soutient ELYX Studio ❤",
+		UDim2.fromOffset(190, 80),
+		UDim2.new(0, 0, 1, -80),
 		12,
 		C.Doux
 	)
 	note.TextYAlignment = Enum.TextYAlignment.Bottom
 	dessiner()
+	task.spawn(function()
+		while f.Parent do
+			for _, m in minuteurs do
+				if m.Label.Parent then
+					m.Label.Text = m.Avant .. duree(m.Fin - os.clock())
+				end
+			end
+			task.wait(1)
+		end
+	end)
 end
 
 -- ---------------------------------------------------------------- promotion
@@ -777,6 +1119,27 @@ function ClassementClient.Demarrer()
 			ClassementClient.OuvrirClassement()
 		elseif input.KeyCode == Enum.KeyCode.B then
 			ClassementClient.OuvrirBoutique()
+		end
+	end)
+
+	-- nom animé (arc-en-ciel, VIP Légende) au-dessus de la tête
+	task.spawn(function()
+		local t = 0
+		while true do
+			t += task.wait(0.05)
+			local perso = joueur.Character
+			local tete = perso and perso:FindFirstChild("Head")
+			local bb = tete and tete:FindFirstChild("TitreCreateur")
+			local anime = bb and bb:GetAttribute("Anime")
+			if bb and anime then
+				local nom = bb:FindFirstChild("Nom")
+				local g = nom and nom:FindFirstChild("Degrade") :: UIGradient?
+				if g then
+					g.Offset = if anime == "arc"
+						then Vector2.new(math.sin(t * 1.3) * 0.5, 0)
+						else Vector2.new((t * 0.7) % 2 - 1, 0)
+				end
+			end
 		end
 	end)
 

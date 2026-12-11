@@ -116,6 +116,7 @@ export type Theme = {
 	Mur: Color3, -- couleur du mur derrière le bureau
 	Description: string,
 	Exclusif: boolean?, -- gagné avec les défis de la semaine, pas en vente
+	Boutique: boolean?, -- exclusif de la boutique Robux
 }
 
 local RGB = Color3.fromRGB
@@ -209,6 +210,19 @@ Maison.Themes = {
 		Mur = RGB(14, 22, 34),
 		Description = "Exclusif : vert-violet qui ondule, comme une aurore boréale.",
 		Exclusif = true,
+	},
+	{
+		Id = "elyx",
+		Nom = "ELYX rouge & noir",
+		Emoji = "🎨",
+		Prix = 0,
+		Niveau = 1,
+		Formats = { "gaming", "reaction", "short" },
+		Couleurs = { RGB(255, 30, 50), RGB(150, 0, 20) },
+		Mur = RGB(12, 10, 14),
+		Description = "Exclusif boutique : la signature d'ELYX Studio.",
+		Exclusif = true,
+		Boutique = true,
 	},
 } :: { Theme }
 

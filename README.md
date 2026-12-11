@@ -159,3 +159,12 @@ Le vrai nom du jeu.
 - **Classement mondial** (`src/server/Classement.luau`) : 5 OrderedDataStore (abonnés, vues, vues de la semaine, meilleure vidéo, fortune). Top 100 relu toutes les 90 s, top 50 envoyé au joueur avec son rang et l'écart avec celui devant. Fenêtre complète (bouton 🏆 ou touche L). Hall of Fame dans le parc : écran géant qui fait défiler les classements et podium avec les avatars du top 3.
 - **Boutique Robux** (`src/shared/Produits.luau`, `src/server/Robux.luau`) : 5 packs d'argent, 3 boosts (produits de développeur) et 4 pass. Bouton 🛒 ou touche B. `ProcessReceipt` : un reçu n'est accordé qu'une fois, et seulement après une sauvegarde réussie.
 - **À faire sur le Creator Hub** : créer les produits et les pass, puis copier leurs Id dans `src/shared/Produits.luau` (tant qu'un Id vaut 0, l'article affiche « Bientôt »).
+
+## v1.1 : boutique enrichie
+
+- 8 onglets : À la une (offre de bienvenue 72 h, 2 offres du jour qui tournent à minuit UTC, VIP), Argent, VIP, Packs youtubeur, Boosts, Coups de pouce, Style, Pass.
+- 23 produits de développeur et 11 pass, tous décrits dans `src/shared/Produits.luau` (Id à 0 = « Bientôt »).
+- VIP en 3 niveaux (VIP, VIP+, VIP Légende), cumulatifs : bonus d'argent, d'énergie, cadeau chaque matin, livraison express, nom animé, aura, thème ELYX.
+- Packs youtubeur à achat unique : le matériel arrive en cartons tout de suite ; ce qu'on a déjà (ou mieux) est remboursé en argent du jeu.
+- Boosts temporaires en nuits de jeu (argent ×2, abonnés ×2, vues +50 %), cumulables.
+- Style : aura, traînée néon, nom arc-en-ciel, thème ELYX.

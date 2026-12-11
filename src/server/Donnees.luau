@@ -198,6 +198,11 @@ export type Partie = {
 		Robux: number, -- Robux dépensés au total
 		Viral: number, -- vidéos boostées restantes
 		Passes: { [string]: boolean }, -- pass possédés (revérifiés à chaque connexion)
+		Packs: { [string]: boolean }, -- packs à achat unique déjà pris
+		Temp: { [string]: number }, -- boosts temporaires : type → jour de fin (exclu)
+		Debut: number, -- os.time() de la première partie (offre de bienvenue)
+		Cadeau: number, -- dernier jour où le cadeau VIP a été donné
+		Idees: number, -- vidéos inspirées achetées (+1 étoile chacune)
 	},
 }
 
@@ -319,7 +324,17 @@ function Donnees.Nouvelle(): Partie
 		Fin = { Etape = 0, Vue = false },
 		Grade = 0,
 		ClassementSemaine = { Num = 0, Vues = 0 },
-		Achats = { Recus = {}, Robux = 0, Viral = 0, Passes = {} },
+		Achats = {
+			Recus = {},
+			Robux = 0,
+			Viral = 0,
+			Passes = {},
+			Packs = {},
+			Temp = {},
+			Debut = 0,
+			Cadeau = 0,
+			Idees = 0,
+		},
 	}
 end
 
@@ -329,7 +344,14 @@ local function completer(brute: any): Partie
 	if type(brute) == "table" then
 		for cle, valeur in brute do
 			if partie[cle] ~= nil and type(partie[cle]) == type(valeur) then
-				partie[cle] = valeur
+				if cle == "Achats" then
+					-- sous-champs ajoutés après coup : on garde les valeurs par défaut manquantes
+					for sous, v in valeur do
+						partie.Achats[sous] = v
+					end
+				else
+					partie[cle] = valeur
+				end
 			end
 		end
 	end
