@@ -13,3 +13,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
+outils/apercu/node_modules/
+outils/apercu/*.png
+outils/apercu/scene.json

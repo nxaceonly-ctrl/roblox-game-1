@@ -1,5 +1,5 @@
 {
-  "name": "roblox-game-1",
+  "name": "creator-life",
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
@@ -17,6 +17,24 @@
         "Client": {
           "$path": "src/client"
         }
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "Technology": "Future"
+      }
+    },
+    "Players": {
+      "$properties": {
+        "MaxPlayers": 1
+      }
+    },
+    "ReplicatedFirst": {
+      "$path": "src/first"
+    },
+    "LocalizationService": {
+      "Traductions": {
+        "$path": "src/localisation/Traductions.csv"
       }
     }
   }
