@@ -100,10 +100,12 @@ local fauxServices = {
 	CollectionService = CS,
 	TweenService = { Create = function() return { Play = function() end, Completed = { Connect = function() end, Wait = function() end } } end },
 	RunService = { Heartbeat = { Connect = function() end }, IsServer = function() return true end, IsStudio = function() return true end },
+	DataStoreService = {}, MarketplaceService = {}, UserService = {},
 	Players = { PlayerAdded = { Connect = function() end }, GetPlayers = function() return {} end },
 }
 local proxyGame = setmetatable({}, {
 	__index = function(_, k)
+		if k == "JobId" then return _G.JOBID or "" end
 		if k == "GetService" then
 			return function(_, n) return fauxServices[n] or game:GetService(n) end
 		end
@@ -136,6 +138,7 @@ local function req(m)
 	src = src:gsub("p%.Position = o%.Pos", "p.CFrame = CFrame.new(o.Pos)")
 	src = src:gsub("r%.Position %+", "r.CFrame.Position +")
 	src = src:gsub("racine%.Position%.X", "racine.CFrame.Position.X")
+	src = src:gsub("([%w_%.]+)%.Triggered:Connect%(", "FAUX(%1, ")
 	local f = luau.load(src, { debugName = chemin, environment = e })
 	local r = f()
 	cache[cle] = r
@@ -144,6 +147,7 @@ end
 env = {
 	game = proxyGame, workspace = workspace, require = req, Random = Random, task = task,
 	tick = os.clock, time = os.clock, wait = function() end,
+	FAUX = function() end,
 }
 for k, v in roblox do if env[k] == nil then env[k] = v end end
 
@@ -152,5 +156,5 @@ local RS = game:GetService("ReplicatedStorage")
 local Monde = req(SSS.Server.Monde)
 
 return {
-	game = game, workspace = workspace, req = req, Monde = Monde, SSS = SSS, RS = RS, tags = tags,
+	game = game, workspace = workspace, req = req, Monde = Monde, faux = fauxServices, cache = cache, SSS = SSS, RS = RS, tags = tags,
 }

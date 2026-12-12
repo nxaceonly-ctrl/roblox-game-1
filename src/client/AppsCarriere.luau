@@ -226,6 +226,8 @@ Telephone.App({
 	Nom = "Histoire",
 	Emoji = "📖",
 	Couleur = Color3.fromRGB(110, 80, 200),
+	Groupe = "moi",
+	Onglet = "Histoire",
 	Construire = function(page, e)
 		local c = e.Carriere
 		if not c then
@@ -287,6 +289,8 @@ Telephone.App({
 	Nom = "Succès",
 	Emoji = "🏆",
 	Couleur = Color3.fromRGB(220, 160, 40),
+	Groupe = "moi",
+	Onglet = "Succès",
 	Construire = function(page, e)
 		local c = e.Carriere
 		if not c then
@@ -353,6 +357,8 @@ Telephone.App({
 	Nom = "Profil",
 	Emoji = "📸",
 	Couleur = Color3.fromRGB(230, 70, 70),
+	Groupe = "moi",
+	Onglet = "Profil",
 	Construire = function(page, e)
 		local c = e.Carriere
 		if not c then

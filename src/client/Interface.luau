@@ -349,15 +349,22 @@ local COULEUR_NOTIF: { [string]: Color3 } = {
 	idee = COULEURS.Or,
 }
 
+-- Une seule file de notifications : un message à la fois, en bas de l'écran.
+-- Les doublons en attente sont ignorés ; quand la file est longue, chaque message reste moins longtemps.
 local ordre = 0
-function Interface.Notifier(message: string, genre: string)
+local file: { { Message: string, Genre: string } } = {}
+local enCours = false
+
+local function montrer(message: string, genre: string, restants: number)
 	ordre += 1
 	local carte = cadre("Notif", UDim2.fromOffset(540, 0), UDim2.fromOffset(0, 0), pileNotifs)
 	carte.AutomaticSize = Enum.AutomaticSize.Y
 	carte.LayoutOrder = ordre
+	carte.BackgroundTransparency = 1
 	local trait = Instance.new("UIStroke")
 	trait.Color = COULEUR_NOTIF[genre] or COULEURS.Violet
 	trait.Thickness = 2
+	trait.Transparency = 1
 	trait.Parent = carte
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, 14)
@@ -368,15 +375,59 @@ function Interface.Notifier(message: string, genre: string)
 	local t = texte("Message", message, UDim2.fromScale(1, 0), UDim2.fromOffset(0, 0), carte, 16)
 	t.AutomaticSize = Enum.AutomaticSize.Y
 	t.TextXAlignment = Enum.TextXAlignment.Center
+	t.TextTransparency = 1
+	if restants > 0 then
+		local badge =
+			texte("Reste", `+{restants}`, UDim2.fromOffset(40, 20), UDim2.new(1, -30, 0, -14), carte, 12, COULEURS.Doux)
+		badge.TextXAlignment = Enum.TextXAlignment.Right
+	end
+	local info = TweenInfo.new(0.2)
+	TweenService:Create(carte, info, { BackgroundTransparency = 0 }):Play()
+	TweenService:Create(t, info, { TextTransparency = 0 }):Play()
+	TweenService:Create(trait, info, { Transparency = 0 }):Play()
+	local duree = if restants >= 3 then 2.2 elseif restants >= 1 then 3 else 4.2
+	if genre == "erreur" then
+		duree += 0.6
+	end
+	task.wait(duree)
+	TweenService:Create(carte, TweenInfo.new(0.25), { BackgroundTransparency = 1 }):Play()
+	TweenService:Create(t, TweenInfo.new(0.25), { TextTransparency = 1 }):Play()
+	TweenService:Create(trait, TweenInfo.new(0.25), { Transparency = 1 }):Play()
+	task.wait(0.28)
+	carte:Destroy()
+end
 
-	task.delay(5, function()
-		if carte.Parent then
-			TweenService:Create(carte, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
-			TweenService:Create(t, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
-			TweenService:Create(trait, TweenInfo.new(0.4), { Transparency = 1 }):Play()
-			task.wait(0.45)
-			carte:Destroy()
+function Interface.Notifier(message: string, genre: string)
+	for _, n in file do
+		if n.Message == message then
+			return -- déjà en attente
 		end
+	end
+	table.insert(file, { Message = message, Genre = genre })
+	-- au-delà de 8 en attente, on lâche les plus anciennes (sauf les erreurs)
+	while #file > 8 do
+		local retire = false
+		for i, n in file do
+			if n.Genre ~= "erreur" then
+				table.remove(file, i)
+				retire = true
+				break
+			end
+		end
+		if not retire then
+			table.remove(file, 1)
+		end
+	end
+	if enCours then
+		return
+	end
+	enCours = true
+	task.spawn(function()
+		while #file > 0 do
+			local n = table.remove(file, 1) :: { Message: string, Genre: string }
+			montrer(n.Message, n.Genre, #file)
+		end
+		enCours = false
 	end)
 end
 
@@ -474,7 +525,18 @@ end
 
 -- Cache ou montre l'interface de jeu (pendant les cinématiques)
 function Interface.Visible(visible: boolean)
-	for _, nom in { "Infos", "Objectif", "Defis", "BoutonTel", "Histoire", "BoutonClassement", "BoutonBoutique" } do
+	for _, nom in
+		{
+			"Infos",
+			"Objectif",
+			"Defis",
+			"BoutonTel",
+			"Histoire",
+			"BoutonClassement",
+			"BoutonBoutique",
+			"BoutonRaccourcis",
+		}
+	do
 		local f = ecran:FindFirstChild(nom)
 		if f and f:IsA("GuiObject") then
 			f.Visible = visible

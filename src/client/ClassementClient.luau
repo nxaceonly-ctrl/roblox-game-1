@@ -1453,6 +1453,8 @@ function ClassementClient.Demarrer()
 		Nom = "Classement",
 		Emoji = "🏆",
 		Couleur = RGB(200, 150, 30),
+		Groupe = "moi",
+		Onglet = "Classement",
 		Construire = function(page, e)
 			local g = e.Grade
 			if not g then

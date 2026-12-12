@@ -20,8 +20,11 @@ type App = {
 	Emoji: string,
 	Couleur: Color3,
 	Construire: (page: ScrollingFrame, etat: any) -> (),
+	Groupe: string?, -- rangée dans une appli à onglets (ex. « moi ») au lieu de l'accueil
+	Onglet: string?, -- nom de l'onglet dans cette appli
 }
 local apps: { App } = {}
+local groupes: { [string]: { App } } = {}
 local etat: any = nil
 local edition = false
 local perso: { Ordre: { string }, Caches: { string }, Fond: string }? = nil
@@ -84,7 +87,20 @@ local ecranTel: Frame? = nil
 local appOuverte: App? = nil
 
 function Telephone.App(app: App)
+	if app.Groupe then
+		local g = groupes[app.Groupe] or {}
+		groupes[app.Groupe] = g
+		table.insert(g, app)
+		return
+	end
 	table.insert(apps, app)
+end
+
+-- Ouvre directement une appli (ou un onglet de l'appli « Moi »)
+local ongletMoi = "Profil"
+local ouvrirApp: (string, string?) -> () = function() end
+function Telephone.OuvrirApp(id: string, onglet: string?)
+	ouvrirApp(id, onglet)
 end
 
 -- petite carte de liste (titre + lignes)
@@ -636,10 +652,12 @@ Telephone.App({
 })
 
 Telephone.App({
-	Id = "classement",
+	Id = "classement_ville",
 	Nom = "Classement",
 	Emoji = "🏆",
 	Couleur = Color3.fromRGB(230, 170, 30),
+	Groupe = "moi",
+	Onglet = "Classement",
 	Construire = function(page, e)
 		local com = e.Communaute
 		if not com then
@@ -727,6 +745,72 @@ Telephone.App({
 		end
 	end,
 })
+
+-- ---------------------------------------------------------------- « Moi » : profil, classements, succès, histoire
+
+local ONGLETS_MOI = { "Profil", "Classement", "Succès", "Histoire" }
+
+Telephone.App({
+	Id = "moi",
+	Nom = "Moi",
+	Emoji = "🙂",
+	Couleur = Color3.fromRGB(255, 90, 120),
+	Construire = function(page, e)
+		local barre = Instance.new("Frame")
+		barre.BackgroundTransparency = 1
+		barre.Size = UDim2.new(1, -8, 0, 32)
+		barre.LayoutOrder = -100
+		barre.Parent = page
+		local l = Instance.new("UIListLayout")
+		l.FillDirection = Enum.FillDirection.Horizontal
+		l.Padding = UDim.new(0, 4)
+		l.Parent = barre
+		for _, nom in ONGLETS_MOI do
+			local b = Ui.Bouton(
+				barre,
+				nom,
+				UDim2.new(0.25, -3, 1, 0),
+				UDim2.new(),
+				if nom == ongletMoi then Color3.fromRGB(255, 90, 120) else C.Carte,
+				12
+			)
+			b.TextScaled = true
+			local limite = Instance.new("UITextSizeConstraint")
+			limite.MaxTextSize = 12
+			limite.Parent = b
+			local pad = Instance.new("UIPadding")
+			pad.PaddingLeft = UDim.new(0, 3)
+			pad.PaddingRight = UDim.new(0, 3)
+			pad.Parent = b
+			b.Activated:Connect(function()
+				ongletMoi = nom
+				afficher()
+			end)
+		end
+		local liste: { App } = groupes.moi or {}
+		for _, a in liste do
+			if a.Onglet == ongletMoi then
+				a.Construire(page, e)
+			end
+		end
+	end,
+})
+
+ouvrirApp = function(id: string, onglet: string?)
+	for _, a in apps do
+		if a.Id == id then
+			appOuverte = a
+		end
+	end
+	if onglet then
+		ongletMoi = onglet
+	end
+	if not coque then
+		Telephone.Ouvrir(true)
+	else
+		afficher()
+	end
+end
 
 function Telephone.Demarrer()
 	local b = Ui.Bouton(Interface.Ecran(), "📱", UDim2.fromOffset(56, 56), UDim2.new(0, 16, 1, -76), C.Carte, 28)

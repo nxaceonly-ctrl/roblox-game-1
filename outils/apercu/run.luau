@@ -10,8 +10,23 @@ local monde = roblox.Instance.new("Folder"); monde.Name = "Monde"; monde.Parent 
 local Appart = H.req(H.SSS.Server.Monde.Appart)
 local ok, err = pcall(function() Appart.Construire(monde) end)
 if not ok then print("ERREUR Appart", err) end
-if mode == "ville" then
-	for _, nom in { "Ville", "Quartiers", "Magasin" } do
+if mode == "maisons" then
+	for _, nom in { "Ville", "Districts" } do
+		local mod = H.req(H.SSS.Server.Monde[nom]); mod.Construire(monde)
+	end
+	local okm, errm = pcall(function()
+		local Maisons = H.req(H.SSS.Server.Monde.Maisons)
+		local zone = monde:FindFirstChild("ZoneLit", true) or roblox.Instance.new("Part")
+		Maisons.Construire(monde, { Filmer = function() end, Dormir = function() end }, zone)
+		Maisons.AfficherTrophees({ "diplome", "argent", "or", "diamant" })
+		Maisons.AppliquerTheme("cyber", nil)
+		Maisons.AfficherExclusifs({ "neon_nom", "tapis_rouge", "statue" }, "SevenTV", "PIXEL GANG", "rouge")
+	end)
+	if not okm then print("ERREUR Maisons", errm) end
+end
+if mode == "ville" or mode == "districts" or mode == "tout" or mode == "hall" then
+	local noms = if mode == "districts" then { "Ville", "Districts" } elseif mode == "tout" then { "Ville", "Quartiers", "Magasin", "Districts" } elseif mode == "hall" then { "Ville", "Quartiers" } else { "Ville", "Quartiers", "Magasin" }
+	for _, nom in noms do
 		local okv, errv = pcall(function()
 			local mod = H.req(H.SSS.Server.Monde[nom])
 			if nom == "Magasin" then mod.Construire(monde, { Acheter = function() end, Travailler = function() end }) else mod.Construire(monde) end
@@ -19,11 +34,18 @@ if mode == "ville" then
 		if not okv then print("ERREUR", nom, errv) end
 	end
 end
+if mode == "tout" or mode == "hall" then
+	local okh, errh = pcall(function()
+		local Classement = H.req(H.SSS.Server.Classement)
+		Classement.ConstruireHall(monde)
+	end)
+	if not okh then print("ERREUR Hall", errh) end
+end
 -- installer les objets
 local Catalogue = H.req(H.RS.Shared.Catalogue)
 local Objets = H.req(H.RS.Shared.Objets)
 local objs = roblox.Instance.new("Folder"); objs.Name = "Objets"; objs.Parent = monde
-if mode == "plein" or mode == "ville" then
+if mode == "plein" or mode == "ville" or mode == "maisons" or mode == "tout" then
 	local vus = {}
 	for _, o in Catalogue.Liste do
 		local cle = o.Categorie

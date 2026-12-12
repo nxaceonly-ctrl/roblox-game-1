@@ -23,6 +23,21 @@ export type Objet = {
 	Position: Vector3, -- point de pose au sol (ou sur le bureau)
 	Rotation: number, -- en degrés, autour de la verticale (0 = face vers +Z)
 	Description: string,
+	Effet: Effet?, -- meubles : effet concret (v1.6 : plus aucun objet « pour rien »)
+}
+
+export type Effet = { Texte: string, Vues: number?, Abonnes: number?, Energie: number?, Idee: number? }
+
+-- Chaque meuble a un vrai effet, écrit dans sa description
+local EFFETS: { [string]: Effet } = {
+	canape = { Texte = "+5 d'énergie max", Energie = 5 },
+	table_basse = { Texte = "+2 % de vues la nuit", Vues = 0.02 },
+	plante = { Texte = "+2 % d'abonnés la nuit", Abonnes = 0.02 },
+	tapis = { Texte = "+2 % de vues la nuit", Vues = 0.02 },
+	poster = { Texte = "+3 % de vues la nuit", Vues = 0.03 },
+	lampe_ambiance = { Texte = "+3 % d'abonnés la nuit", Abonnes = 0.03 },
+	bibliotheque = { Texte = "+1 idée de vidéo chaque matin", Idee = 1 },
+	aquarium = { Texte = "+5 % d'abonnés la nuit", Abonnes = 0.05 },
 }
 
 local HB = 3.3 -- hauteur du bureau
@@ -415,6 +430,11 @@ local PAR_ID: { [string]: Objet } = {}
 for _, objet in LISTE do
 	assert(PAR_ID[objet.Id] == nil, "Id en double dans le catalogue : " .. objet.Id)
 	PAR_ID[objet.Id] = objet
+	local effet = EFFETS[objet.Id]
+	if effet then
+		objet.Effet = effet
+		objet.Description ..= ` Effet : {effet.Texte}.`
+	end
 end
 
 local CATEGORIES_A_GAMME: { Categorie } =
@@ -439,6 +459,21 @@ Catalogue.NomsCategories = {
 
 -- Bonus d'énergie max selon la gamme du lit
 Catalogue.ConfortLit = { 0, 15, 30 } :: { number }
+
+-- Total des effets des meubles possédés
+function Catalogue.Bonus(possedes: { string }): { Vues: number, Abonnes: number, Energie: number, Idee: number }
+	local b = { Vues = 0, Abonnes = 0, Energie = 0, Idee = 0 }
+	for _, id in possedes do
+		local e = EFFETS[id]
+		if e then
+			b.Vues += e.Vues or 0
+			b.Abonnes += e.Abonnes or 0
+			b.Energie += e.Energie or 0
+			b.Idee += e.Idee or 0
+		end
+	end
+	return b
+end
 
 function Catalogue.Obtenir(id: string): Objet?
 	return PAR_ID[id]

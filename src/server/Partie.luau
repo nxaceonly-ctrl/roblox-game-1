@@ -84,7 +84,11 @@ end
 
 local function energieMax(p: Partie): number
 	local gammeLit = Catalogue.MeilleureGamme(p.Possedes, "Lit")
-	return Config.EnergieMax + (Catalogue.ConfortLit[gammeLit] or 0) + p.Forme * 2 + Robux.EnergieBonus(p)
+	return Config.EnergieMax
+		+ (Catalogue.ConfortLit[gammeLit] or 0)
+		+ p.Forme * 2
+		+ Robux.EnergieBonus(p)
+		+ Catalogue.Bonus(p.Possedes).Energie
 end
 
 local function gammes(p: Partie): { [string]: number }
@@ -93,6 +97,20 @@ local function gammes(p: Partie): { [string]: number }
 		g[categorie] = Progression.GammeEffective(p, categorie, Catalogue.MeilleureGamme(p.Possedes, categorie))
 	end
 	return g
+end
+
+-- Le petit boulot de départ disparaît une fois le titre « Prometteur » atteint (palier 3) :
+-- à ce stade, la chaîne rapporte plus, et les autres boulots de la ville restent là.
+local PALIER_FIN_BOULOT = 3
+local promptBoulot: ProximityPrompt? = nil
+local function majBoulot(p: Partie)
+	if not promptBoulot then
+		local zone = workspace:FindFirstChild("ZoneTravail", true)
+		promptBoulot = zone and zone:FindFirstChildOfClass("ProximityPrompt")
+	end
+	if promptBoulot then
+		promptBoulot.Enabled = Niveaux.Pour(p.Abonnes).Numero < PALIER_FIN_BOULOT
+	end
 end
 
 local function avancerTuto(p: Partie)
@@ -109,6 +127,7 @@ local function envoyerEtat(joueur: Player)
 	end
 	local p = session.Partie
 	avancerTuto(p)
+	majBoulot(p)
 	VieVille.Besoins(joueur, p)
 	VieVille.MettreAJourMonde(p)
 	Gloire.Verifier(joueur, p)
@@ -303,6 +322,11 @@ local function travailler(joueur: Player)
 	if not session or session.Occupe then
 		return
 	end
+	if Niveaux.Pour(session.Partie.Abonnes).Numero >= PALIER_FIN_BOULOT then
+		notifier(joueur, "Marco : « Plus besoin de bosser ici, ta chaîne paie mieux que moi ! »", "info")
+		majBoulot(session.Partie)
+		return
+	end
 	VieVille.Boulot(joueur, "caissier")
 	Monde.Vendeur("cheer")
 end
@@ -405,11 +429,15 @@ local function dormir(joueur: Player)
 	local restantes = {}
 	local fail: string? = nil
 	local meilleureNuit = { Titre = "", Vues = 0 }
+	local meubles = Catalogue.Bonus(p.Possedes) -- effets des meubles (canapé, plante, aquarium…)
+	if meubles.Idee > 0 then
+		p.Inspiration = math.min(6, p.Inspiration + meubles.Idee)
+	end
 	for _, video in p.Videos do
 		local vues, abonnes = Studio.Nuit(p, video, gammeAmbiance)
 		-- boutique : boosts de vues et d'abonnés
-		vues = math.floor(vues * Robux.MultVues(p))
-		abonnes *= Robux.MultVues(p) * Robux.MultAbonnes(p)
+		vues = math.floor(vues * Robux.MultVues(p) * (1 + meubles.Vues))
+		abonnes *= Robux.MultVues(p) * Robux.MultAbonnes(p) * (1 + meubles.Vues) * (1 + meubles.Abonnes)
 		local format = Formats.Obtenir(video.Format)
 		local multArgent = if format then format.MultArgent else 1
 		video.VuesTotales += vues
@@ -489,6 +517,15 @@ local function dormir(joueur: Player)
 	end
 
 	local niveauApres = Niveaux.Pour(p.Abonnes)
+	if niveauAvant < PALIER_FIN_BOULOT and niveauApres.Numero >= PALIER_FIN_BOULOT then
+		task.delay(
+			6,
+			notifier,
+			joueur,
+			"Marco : « Fini la caisse ! Tu vis de ta chaîne maintenant. Bravo ! »",
+			"defi"
+		)
+	end
 	Monde.AfficherCartons(p.Cartons)
 	-- la nuit passe : le ciel avance jusqu'au matin pendant la cinématique
 	Monde.ReglerHeure(p.Heure, 7)

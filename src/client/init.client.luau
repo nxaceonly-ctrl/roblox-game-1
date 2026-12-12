@@ -21,6 +21,7 @@ require(script.AppsCarriere)
 local ClassementClient = require(script.ClassementClient)
 local AdminClient = require(script.AdminClient)
 local Performance = require(script.Performance)
+local Raccourcis = require(script.Raccourcis)
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Etat = Remotes:WaitForChild("Etat") :: RemoteEvent
@@ -46,6 +47,7 @@ CarriereClient.Demarrer()
 ClassementClient.Demarrer()
 AdminClient.Demarrer()
 Performance.Demarrer()
+Raccourcis.Demarrer()
 
 local introLancee = false
 Etat.OnClientEvent:Connect(function(etat: Interface.EtatClient)

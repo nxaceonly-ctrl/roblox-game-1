@@ -194,3 +194,11 @@ Le vrai nom du jeu.
 - **Coût avant chaque action** : « ⚡ -15 · ⏱ 1 h » sur les boutons d'interaction (module `Couts` : valeurs de base + coûts appris, partagés via `CL_Couts_v1`).
 - **Boutique : filtres de prix et « Recommandés pour toi »** selon le format le plus publié.
 - **Téléphone personnalisable** : ✏ sur l'accueil pour déplacer ou cacher les applis et choisir un fond d'écran (sauvegardé).
+
+## v1.5 : simplifier (lot 3 des 50 idées)
+- **Appli « Moi »** : Profil, Classement (ville + monde), Succès et Histoire réunis en une appli à onglets (`Groupe = "moi"` dans `Telephone.App`).
+- **Fin du petit boulot de départ** au titre « Prometteur » : le comptoir de Marco se ferme (les autres boulots de la ville restent).
+- **Une seule file de notifications** : un message à la fois, doublons ignorés, plus rapide quand la file est longue.
+- **Mémo des raccourcis** : F1 ou le bouton ⌨ (version tactile sur téléphone).
+- **Chaque meuble a un vrai effet** (canapé +5 d'énergie max, plante/lampe/aquarium : abonnés, poster/tapis/table basse : vues, bibliothèque : +1 idée par matin), écrit dans sa description.
+- PR #1 (braquage) fermée ; outils d'aperçu mis à jour (test des sauvegardes).
