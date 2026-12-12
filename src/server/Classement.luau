@@ -48,6 +48,7 @@ local infos: { [number]: { Nom: string, Pseudo: string } } = {}
 local vips: { [number]: boolean } = {}
 local ecrits: { [number]: { [string]: number } } = {}
 local bannis: { [number]: string } = {} -- retirés du classement (userId → raison)
+local ecrireProfil: (Player, any, boolean?) -> ()
 local storeBannis: DataStore? = nil
 
 -- ---------------------------------------------------------------- valeurs
@@ -57,8 +58,18 @@ function Classement.Semaine(): number
 	return (os.time() + 3 * 86400) // 604800
 end
 
+function Classement.Jour(): number
+	return os.time() // 86400
+end
+
 local function store(cle: string): OrderedDataStore?
-	local nom = if cle == "semaine" then `CL_semaine_v1_{Classement.Semaine()}` else `CL_{cle}_v1`
+	if cle == "amis" then
+		return nil -- calculé à partir des profils
+	end
+	local nom = if cle == "semaine" or cle == "videosem"
+		then `CL_{cle}_v1_{Classement.Semaine()}`
+		elseif cle == "jour" then `CL_jour_v1_{Classement.Jour()}`
+		else `CL_{cle}_v1`
 	local s = stores[nom]
 	if s then
 		return s
@@ -74,24 +85,190 @@ local function store(cle: string): OrderedDataStore?
 	return nil
 end
 
+-- Le vrai jour change : on note les abonnés du début de journée
+local function suivreJour(p: any)
+	local jour = Classement.Jour()
+	if p.ClassementJour.Num ~= jour then
+		p.ClassementJour = { Num = jour, Depart = math.floor(p.Abonnes) }
+	end
+end
+
 function Classement.Valeurs(p: any): { [string]: number }
-	local semaine = if p.ClassementSemaine.Num == Classement.Semaine() then p.ClassementSemaine.Vues else 0
+	suivreJour(p)
+	local cetteSemaine = p.ClassementSemaine.Num == Classement.Semaine()
 	return {
 		abonnes = math.floor(p.Abonnes),
 		vues = math.floor(p.VuesTotales),
-		semaine = math.floor(semaine),
+		semaine = if cetteSemaine then math.floor(p.ClassementSemaine.Vues) else 0,
+		videosem = if cetteSemaine then math.floor(p.ClassementSemaine.Video or 0) else 0,
+		jour = math.max(0, math.floor(p.Abonnes - p.ClassementJour.Depart)),
 		video = math.floor(p.MeilleureVideo),
 		fortune = math.floor(p.Argent + p.Livret),
 	}
+end
+
+-- Une vidéo publiée cette semaine vient de faire des vues : record de la semaine ?
+function Classement.NoterVideo(p: any, vues: number)
+	local num = Classement.Semaine()
+	if p.ClassementSemaine.Num ~= num then
+		p.ClassementSemaine = { Num = num, Vues = 0, Video = 0 }
+	end
+	p.ClassementSemaine.Video = math.max(p.ClassementSemaine.Video or 0, math.floor(vues))
 end
 
 -- Vues gagnées pendant la nuit : comptent pour le classement de la semaine
 function Classement.AjouterVues(p: any, vues: number)
 	local num = Classement.Semaine()
 	if p.ClassementSemaine.Num ~= num then
-		p.ClassementSemaine = { Num = num, Vues = 0 }
+		p.ClassementSemaine = { Num = num, Vues = 0, Video = 0 }
 	end
 	p.ClassementSemaine.Vues += math.floor(vues)
+end
+
+-- ---------------------------------------------------------------- profils publics
+-- Un petit résumé de chaque joueur, lisible par les autres serveurs : sert au classement
+-- « Entre amis », aux visites d'appart et aux cartes de profil.
+
+local storeProfils: DataStore? = nil
+local derniersProfils: { [number]: number } = {}
+local PROFIL_INTERVALLE = 180
+
+function Classement.Profil(joueur: Player, p: any): any
+	local v = Classement.Valeurs(p)
+	return {
+		Nom = joueur.DisplayName,
+		Pseudo = joueur.Name,
+		Valeurs = v,
+		Grade = Grades.Pour(p.Abonnes).Numero,
+		Phrase = p.Phrase or "",
+		Vip = ctx and ctx.Vip(joueur) or false,
+		Maj = os.time(),
+		-- de quoi reconstruire l'appart en lecture seule
+		Appart = {
+			Possedes = p.Possedes,
+			Pieces = p.Pieces,
+			Deco = p.Deco,
+			Theme = p.Theme,
+			Logement = p.Logement,
+			Trophees = p.Trophees,
+		},
+		Likes = p.Social and p.Social.LikesRecus or 0,
+	}
+end
+
+ecrireProfil = function(joueur: Player, p: any, force: boolean?)
+	if not storeProfils or joueur.UserId <= 0 then
+		return
+	end
+	if not force and os.clock() - (derniersProfils[joueur.UserId] or -1e9) < PROFIL_INTERVALLE then
+		return
+	end
+	derniersProfils[joueur.UserId] = os.clock()
+	local profil = Classement.Profil(joueur, p)
+	pcall(function()
+		(storeProfils :: DataStore):SetAsync(tostring(joueur.UserId), profil)
+	end)
+end
+
+local cacheProfils: { [number]: { Lu: number, Profil: any } } = {}
+
+-- Profil public d'un autre joueur (cache 5 min). nil s'il n'a jamais joué.
+function Classement.LireProfil(userId: number): any
+	local c = cacheProfils[userId]
+	if c and os.clock() - c.Lu < 300 then
+		return c.Profil
+	end
+	if not storeProfils then
+		return nil
+	end
+	local ok, profil = pcall(function()
+		return (storeProfils :: DataStore):GetAsync(tostring(userId))
+	end)
+	if not ok then
+		return if c then c.Profil else nil
+	end
+	cacheProfils[userId] = { Lu = os.clock(), Profil = profil }
+	return profil
+end
+
+-- Amis Roblox du joueur (cache 10 min), au plus 60
+local amisCache: { [number]: { Lu: number, Ids: { number } } } = {}
+local amisEnCours: { [number]: boolean } = {}
+
+local function lireAmis(userId: number)
+	if amisEnCours[userId] then
+		return
+	end
+	amisEnCours[userId] = true
+	local ids: { number } = {}
+	local ok, pages = pcall(function()
+		return Players:GetFriendsAsync(userId)
+	end)
+	if ok and pages then
+		local pg = pages :: FriendPages
+		while #ids < 60 do
+			for _, ami in pg:GetCurrentPage() do
+				table.insert(ids, (ami :: any).Id)
+			end
+			if pg.IsFinished then
+				break
+			end
+			local okSuivante = pcall(function()
+				pg:AdvanceToNextPageAsync()
+			end)
+			if not okSuivante then
+				break
+			end
+		end
+	end
+	-- on lit leurs profils petit à petit (le DataStore a un budget de lectures)
+	for _, id in ids do
+		Classement.LireProfil(id)
+		task.wait(0.3)
+	end
+	amisCache[userId] = { Lu = os.clock(), Ids = ids }
+	amisEnCours[userId] = nil
+end
+
+local function tableauAmis(joueur: Player, p: any, vip: boolean): ({ Ligne }, number?, boolean)
+	local c = amisCache[joueur.UserId]
+	if not c or os.clock() - c.Lu > 600 then
+		task.spawn(lireAmis, joueur.UserId)
+	end
+	local liste: { Ligne } = {}
+	local pret = c ~= nil
+	local ids: { number } = if c then c.Ids else {}
+	for _, id in ids do
+		local pr = cacheProfils[id]
+		local profil = pr and pr.Profil
+		if type(profil) == "table" and type(profil.Valeurs) == "table" and not bannis[id] then
+			table.insert(liste, {
+				Id = id,
+				Nom = tostring(profil.Nom or "Ami"),
+				Pseudo = tostring(profil.Pseudo or ""),
+				Valeur = tonumber(profil.Valeurs.abonnes) or 0,
+				Vip = profil.Vip == true,
+			})
+		end
+	end
+	table.insert(liste, {
+		Id = joueur.UserId,
+		Nom = joueur.DisplayName,
+		Pseudo = joueur.Name,
+		Valeur = math.floor(p.Abonnes),
+		Vip = vip,
+		Moi = true,
+	})
+	table.sort(liste, function(a, b)
+		return a.Valeur > b.Valeur
+	end)
+	local rang: number? = nil
+	for i, l in liste do
+		if l.Moi then
+			rang = i
+		end
+	end
+	return liste, rang, pret
 end
 
 -- Écrit les scores du joueur (seulement ceux qui ont changé)
@@ -102,6 +279,7 @@ function Classement.Publier(joueur: Player, p: any)
 	if bannis[joueur.UserId] or (p.Securite and p.Securite.Exclu) then
 		return -- retiré du classement : sa partie continue, mais il n'apparaît plus
 	end
+	task.spawn(ecrireProfil, joueur, p)
 	local deja = ecrits[joueur.UserId] or {}
 	ecrits[joueur.UserId] = deja
 	for cle, valeur in Classement.Valeurs(p) do
@@ -278,6 +456,13 @@ function Classement.Etat(joueur: Player): any
 		JoursSemaine = 7 - ((os.time() + 3 * 86400) % 604800) / 86400,
 	}
 	for _, t in Grades.Classements do
+		if t.Cle == "amis" then
+			local liste, rang, pret = tableauAmis(joueur, p, vip)
+			res.Tableaux.amis = liste
+			res.Moi.amis = { Rang = rang, Valeur = math.floor(p.Abonnes) }
+			res.AmisPrets = pret
+			continue
+		end
 		local liste, rang = vuPar(joueur, t.Cle, valeurs[t.Cle], vip, TOP_ENVOYE)
 		res.Tableaux[t.Cle] = liste
 		res.Moi[t.Cle] = { Rang = rang, Valeur = valeurs[t.Cle] }
@@ -340,6 +525,10 @@ function Classement.Bannir(userId: number, raison: string?, retirer: boolean?): 
 	ecrits[userId] = nil
 	task.spawn(relire)
 	return true, `{userId} retiré du classement`
+end
+
+function Classement.EcrireProfil(joueur: Player, p: any)
+	ecrireProfil(joueur, p, true)
 end
 
 function Classement.Bannis(): { [number]: string }
@@ -576,6 +765,7 @@ function Classement.Initialiser(contexte: Contexte)
 	end)
 	pcall(function()
 		storeBannis = DataStoreService:GetDataStore("CL_Bannis_v1")
+		storeProfils = DataStoreService:GetDataStore("CL_Profils_v1")
 	end)
 
 	-- Hall of Fame
@@ -587,7 +777,7 @@ function Classement.Initialiser(contexte: Contexte)
 	local indexOnglet = 1
 
 	mettreAJourPanneau = function()
-		local t = Grades.Classements[indexOnglet]
+		local t = Grades.Ecran[indexOnglet]
 		onglet.Text = `{t.Icone} {string.upper(t.Nom)}`
 		local joueur = Players:GetPlayers()[1]
 		local liste: { Ligne } = cache[t.Cle] or {}
@@ -685,7 +875,7 @@ function Classement.Initialiser(contexte: Contexte)
 		while true do
 			mettreAJourPanneau()
 			task.wait(8)
-			indexOnglet = indexOnglet % #Grades.Classements + 1
+			indexOnglet = indexOnglet % #Grades.Ecran + 1
 		end
 	end)
 	-- relecture du top 100

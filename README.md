@@ -183,3 +183,14 @@ Le vrai nom du jeu.
 - **Modération du classement** : DataStore `CL_Bannis_v1`, partagé entre serveurs ; les scores du joueur sont effacés des 5 classements.
 - **Écran de chargement** Creator Life après l'intro ELYX (barre de progression, astuces).
 - **Mode performance automatique** : sous 28 images/s, ombres et effets coupés, puis particules. Touche F7 pour choisir.
+
+## v1.4 : modifier (lot 2 des 50 idées)
+- **Titres et niveaux fusionnés** : le joueur ne voit plus que son titre. `Niveaux` devient la liste des 10 titres qui débloquent du contenu (mêmes seuils ; « Prometteur » passe à 250 abonnés). Tous les messages « niveau N » disent maintenant le titre à atteindre.
+- **Classement** : 8 onglets. Nouveaux : 🏆 Top vidéo (meilleure vidéo publiée cette semaine), 🚀 Du jour (abonnés gagnés depuis minuit UTC), 👫 Amis (amis Roblox qui jouent, via les profils publics `CL_Profils_v1`). Le Hall of Fame fait défiler les 7 classements mondiaux.
+- **Boutique sur téléphone** : onglets en haut, cartes en liste verticale (grille adaptée en paysage).
+- **Offres du jour selon le titre** : chaque offre vise des paliers (`Pour`), 4 nouvelles offres (Premier vrai setup, Vue du ciel, Qualité cinéma, Coffre de la star).
+- **Les passants reconnaissent les VIP** (et les stars) : signe de la main et bulle, plus souvent pour VIP+ et VIP Légende.
+- **Rapport du matin en cartes** : 3 grands chiffres, la vidéo star de la nuit, merch, cadeau VIP, colis, salaires, déblocage.
+- **Coût avant chaque action** : « ⚡ -15 · ⏱ 1 h » sur les boutons d'interaction (module `Couts` : valeurs de base + coûts appris, partagés via `CL_Couts_v1`).
+- **Boutique : filtres de prix et « Recommandés pour toi »** selon le format le plus publié.
+- **Téléphone personnalisable** : ✏ sur l'accueil pour déplacer ou cacher les applis et choisir un fond d'écran (sauvegardé).

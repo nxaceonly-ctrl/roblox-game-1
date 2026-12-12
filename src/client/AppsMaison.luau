@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Maison = require(ReplicatedStorage.Shared.Maison)
+local Niveaux = require(ReplicatedStorage.Shared.Niveaux)
 local Catalogue = require(ReplicatedStorage.Shared.Catalogue)
 local Telephone = require(script.Parent.Telephone)
 local MaisonClient = require(script.Parent.MaisonClient)
@@ -65,12 +66,14 @@ Telephone.App({
 				page,
 				ordre,
 				`{l.Emoji} {l.Nom}{if m.Logement == l.Id then "  (tu vis ici)" elseif possede then "  ✓" else ""}`,
-				{ l.Description, if possede then "" else `{l.Prix} € · niveau {l.Niveau}` }
+				{ l.Description, if possede then "" else `{l.Prix} € · {Niveaux.Nom(l.Niveau)}` }
 			)
 			if not possede then
 				Telephone.Rangee(c, 20, {
 					{
-						Texte = if e.Niveau >= l.Niveau then `Acheter ({l.Prix} €)` else `🔒 Niveau {l.Niveau}`,
+						Texte = if e.Niveau >= l.Niveau
+							then `Acheter ({l.Prix} €)`
+							else `🔒 {Niveaux.Nom(l.Niveau)}`,
 						Couleur = if e.Niveau >= l.Niveau then C.Violet else C.Fond,
 						Action = action("logement", l.Id),
 					},
@@ -97,7 +100,7 @@ Telephone.App({
 						{
 							Texte = if not logementOk
 								then `🔒 Il faut : {if l then l.Nom else piece.Logement}`
-								elseif e.Niveau < piece.Niveau then `🔒 Niveau {piece.Niveau}`
+								elseif e.Niveau < piece.Niveau then `🔒 {Niveaux.Nom(piece.Niveau)}`
 								else `Construire ({piece.Prix} €)`,
 							Couleur = if logementOk and e.Niveau >= piece.Niveau then C.Violet else C.Fond,
 							Action = action("piece", piece.Id),
@@ -128,7 +131,7 @@ Telephone.App({
 						Texte = if possede
 							then "Mettre ce thème"
 							elseif t.Exclusif then "🎁 Défis de la semaine"
-							elseif e.Niveau < t.Niveau then `🔒 Niveau {t.Niveau}`
+							elseif e.Niveau < t.Niveau then `🔒 {Niveaux.Nom(t.Niveau)}`
 							else `Acheter ({t.Prix} €)`,
 						Couleur = if possede or e.Niveau >= t.Niveau then C.Violet else C.Fond,
 						Action = action("theme", t.Id),
@@ -302,14 +305,14 @@ Telephone.App({
 				page,
 				i,
 				`{emp.Emoji} {emp.Nom}, {emp.Role}{if embauche then "  ✓" else ""}`,
-				{ emp.Description, `Salaire : {emp.Salaire} € par jour · niveau {emp.Niveau}` },
+				{ emp.Description, `Salaire : {emp.Salaire} € par jour · {Niveaux.Nom(emp.Niveau)}` },
 				if embauche then Color3.fromRGB(30, 70, 80) else nil
 			)
 			Telephone.Rangee(c, 10, {
 				if embauche
 					then { Texte = "Fin de contrat", Action = action("renvoyer", emp.Id) }
 					else {
-						Texte = if e.Niveau >= emp.Niveau then "Embaucher" else `🔒 Niveau {emp.Niveau}`,
+						Texte = if e.Niveau >= emp.Niveau then "Embaucher" else `🔒 {Niveaux.Nom(emp.Niveau)}`,
 						Couleur = if e.Niveau >= emp.Niveau then C.Violet else C.Fond,
 						Action = action("embaucher", emp.Id),
 					},

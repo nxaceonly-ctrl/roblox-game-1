@@ -449,7 +449,7 @@ local function acheterLogement(joueur: Player, p: Partie, id: string)
 		return
 	end
 	if niveau(p) < l.Niveau then
-		ctx.Notifier(joueur, `{l.Nom} : il faut être niveau {l.Niveau}.`, "erreur")
+		ctx.Notifier(joueur, `{l.Nom} : il faut être {Niveaux.Nom(l.Niveau)}.`, "erreur")
 		return
 	end
 	local i = ctx.Choix(
@@ -497,7 +497,7 @@ local function construirePiece(joueur: Player, p: Partie, id: string)
 		return
 	end
 	if niveau(p) < piece.Niveau then
-		ctx.Notifier(joueur, `Il faut être niveau {piece.Niveau}.`, "erreur")
+		ctx.Notifier(joueur, `Il faut être {Niveaux.Nom(piece.Niveau)}.`, "erreur")
 		return
 	end
 	if not payer(joueur, p, piece.Prix, `Travaux : {piece.Nom}`) then
@@ -523,7 +523,11 @@ function Progression.Declencher(joueur: Player, id: string): boolean
 		if not table.find(p.Logements, "toit") then
 			local l = Maison.Logement("toit") :: Maison.Logement
 			if niveau(p) < l.Niveau then
-				ctx.Notifier(joueur, `🔒 Le toit de l'immeuble est privé. (Achetable au niveau {l.Niveau}.)`, "info")
+				ctx.Notifier(
+					joueur,
+					`🔒 Le toit de l'immeuble est privé. (Achetable dès {Niveaux.Nom(l.Niveau)}.)`,
+					"info"
+				)
 			else
 				acheterLogement(joueur, p, "toit")
 			end
@@ -699,7 +703,7 @@ function Progression.Action(joueur: Player, action: string, x: unknown, y: unkno
 				return
 			end
 			if niveau(p) < t.Niveau then
-				ctx.Notifier(joueur, `Thème « {t.Nom} » : niveau {t.Niveau}.`, "erreur")
+				ctx.Notifier(joueur, `Thème « {t.Nom} » : il faut être {Niveaux.Nom(t.Niveau)}.`, "erreur")
 				return
 			end
 			if not payer(joueur, p, t.Prix, `Thème de setup : {t.Nom}`) then
@@ -805,7 +809,11 @@ function Progression.Action(joueur: Player, action: string, x: unknown, y: unkno
 			return
 		end
 		if niveau(p) < e.Niveau then
-			ctx.Notifier(joueur, `{e.Nom} ne travaille qu'avec les créateurs niveau {e.Niveau}+.`, "erreur")
+			ctx.Notifier(
+				joueur,
+				`{e.Nom} ne travaille qu'avec les créateurs {Niveaux.Nom(e.Niveau)} et plus.`,
+				"erreur"
+			)
 			return
 		end
 		table.insert(p.Employes, x)

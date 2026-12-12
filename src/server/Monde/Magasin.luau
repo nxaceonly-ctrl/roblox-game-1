@@ -7,6 +7,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Outils = require(ReplicatedStorage.Shared.Outils)
+local Niveaux = require(ReplicatedStorage.Shared.Niveaux)
 local Lieux = require(ReplicatedStorage.Shared.Lieux)
 local Catalogue = require(ReplicatedStorage.Shared.Catalogue)
 local Objets = require(ReplicatedStorage.Shared.Objets)
@@ -223,7 +224,7 @@ local function caisse(actions: { Travailler: (Player) -> () })
 	zone.CanCollide = false
 	local pp = Instance.new("ProximityPrompt")
 	pp.ActionText = "Travailler 4 h (+60 €)"
-	pp.ObjectText = "Petit boulot à la caisse"
+	pp.ObjectText = "Petit boulot à la caisse  ·  ⚡ -35 · ⏱ 4 h"
 	pp.HoldDuration = 0.5
 	pp.RequiresLineOfSight = false
 	pp.MaxActivationDistance = 8
@@ -285,7 +286,7 @@ local function vitrineDemo()
 	Outils.Texte(
 		pancarte,
 		Enum.NormalId.Front,
-		"LE SETUP DES PROS\nDès le niveau 7",
+		`LE SETUP DES PROS\nDès « {Niveaux.Liste[7].Titre} »`,
 		RGB(30, 30, 40),
 		Enum.Font.GothamBlack
 	)

@@ -35,6 +35,7 @@ export type Developpeur = {
 	Limite: string?, -- « debut » : 72 premières heures ; « starter » : 24 premières heures ; « apres_starter » : ensuite
 	PrixBarre: number?, -- prix normal affiché barré (promo)
 	Contenu: { string }?, -- lignes affichées sur la carte
+	Pour: { number }?, -- offres du jour : paliers de titre concernés { min, max } (voir Niveaux)
 }
 
 export type Pass = {
@@ -345,6 +346,53 @@ Produits.Developpeur = {
 	},
 
 	-- ---------------------------------------------------------------- offres du jour (2 par jour, en rotation)
+	-- Chaque offre vise des paliers de titre (Pour = { min, max }) : un débutant ne voit pas
+	-- les mêmes offres qu'une star.
+	{
+		Cle = "offre_premiers",
+		Id = 0,
+		Robux = 149,
+		Nom = "Premier vrai setup",
+		Description = "Webcam HD, micro USB, anneau LED, PC de bureau et 500 €.",
+		Icone = "🎬",
+		Onglet = "offre",
+		Objets = { "webcam_hd", "micro_usb", "anneau_led", "pc_bureau" },
+		Argent = 500,
+		Pour = { 1, 3 },
+	},
+	{
+		Cle = "offre_drone",
+		Id = 0,
+		Robux = 249,
+		Nom = "Vue du ciel",
+		Description = "Mini drone et drone pro 4K : tes vlogs vus d'en haut.",
+		Icone = "🚁",
+		Onglet = "offre",
+		Objets = { "drone_mini", "drone_pro" },
+		Pour = { 3, 6 },
+	},
+	{
+		Cle = "offre_cinema",
+		Id = 0,
+		Robux = 899,
+		Nom = "Qualité cinéma",
+		Description = "Caméra cinéma, éclairage studio et micro studio.",
+		Icone = "🎥",
+		Onglet = "offre",
+		Objets = { "camera_cinema", "eclairage_studio", "micro_studio" },
+		Pour = { 7, 10 },
+	},
+	{
+		Cle = "offre_fortune",
+		Id = 0,
+		Robux = 1499,
+		Nom = "Coffre de la star",
+		Description = "Plus d'argent que le pack à 2 000 Robux, pour moins cher.",
+		Icone = "💎",
+		Onglet = "offre",
+		Argent = 18000,
+		Pour = { 7, 10 },
+	},
 	{
 		Cle = "offre_argent",
 		Id = 0,
@@ -354,6 +402,7 @@ Produits.Developpeur = {
 		Icone = "💶",
 		Onglet = "offre",
 		Argent = 6000,
+		Pour = { 4, 10 },
 	},
 	{
 		Cle = "offre_trio",
@@ -364,6 +413,7 @@ Produits.Developpeur = {
 		Icone = "🎯",
 		Onglet = "offre",
 		Temp = { argent = 2, abonnes = 2, vues = 2 },
+		Pour = { 1, 10 },
 	},
 	{
 		Cle = "offre_kit",
@@ -375,6 +425,7 @@ Produits.Developpeur = {
 		Onglet = "offre",
 		Objets = { "panneaux_led", "micro_bras" },
 		Argent = 1500,
+		Pour = { 3, 6 },
 	},
 	{
 		Cle = "offre_idees",
@@ -386,6 +437,7 @@ Produits.Developpeur = {
 		Onglet = "offre",
 		Idees = 5,
 		Viral = 2,
+		Pour = { 1, 10 },
 	},
 } :: { Developpeur }
 
@@ -597,14 +649,22 @@ function Produits.PassParId(id: number): Pass?
 end
 
 -- Les 2 offres du jour (même rotation pour tout le monde, change à minuit UTC)
-function Produits.OffresDuJour(jourUtc: number): { string }
+-- Les 2 offres du jour, choisies parmi celles qui visent le palier du joueur (1 à 10)
+function Produits.OffresDuJour(jourUtc: number, palier: number?): { string }
 	local offres = {}
+	local n0 = palier or 1
 	for _, d in Produits.Developpeur do
-		if d.Onglet == "offre" then
+		local pour = d.Pour or { 1, 10 }
+		if d.Onglet == "offre" and n0 >= pour[1] and n0 <= pour[2] then
 			table.insert(offres, d.Cle)
 		end
 	end
 	local n = #offres
+	if n == 0 then
+		return {}
+	elseif n == 1 then
+		return { offres[1] }
+	end
 	local a = jourUtc % n + 1
 	local b = (jourUtc + 2) % n + 1
 	if b == a then

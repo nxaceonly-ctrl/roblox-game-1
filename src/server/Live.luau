@@ -248,7 +248,7 @@ end
 
 function Live.Raison(p: Partie): string?
 	if Niveaux.Pour(p.Abonnes).Numero < 2 then
-		return "Niveau 2"
+		return Niveaux.Nom(2)
 	end
 	if (ctx.Gammes(p).Ordinateur or 0) < 1 then
 		return "Il faut un ordinateur"

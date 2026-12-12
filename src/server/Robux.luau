@@ -14,6 +14,8 @@ local RunService = game:GetService("RunService")
 
 local Produits = require(ReplicatedStorage.Shared.Produits)
 local Catalogue = require(ReplicatedStorage.Shared.Catalogue)
+local Niveaux = require(ReplicatedStorage.Shared.Niveaux)
+local Grades = require(ReplicatedStorage.Shared.Grades)
 local Securite = require(script.Parent.Securite)
 
 type Contexte = {
@@ -99,6 +101,66 @@ local function offreDebutDispo(p: any): boolean
 	return not p.Achats.Packs.pack_debut and os.time() - p.Achats.Debut < Produits.DureeDebut
 end
 
+-- Le format que le joueur publie le plus, et les articles qui vont avec
+local PACK_FORMAT: { [string]: string } = {
+	gaming = "pack_gamer",
+	reaction = "pack_gamer",
+	asmr = "pack_gamer",
+	tuto = "pack_gamer",
+	vlog = "pack_vlog",
+	cuisine = "pack_vlog",
+	defi24h = "pack_vlog",
+	roomtour = "pack_vlog",
+	unboxing = "pack_vlog",
+	short = "pack_vlog",
+	live = "pack_streamer",
+}
+
+local function formatPrefere(p: any): (string?, number)
+	local meilleur: string? = nil
+	local n = 0
+	for cle, v in p.Stats do
+		if string.sub(cle, 1, 2) == "f_" and v > n then
+			meilleur, n = string.sub(cle, 3), v
+		end
+	end
+	local lives = p.Lives and p.Lives.Nombre or 0
+	if lives > n then
+		meilleur, n = "live", lives
+	end
+	return meilleur, n
+end
+
+local function recommandations(p: any): (string?, { string })
+	local format = formatPrefere(p)
+	local liste = {}
+	local function ajouter(cle: string)
+		local d = Produits.ParCle(cle)
+		if d and not table.find(liste, cle) and not (d.Unique and p.Achats.Packs[Produits.CleUnique(d)]) then
+			table.insert(liste, cle)
+		end
+	end
+	if Niveaux.Pour(p.Abonnes).Numero >= 7 then
+		ajouter("pack_pro")
+	end
+	if format and PACK_FORMAT[format] then
+		ajouter(PACK_FORMAT[format])
+	end
+	-- beaucoup de vidéos : le boost de vues ; des lives : l'énergie ; sinon l'inspiration
+	if format == "live" then
+		ajouter("energie")
+	elseif p.NombreVideos >= 10 then
+		ajouter("temp_vues")
+	else
+		ajouter("idees")
+	end
+	ajouter("viral")
+	while #liste > 3 do
+		table.remove(liste)
+	end
+	return format, liste
+end
+
 function Robux.EtatClient(p: any): any
 	local temp = {}
 	for genre in Produits.Temporaires do
@@ -118,9 +180,12 @@ function Robux.EtatClient(p: any): any
 		Starter = if not p.Achats.Packs.starter and os.time() - p.Achats.Debut < Produits.DureeStarter
 			then Produits.DureeStarter - (os.time() - p.Achats.Debut)
 			else 0,
-		Offres = Produits.OffresDuJour(jourUtc),
+		Offres = Produits.OffresDuJour(jourUtc, Niveaux.Pour(p.Abonnes).Numero),
+		Palier = Grades.Pour(p.Abonnes).Nom,
 		FinOffres = 86400 - os.time() % 86400,
 		Journal = p.Achats.Journal,
+		Format = (recommandations(p)),
+		Recommandes = select(2, recommandations(p)),
 		Depense = p.Achats.Robux,
 	}
 end

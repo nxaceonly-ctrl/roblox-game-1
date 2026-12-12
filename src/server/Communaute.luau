@@ -526,7 +526,7 @@ end
 
 local function annoncerMeetUp(joueur: Player, p: Partie)
 	if niveau(p) < 3 then
-		ctx.Notifier(joueur, "Les meet-ups se débloquent au niveau 3.", "erreur")
+		ctx.Notifier(joueur, `Les meet-ups se débloquent au titre {Niveaux.Nom(3)}.`, "erreur")
 		return
 	end
 	if p.MeetUp.Jour >= p.Jour then

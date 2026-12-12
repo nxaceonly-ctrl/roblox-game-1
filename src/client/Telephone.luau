@@ -23,6 +23,62 @@ type App = {
 }
 local apps: { App } = {}
 local etat: any = nil
+local edition = false
+local perso: { Ordre: { string }, Caches: { string }, Fond: string }? = nil
+
+-- fonds d'écran de l'accueil (dégradés)
+local FONDS: { { Id: string, Nom: string, Haut: Color3, Bas: Color3 } } = {
+	{ Id = "nuit", Nom = "Nuit", Haut = Color3.fromRGB(30, 22, 70), Bas = Color3.fromRGB(10, 8, 22) },
+	{ Id = "aurore", Nom = "Aurore", Haut = Color3.fromRGB(255, 120, 90), Bas = Color3.fromRGB(90, 40, 140) },
+	{ Id = "ocean", Nom = "Océan", Haut = Color3.fromRGB(40, 170, 210), Bas = Color3.fromRGB(10, 30, 80) },
+	{ Id = "foret", Nom = "Forêt", Haut = Color3.fromRGB(70, 170, 100), Bas = Color3.fromRGB(10, 40, 30) },
+	{ Id = "elyx", Nom = "ELYX", Haut = Color3.fromRGB(200, 20, 40), Bas = Color3.fromRGB(10, 6, 8) },
+	{ Id = "neon", Nom = "Néon", Haut = Color3.fromRGB(255, 60, 200), Bas = Color3.fromRGB(40, 220, 255) },
+}
+
+local function preferences(): { Ordre: { string }, Caches: { string }, Fond: string }
+	if not perso then
+		local p = etat and etat.TelPerso
+		perso = {
+			Ordre = if p and p.Ordre then table.clone(p.Ordre) else {},
+			Caches = if p and p.Caches then table.clone(p.Caches) else {},
+			Fond = if p and p.Fond then p.Fond else "nuit",
+		}
+	end
+	return perso :: any
+end
+
+-- les applis dans l'ordre choisi par le joueur (les nouvelles à la fin)
+local function appsRangees(): { App }
+	local pref = preferences()
+	local res: { App } = {}
+	for _, id in pref.Ordre do
+		for _, a in apps do
+			if a.Id == id and not table.find(res, a) then
+				table.insert(res, a)
+			end
+		end
+	end
+	for _, a in apps do
+		if not table.find(res, a) then
+			table.insert(res, a)
+		end
+	end
+	return res
+end
+
+local function sauverPreferences()
+	local pref = preferences()
+	pref.Ordre = {}
+	for _, a in appsRangees() do
+		table.insert(pref.Ordre, a.Id)
+	end
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	local r = remotes and remotes:FindFirstChild("ActionTel") :: RemoteEvent?
+	if r then
+		r:FireServer("tel_perso", pref)
+	end
+end
 local coque: Frame? = nil
 local ecranTel: Frame? = nil
 local appOuverte: App? = nil
@@ -62,20 +118,79 @@ local function afficher()
 		return
 	end
 	for _, enfant in e:GetChildren() do
-		enfant:Destroy()
+		if not enfant:IsA("UICorner") and not enfant:IsA("UIGradient") then
+			enfant:Destroy()
+		end
 	end
 	local app = appOuverte
 	if not app then
-		-- l'accueil : la grille d'applis
+		-- l'accueil : fond d'écran, puis la grille d'applis (ordre et applis cachées au choix du joueur)
+		local pref = preferences()
+		local fond = FONDS[1]
+		for _, f in FONDS do
+			if f.Id == pref.Fond then
+				fond = f
+			end
+		end
+		local degrade = e:FindFirstChildOfClass("UIGradient") or Instance.new("UIGradient")
+		degrade.Color = ColorSequence.new(fond.Haut, fond.Bas)
+		degrade.Rotation = 90
+		degrade.Parent = e
+		e.BackgroundColor3 = Color3.new(1, 1, 1)
 		Ui.Texte(
 			e,
-			if etat then `Jour {etat.Jour}` else "",
-			UDim2.new(1, -20, 0, 24),
+			if edition then "Personnaliser" elseif etat then `Jour {etat.Jour}` else "",
+			UDim2.new(1, -80, 0, 24),
 			UDim2.fromOffset(10, 6),
 			14,
-			C.Doux,
+			C.Texte,
 			true
 		)
+		local crayon = Ui.Bouton(
+			e,
+			if edition then "Terminé" else "✏",
+			UDim2.fromOffset(if edition then 78 else 34, 26),
+			UDim2.new(1, if edition then -88 else -44, 0, 6),
+			if edition then C.Violet else Color3.new(0, 0, 0),
+			13
+		)
+		crayon.BackgroundTransparency = if edition then 0 else 0.6
+		crayon.Activated:Connect(function()
+			if edition then
+				sauverPreferences()
+			end
+			edition = not edition
+			afficher()
+		end)
+		local y0 = 40
+		if edition then
+			-- choix du fond d'écran
+			for i, f in FONDS do
+				local pastille =
+					Ui.Bouton(e, "", UDim2.fromOffset(38, 38), UDim2.fromOffset(10 + (i - 1) * 44, 38), f.Haut, 12)
+				local g = Instance.new("UIGradient")
+				g.Color = ColorSequence.new(f.Haut, f.Bas)
+				g.Rotation = 90
+				g.Parent = pastille
+				if f.Id == pref.Fond then
+					Ui.Contour(pastille, Color3.new(1, 1, 1), 3)
+				end
+				pastille.Activated:Connect(function()
+					pref.Fond = f.Id
+					afficher()
+				end)
+			end
+			local aide = Ui.Texte(
+				e,
+				"◀ ▶ pour déplacer · 👁 pour cacher ou montrer",
+				UDim2.new(1, -20, 0, 18),
+				UDim2.fromOffset(10, 80),
+				11,
+				C.Doux
+			)
+			aide.TextXAlignment = Enum.TextXAlignment.Center
+			y0 = 102
+		end
 		local grille = Instance.new("ScrollingFrame")
 		grille.BackgroundTransparency = 1
 		grille.BorderSizePixel = 0
@@ -83,31 +198,83 @@ local function afficher()
 		grille.CanvasSize = UDim2.new()
 		grille.AutomaticCanvasSize = Enum.AutomaticSize.Y
 		grille.ScrollingDirection = Enum.ScrollingDirection.Y
-		grille.Size = UDim2.new(1, -20, 1, -50)
-		grille.Position = UDim2.fromOffset(10, 40)
+		grille.Size = UDim2.new(1, -20, 1, -(y0 + 10))
+		grille.Position = UDim2.fromOffset(10, y0)
 		grille.Parent = e
 		local g = Instance.new("UIGridLayout")
-		g.CellSize = UDim2.fromOffset(76, 84)
+		g.CellSize = UDim2.fromOffset(76, if edition then 104 else 84)
 		g.CellPadding = UDim2.fromOffset(6, 6)
 		g.SortOrder = Enum.SortOrder.LayoutOrder
 		g.Parent = grille
-		for i, a in apps do
+		local rangees = appsRangees()
+		for i, a in rangees do
+			local cachee = table.find(pref.Caches, a.Id) ~= nil
+			if cachee and not edition then
+				continue
+			end
 			local b = Ui.Bouton(grille, "", UDim2.new(), UDim2.new(), Color3.new(0, 0, 0))
 			b.BackgroundTransparency = 1
 			b.LayoutOrder = i
 			local icone = Ui.Boite(b, UDim2.fromOffset(56, 56), UDim2.fromOffset(10, 0), a.Couleur, 14)
 			icone.Active = false
+			icone.BackgroundTransparency = if cachee then 0.7 else 0
 			local t = Ui.Texte(icone, a.Emoji, UDim2.fromScale(1, 1), UDim2.new(), 28)
 			t.TextXAlignment = Enum.TextXAlignment.Center
+			t.TextTransparency = if cachee then 0.6 else 0
 			local n = Ui.Texte(b, a.Nom, UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 58), 11, C.Texte, true)
 			n.TextXAlignment = Enum.TextXAlignment.Center
-			b.Activated:Connect(function()
-				appOuverte = a
-				afficher()
-			end)
+			if edition then
+				local function bouger(delta: number)
+					local j = i + delta
+					if j < 1 or j > #rangees then
+						return
+					end
+					rangees[i], rangees[j] = rangees[j], rangees[i]
+					pref.Ordre = {}
+					for _, x in rangees do
+						table.insert(pref.Ordre, x.Id)
+					end
+					afficher()
+				end
+				local gauche = Ui.Bouton(b, "◀", UDim2.fromOffset(22, 20), UDim2.fromOffset(2, 82), C.Carte, 11)
+				gauche.Activated:Connect(function()
+					bouger(-1)
+				end)
+				local oeil = Ui.Bouton(
+					b,
+					if cachee then "🚫" else "👁",
+					UDim2.fromOffset(24, 20),
+					UDim2.fromOffset(26, 82),
+					C.Carte,
+					11
+				)
+				oeil.Activated:Connect(function()
+					local k = table.find(pref.Caches, a.Id)
+					if k then
+						table.remove(pref.Caches, k)
+					else
+						table.insert(pref.Caches, a.Id)
+					end
+					afficher()
+				end)
+				local droite = Ui.Bouton(b, "▶", UDim2.fromOffset(22, 20), UDim2.fromOffset(52, 82), C.Carte, 11)
+				droite.Activated:Connect(function()
+					bouger(1)
+				end)
+			else
+				b.Activated:Connect(function()
+					appOuverte = a
+					afficher()
+				end)
+			end
 		end
 		return
 	end
+	local degradeApp = e:FindFirstChildOfClass("UIGradient")
+	if degradeApp then
+		degradeApp:Destroy()
+	end
+	e.BackgroundColor3 = Color3.fromRGB(12, 10, 26)
 	local haut = Ui.Boite(e, UDim2.new(1, 0, 0, 44), UDim2.new(), app.Couleur, 0)
 	Ui.Texte(haut, `{app.Emoji}  {app.Nom}`, UDim2.new(1, -60, 1, 0), UDim2.fromOffset(52, 0), 17, C.Texte, true)
 	Ui.Bouton(haut, "‹", UDim2.fromOffset(36, 32), UDim2.fromOffset(8, 6), Color3.new(0, 0, 0), 22).Activated
@@ -124,6 +291,10 @@ end
 function Telephone.Ouvrir(ouvrir: boolean?)
 	local veut = if ouvrir == nil then coque == nil else ouvrir
 	if not veut then
+		if edition then
+			sauverPreferences()
+			edition = false
+		end
 		if coque then
 			coque:Destroy()
 			coque = nil

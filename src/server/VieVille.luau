@@ -532,7 +532,7 @@ local function articles(joueur: Player, p: Partie, id: string): (string, string,
 			Emoji = "🌈",
 			Prix = 45,
 			Desc = "+0,25 ★ pendant 3 jours, +4 confiance",
-			Bloque = if niveau(p) < 3 then "Niveau 3" else nil,
+			Bloque = if niveau(p) < 3 then Niveaux.Nom(3) else nil,
 		})
 		table.insert(
 			liste,
@@ -548,7 +548,7 @@ local function articles(joueur: Player, p: Partie, id: string): (string, string,
 				Emoji = "👕",
 				Prix = if possede then 0 else t.Prix,
 				Desc = if possede then "Déjà à toi : clique pour la porter" else "Un style à toi (+0,15 ★)",
-				Bloque = if not possede and niveau(p) < t.Niveau then `Niveau {t.Niveau}` else nil,
+				Bloque = if not possede and niveau(p) < t.Niveau then Niveaux.Nom(t.Niveau) else nil,
 			})
 		end
 		for _, acc in Maison.Accessoires do
@@ -562,7 +562,7 @@ local function articles(joueur: Player, p: Partie, id: string): (string, string,
 					Desc = if possede
 						then "Déjà à toi : clique pour le porter / l'enlever"
 						else "Accessoire (+0,1 ★ sur certains formats)",
-					Bloque = if not possede and niveau(p) < acc.Niveau then `Niveau {acc.Niveau}` else nil,
+					Bloque = if not possede and niveau(p) < acc.Niveau then Niveaux.Nom(acc.Niveau) else nil,
 				})
 			end
 		end
@@ -612,7 +612,7 @@ local function articles(joueur: Player, p: Partie, id: string): (string, string,
 				Emoji = v.Emoji,
 				Prix = if possede then 0 else v.Prix,
 				Desc = if possede then "Clique pour monter dessus" else `{v.Description} Vitesse {v.Vitesse}.`,
-				Bloque = if not possede and niveau(p) < v.Niveau then `Niveau {v.Niveau}` else nil,
+				Bloque = if not possede and niveau(p) < v.Niveau then Niveaux.Nom(v.Niveau) else nil,
 			})
 		end
 		return "🏍 Cycles & Moteurs", "Plus vite d'un quartier à l'autre. Touche V pour monter et descendre.", liste
@@ -824,7 +824,7 @@ local function monterXp(joueur: Player, p: Partie, id: string, nom: string)
 	if b.Xp >= b.Niveau * 3 and b.Niveau < 5 then
 		b.Xp = 0
 		b.Niveau += 1
-		ctx.Notifier(joueur, `⬆ Promotion ! {nom} niveau {b.Niveau} : salaire +10 %.`, "defi")
+		ctx.Notifier(joueur, `⬆ Promotion ! {nom} échelon {b.Niveau} : salaire +10 %.`, "defi")
 	end
 end
 

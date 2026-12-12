@@ -1,25 +1,37 @@
 --!strict
--- Les 10 niveaux de créateur. On monte de niveau avec les abonnés.
+-- Les paliers de déblocage. Depuis la v1.4, niveaux et titres ne font plus qu'un seul système :
+-- le joueur ne voit que son TITRE (Grades). Certains titres débloquent du contenu : ce sont les
+-- 10 « paliers » ci-dessous (le numéro sert seulement au code, pour comparer).
+
+local Grades = require(script.Parent.Grades)
 
 export type Niveau = {
 	Numero: number,
 	Abonnes: number,
-	Titre: string,
+	Titre: string, -- nom du titre qui débloque ce palier
+	Grade: number, -- numéro du titre (Grades)
 	Debloque: string,
 }
 
-local LISTE: { Niveau } = {
-	{ Numero = 1, Abonnes = 0, Titre = "Débutant", Debloque = "Shorts, petit boulot, magasin de base" },
-	{ Numero = 2, Abonnes = 50, Titre = "Curieux", Debloque = "Vidéos gaming, matériel gamme 2, le centre-ville" },
-	{ Numero = 3, Abonnes = 250, Titre = "Prometteur", Debloque = "Plus de déco, la plage et la fête foraine" },
-	{ Numero = 4, Abonnes = 1000, Titre = "Créateur", Debloque = "Matériel gamme 3" },
-	{ Numero = 5, Abonnes = 5000, Titre = "Confirmé", Debloque = "Caméra 4K, micro à bras, le quartier des villas" },
-	{ Numero = 6, Abonnes = 10000, Titre = "Reconnu", Debloque = "Déco premium" },
-	{ Numero = 7, Abonnes = 25000, Titre = "Influent", Debloque = "Matériel gamme 4" },
-	{ Numero = 8, Abonnes = 50000, Titre = "Célèbre", Debloque = "Station de montage" },
-	{ Numero = 9, Abonnes = 100000, Titre = "Star locale", Debloque = "Studio insonorisé" },
-	{ Numero = 10, Abonnes = 1000000, Titre = "Légende", Debloque = "Le trophée en or" },
+-- palier → titre qui le débloque, et ce qu'il débloque
+local PALIERS: { { Grade: number, Debloque: string } } = {
+	{ Grade = 1, Debloque = "Shorts, petit boulot, magasin de base" },
+	{ Grade = 3, Debloque = "Vidéos gaming, matériel gamme 2, le centre-ville" },
+	{ Grade = 5, Debloque = "Plus de déco, la plage et la fête foraine" },
+	{ Grade = 6, Debloque = "Matériel gamme 3" },
+	{ Grade = 8, Debloque = "Caméra 4K, micro à bras, le quartier des villas" },
+	{ Grade = 9, Debloque = "Déco premium" },
+	{ Grade = 10, Debloque = "Matériel gamme 4" },
+	{ Grade = 11, Debloque = "Station de montage" },
+	{ Grade = 12, Debloque = "Studio insonorisé" },
+	{ Grade = 15, Debloque = "Le trophée en or" },
 }
+
+local LISTE: { Niveau } = {}
+for i, p in PALIERS do
+	local g = Grades.Liste[p.Grade]
+	LISTE[i] = { Numero = i, Abonnes = g.Abonnes, Titre = g.Nom, Grade = g.Numero, Debloque = p.Debloque }
+end
 
 local Niveaux = {}
 
@@ -40,14 +52,26 @@ function Niveaux.Suivant(numero: number): Niveau?
 	return LISTE[numero + 1]
 end
 
--- Progression entre le niveau actuel et le suivant, de 0 à 1
-function Niveaux.Progression(abonnes: number): number
-	local actuel = Niveaux.Pour(abonnes)
-	local suivant = Niveaux.Suivant(actuel.Numero)
-	if not suivant then
-		return 1
+-- Le titre à atteindre pour un palier, pour les messages : « Prometteur » (avec l'icône du palier)
+function Niveaux.Nom(numero: number): string
+	local n = LISTE[math.clamp(numero, 1, #LISTE)]
+	local g = Grades.Liste[n.Grade]
+	return `{Grades.Paliers[g.Palier].Icone} {g.Nom}`
+end
+
+-- Ce que débloque un titre (nil s'il ne débloque rien)
+function Niveaux.DebloquePar(grade: number): string?
+	for _, n in LISTE do
+		if n.Grade == grade then
+			return n.Debloque
+		end
 	end
-	return math.clamp((abonnes - actuel.Abonnes) / (suivant.Abonnes - actuel.Abonnes), 0, 1)
+	return nil
+end
+
+-- Progression vers le prochain TITRE, de 0 à 1 (la barre du haut de l'écran)
+function Niveaux.Progression(abonnes: number): number
+	return Grades.Progression(abonnes)
 end
 
 return Niveaux

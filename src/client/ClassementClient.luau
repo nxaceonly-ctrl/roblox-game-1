@@ -1,7 +1,7 @@
 --!strict
 -- Titres, classement mondial et boutique Robux, côté joueur :
 --  · boutons 🏆 et 🛒 à gauche de l'écran (au-dessus du téléphone), touches L et B ;
---  · la fenêtre du classement (5 onglets, podium, top 50, ta place et l'écart avec le suivant) ;
+--  · la fenêtre du classement (8 onglets dont « Amis », podium, top 50, ta place et l'écart avec le suivant) ;
 --  · la boutique (packs d'argent, pass, boosts) ;
 --  · la cinématique de promotion quand on gagne un nouveau titre.
 
@@ -13,6 +13,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Grades = require(ReplicatedStorage.Shared.Grades)
 local Produits = require(ReplicatedStorage.Shared.Produits)
+local Formats = require(ReplicatedStorage.Shared.Formats)
 local Anims = require(ReplicatedStorage.Shared.Anims)
 local Interface = require(script.Parent.Interface)
 local Ui = require(script.Parent.Ui)
@@ -140,8 +141,14 @@ function ClassementClient.OuvrirClassement()
 		local lignes: { any } = donnees.Tableaux[cle] or {}
 		local maj = if donnees.Age < 60 then `il y a {donnees.Age} s` else `il y a {donnees.Age // 60} min`
 		sous.Text = `Tous les créateurs de Creator Life · mis à jour {maj}`
-		if cle == "semaine" then
+		if cle == "semaine" or cle == "videosem" then
 			sous.Text ..= ` · remise à zéro dans {math.ceil(donnees.JoursSemaine)} j`
+		elseif cle == "jour" then
+			sous.Text ..= " · remise à zéro chaque nuit vers 1 h (heure de Paris)"
+		elseif cle == "amis" then
+			sous.Text = if donnees.AmisPrets
+				then `Toi et tes amis Roblox qui jouent à Creator Life · {#lignes - 1} ami(s) trouvé(s)`
+				else "Recherche de tes amis…"
 		end
 
 		-- podium : 2e, 1er, 3e
@@ -190,7 +197,18 @@ function ClassementClient.OuvrirClassement()
 		end
 
 		-- la liste à partir du 4e
-		if not donnees.Dispo then
+		if cle == "amis" and donnees.AmisPrets and #lignes <= 1 then
+			local info = Ui.Boite(liste, UDim2.new(1, -10, 0, 74), UDim2.new(), C.Carte, 12)
+			local x = Ui.Texte(
+				info,
+				"👫 Aucun de tes amis Roblox n'a encore lancé Creator Life. Invite-les : dès qu'ils jouent, ils apparaissent ici et tu peux visiter leur appart.",
+				UDim2.new(1, -24, 1, -12),
+				UDim2.fromOffset(12, 6),
+				14,
+				C.Doux
+			)
+			x.TextYAlignment = Enum.TextYAlignment.Center
+		elseif not donnees.Dispo then
 			local info = Ui.Boite(liste, UDim2.new(1, -10, 0, 74), UDim2.new(), C.Carte, 12)
 			local x = Ui.Texte(
 				info,
@@ -222,7 +240,7 @@ function ClassementClient.OuvrirClassement()
 				true
 			)
 			nom.TextTruncate = Enum.TextTruncate.AtEnd
-			if cle == "abonnes" then
+			if cle == "abonnes" or cle == "amis" then
 				local g = Grades.Pour(l.Valeur)
 				local p = Grades.Palier(g)
 				Ui.Texte(
@@ -317,11 +335,11 @@ function ClassementClient.OuvrirClassement()
 	for i, t in Grades.Classements do
 		local b = Ui.Bouton(
 			onglets,
-			`{t.Icone} {t.Nom}`,
+			`{t.Icone} {t.Court}`,
 			UDim2.fromOffset(l, 38),
 			UDim2.fromOffset((i - 1) * (l + 8), 0),
 			C.Carte,
-			15
+			13
 		)
 		boutons[t.Cle] = b
 		b.Activated:Connect(function()
@@ -650,6 +668,14 @@ local function carteVip(parent: Instance, taille: UDim2, pos: UDim2, pass: Produ
 	end
 end
 
+-- largeur utile de la zone de la boutique (744 sur ordinateur, moins sur téléphone)
+local LZ = 744
+
+-- nombre de colonnes qui tiennent, avec une largeur minimale par carte
+local function colonnesPour(voulues: number, minimum: number): number
+	return math.max(1, math.min(voulues, math.floor((LZ + 14) / (minimum + 14))))
+end
+
 local function grille(
 	zone: Instance,
 	elements: { any },
@@ -658,7 +684,8 @@ local function grille(
 	y0: number,
 	dessin: (Instance, UDim2, UDim2, any) -> ()
 ): number
-	local W = 744
+	colonnes = colonnesPour(colonnes, 228)
+	local W = LZ
 	local w = (W - (colonnes - 1) * 14) / colonnes
 	for i, e in elements do
 		local col = (i - 1) % colonnes
@@ -683,8 +710,18 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 		return
 	end
 	Telephone.Ouvrir(false)
-	local f, contenu = Ui.Fenetre("🛒  BOUTIQUE ELYX", 1000, 680, 80)
+	-- sur téléphone (ou petit écran) : onglets en haut et cartes en liste verticale
+	local vue = workspace.CurrentCamera.ViewportSize
+	local mobile = vue.X < 1000 or (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
+	local largeurF, hauteurF = 1000, 680
+	if mobile then
+		local echelle = if vue.X < 700 then 0.8 else 0.85
+		largeurF = math.floor((vue.X - 20) / echelle)
+		hauteurF = math.floor((vue.Y - 20) / echelle)
+	end
+	local f, contenu = Ui.Fenetre("🛒  BOUTIQUE ELYX", largeurF, hauteurF, 80)
 	fenetreBoutique = f
+	LZ = if mobile then largeurF - 40 - 10 else 744
 	Ui.Contour(f, C.Rouge, 2)
 	local function fermer()
 		f:Destroy()
@@ -699,8 +736,32 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 	local bandeau = Ui.Texte(contenu, "", UDim2.new(1, -300, 0, 20), UDim2.fromOffset(240, -38), 14, C.Doux, true)
 	bandeau.TextXAlignment = Enum.TextXAlignment.Right
 
+	if mobile and LZ < 760 then
+		bandeau.Visible = false
+	end
 	local onglet = ongletDepart or "une"
-	local zone = Ui.Liste(contenu, UDim2.new(1, -206, 1, 0), UDim2.fromOffset(206, 0), 0)
+	local zone = if mobile
+		then Ui.Liste(contenu, UDim2.new(1, 0, 1, -54), UDim2.fromOffset(0, 54), 0)
+		else Ui.Liste(contenu, UDim2.new(1, -206, 1, 0), UDim2.fromOffset(206, 0), 0)
+	-- barre d'onglets horizontale (téléphone)
+	local barre: ScrollingFrame? = nil
+	if mobile then
+		local sf = Instance.new("ScrollingFrame")
+		sf.Size = UDim2.new(1, 0, 0, 46)
+		sf.BackgroundTransparency = 1
+		sf.BorderSizePixel = 0
+		sf.ScrollBarThickness = 0
+		sf.ScrollingDirection = Enum.ScrollingDirection.X
+		sf.AutomaticCanvasSize = Enum.AutomaticSize.X
+		sf.CanvasSize = UDim2.new()
+		sf.Parent = contenu
+		local l = Instance.new("UIListLayout")
+		l.FillDirection = Enum.FillDirection.Horizontal
+		l.Padding = UDim.new(0, 8)
+		l.SortOrder = Enum.SortOrder.LayoutOrder
+		l.Parent = sf
+		barre = sf
+	end
 	local layout = zone:FindFirstChildOfClass("UIListLayout")
 	if layout then
 		layout:Destroy() -- placement à la main
@@ -714,7 +775,58 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 		label.Text = avant .. duree(secondes)
 	end
 
-	local function dessiner()
+	-- filtres de prix (onglets en liste)
+	local filtre = "tout"
+	local FILTRES = {
+		{ Cle = "tout", Nom = "Tout" },
+		{ Cle = "petit", Nom = "Moins de 200 R$" },
+		{ Cle = "moyen", Nom = "200 à 800 R$" },
+		{ Cle = "gros", Nom = "Plus de 800 R$" },
+	}
+	local dessiner: () -> ()
+	local function filtrer(liste: { any }): { any }
+		if filtre == "tout" then
+			return liste
+		end
+		local res = {}
+		for _, d in liste do
+			local r = d.Robux
+			if
+				(filtre == "petit" and r < 200)
+				or (filtre == "moyen" and r >= 200 and r <= 800)
+				or (filtre == "gros" and r > 800)
+			then
+				table.insert(res, d)
+			end
+		end
+		return res
+	end
+	local function filtres(y: number): number
+		local x = 0
+		for _, f in FILTRES do
+			local largeur = 24 + utf8.len(f.Nom) :: number * 8
+			if x > 0 and x + largeur > LZ then
+				x = 0
+				y += 38
+			end
+			local b = Ui.Bouton(
+				zone,
+				f.Nom,
+				UDim2.fromOffset(largeur, 30),
+				UDim2.fromOffset(x, y),
+				if f.Cle == filtre then C.Violet else C.Carte,
+				13
+			)
+			b.Activated:Connect(function()
+				filtre = f.Cle
+				dessiner()
+			end)
+			x += largeur + 8
+		end
+		return y + 44
+	end
+
+	dessiner = function()
 		local b = boutique()
 		for c, bt in boutons do
 			bt.BackgroundColor3 = if c == onglet then C.Rouge else C.Carte
@@ -752,12 +864,12 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 			local debut = Produits.ParCle("pack_debut")
 			local starter = Produits.ParCle("starter_promo")
 			if starter and (b.Starter or 0) > 0 then
-				cartePack(zone, UDim2.fromOffset(744, 200), UDim2.fromOffset(0, y), starter, true)
+				cartePack(zone, UDim2.fromOffset(LZ, 200), UDim2.fromOffset(0, y), starter, true)
 				local t = Ui.Texte(
 					zone,
 					"",
 					UDim2.fromOffset(300, 22),
-					UDim2.fromOffset(430, y + 200 - 46 - 42),
+					UDim2.fromOffset(LZ - 314, y + 200 - 46 - 42),
 					15,
 					C.Rouge,
 					true
@@ -767,12 +879,12 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 				y += 224
 			end
 			if debut and (b.Debut or 0) > 0 then
-				cartePack(zone, UDim2.fromOffset(744, 200), UDim2.fromOffset(0, y), debut, true)
+				cartePack(zone, UDim2.fromOffset(LZ, 200), UDim2.fromOffset(0, y), debut, true)
 				local t = Ui.Texte(
 					zone,
 					"",
 					UDim2.fromOffset(300, 22),
-					UDim2.fromOffset(430, y + 200 - 46 - 42),
+					UDim2.fromOffset(LZ - 314, y + 200 - 46 - 42),
 					15,
 					C.Rouge,
 					true
@@ -784,7 +896,18 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 			-- offres du jour
 			local titre = titreSection(zone, "", y)
 			minuteur(titre, b.FinOffres or 0, "🎯 OFFRES DU JOUR · nouvelles offres dans ")
-			y += 34
+			y += 26
+			if b.Palier then
+				Ui.Texte(
+					zone,
+					`Choisies pour ton titre « {b.Palier} »`,
+					UDim2.new(1, 0, 0, 18),
+					UDim2.fromOffset(0, y),
+					13,
+					C.Doux
+				)
+				y += 24
+			end
 			local offres = {}
 			for _, cle in b.Offres or {} do
 				local d = Produits.ParCle(cle)
@@ -793,6 +916,37 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 				end
 			end
 			y = grille(zone, offres, 2, 250, y, carteProduit)
+			-- recommandés pour ton format
+			local recos = {}
+			for _, cle in b.Recommandes or {} do
+				local d = Produits.ParCle(cle)
+				if d then
+					table.insert(recos, d)
+				end
+			end
+			if #recos > 0 then
+				local nomFormat = if b.Format == "live"
+					then "Lives"
+					elseif b.Format and Formats.Obtenir(b.Format) then string.lower(
+						(Formats.Obtenir(b.Format) :: any).Nom
+					)
+					else nil
+				titreSection(
+					zone,
+					if nomFormat
+						then `⭐ RECOMMANDÉS POUR TOI · ton format : {nomFormat}`
+						else "⭐ RECOMMANDÉS POUR TOI",
+					y
+				)
+				y += 34
+				y = grille(zone, recos, 3, 258, y, function(z, t, p, d)
+					if d.Onglet == "pack" then
+						cartePack(z, t, p, d)
+					else
+						carteProduit(z, t, p, d)
+					end
+				end)
+			end
 			-- VIP mis en avant
 			titreSection(zone, "👑 DEVIENS VIP", y)
 			y += 34
@@ -802,10 +956,18 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 					table.insert(vips, p)
 				end
 			end
+			local nc = colonnesPour(3, 200)
+			local w = (LZ - (nc - 1) * 14) / nc
 			for i, p in vips do
-				local w = (744 - 28) / 3
-				local c =
-					Ui.Bouton(zone, "", UDim2.fromOffset(w, 74), UDim2.fromOffset((i - 1) * (w + 14), y), C.Carte, 16)
+				local col, lig = (i - 1) % nc, (i - 1) // nc
+				local c = Ui.Bouton(
+					zone,
+					"",
+					UDim2.fromOffset(w, 74),
+					UDim2.fromOffset(col * (w + 14), y + lig * 88),
+					C.Carte,
+					16
+				)
 				Ui.Contour(c, p.Couleur, 2)
 				Ui.Texte(
 					c,
@@ -823,7 +985,7 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 					dessiner()
 				end)
 			end
-			y += 94
+			y += 94 + (math.ceil(#vips / nc) - 1) * 88
 		elseif onglet == "argent" or onglet == "temp" or onglet == "conso" then
 			local liste = {}
 			for _, d in Produits.Developpeur do
@@ -837,7 +999,8 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 				else "⚡ Des coups de pouce à usage unique, pour quand ça presse."
 			titreSection(zone, intro, y).TextColor3 = C.Doux
 			y += 34
-			y = grille(zone, liste, if onglet == "temp" then 2 else 3, 258, y, carteProduit)
+			y = filtres(y)
+			y = grille(zone, filtrer(liste), if onglet == "temp" then 2 else 3, 258, y, carteProduit)
 		elseif onglet == "pack" then
 			titreSection(zone, "🎒 Des setups complets livrés tout de suite. Un seul achat par pack.", y).TextColor3 =
 				C.Doux
@@ -879,7 +1042,7 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 				local vide = Ui.Texte(
 					zone,
 					"Aucun achat pour l'instant. Tout ce que tu achètes apparaît ici, avec la date et ce que tu as reçu.",
-					UDim2.fromOffset(744, 60),
+					UDim2.fromOffset(LZ, 60),
 					UDim2.fromOffset(0, y),
 					15,
 					C.Doux
@@ -888,7 +1051,7 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 				y += 70
 			end
 			for _, a in journal do
-				local ligne = Ui.Boite(zone, UDim2.fromOffset(744, 62), UDim2.fromOffset(0, y), C.Carte, 12)
+				local ligne = Ui.Boite(zone, UDim2.fromOffset(LZ, 62), UDim2.fromOffset(0, y), C.Carte, 12)
 				local test = string.sub(a.Details or "", 1, 4) == "TEST"
 				Ui.Texte(
 					ligne,
@@ -933,11 +1096,19 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 					table.insert(vips, p)
 				end
 			end
-			local w = (744 - 28) / 3
+			local nc = colonnesPour(3, 220)
+			local w = (LZ - (nc - 1) * 14) / nc
 			for i, p in vips do
-				carteVip(zone, UDim2.fromOffset(w, 470), UDim2.fromOffset((i - 1) * (w + 14), y + 12), p, i == 2)
+				local col, lig = (i - 1) % nc, (i - 1) // nc
+				carteVip(
+					zone,
+					UDim2.fromOffset(w, 470),
+					UDim2.fromOffset(col * (w + 14), y + 12 + lig * 490),
+					p,
+					i == 2
+				)
 			end
-			y += 500
+			y += 500 + (math.ceil(#vips / nc) - 1) * 490
 		else -- style, pass
 			local liste = {}
 			for _, p in Produits.Pass do
@@ -950,7 +1121,8 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 				else "🔓 Des avantages permanents pour ta chaîne."
 			titreSection(zone, intro, y).TextColor3 = C.Doux
 			y += 34
-			y = grille(zone, liste, 2, 236, y, cartePass)
+			y = filtres(y)
+			y = grille(zone, filtrer(liste), 2, 236, y, cartePass)
 		end
 		zone.CanvasSize = UDim2.fromOffset(0, y + 16)
 	end
@@ -958,13 +1130,21 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 
 	for i, o in Produits.Onglets do
 		local b = Ui.Bouton(
-			contenu,
+			barre or contenu,
 			`{o.Icone} {o.Nom}`,
-			UDim2.fromOffset(190, 50),
+			if barre then UDim2.fromOffset(0, 44) else UDim2.fromOffset(190, 50),
 			UDim2.fromOffset(0, (i - 1) * 58),
 			C.Carte,
 			16
 		)
+		b.LayoutOrder = i
+		if barre then
+			b.AutomaticSize = Enum.AutomaticSize.X
+			b.TextWrapped = false
+			local padD = Instance.new("UIPadding")
+			padD.PaddingRight = UDim.new(0, 16)
+			padD.Parent = b
+		end
 		b.TextXAlignment = Enum.TextXAlignment.Left
 		local pad = Instance.new("UIPadding")
 		pad.PaddingLeft = UDim.new(0, 16)
@@ -972,18 +1152,27 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 		boutons[o.Cle] = b
 		b.Activated:Connect(function()
 			onglet = o.Cle
+			filtre = "tout"
 			dessiner()
 		end)
 	end
 	do
 		local b = Ui.Bouton(
-			contenu,
+			barre or contenu,
 			"🧾 Mes achats",
-			UDim2.fromOffset(190, 40),
+			if barre then UDim2.fromOffset(0, 44) else UDim2.fromOffset(190, 40),
 			UDim2.fromOffset(0, #Produits.Onglets * 58 + 6),
 			C.Fond,
 			14
 		)
+		b.LayoutOrder = 99
+		if barre then
+			b.AutomaticSize = Enum.AutomaticSize.X
+			b.TextWrapped = false
+			local padD = Instance.new("UIPadding")
+			padD.PaddingRight = UDim.new(0, 16)
+			padD.Parent = b
+		end
 		b.TextXAlignment = Enum.TextXAlignment.Left
 		local pad = Instance.new("UIPadding")
 		pad.PaddingLeft = UDim.new(0, 16)
@@ -1003,6 +1192,7 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 		C.Doux
 	)
 	note.TextYAlignment = Enum.TextYAlignment.Bottom
+	note.Visible = not mobile
 	dessiner()
 	task.spawn(function()
 		while f.Parent do

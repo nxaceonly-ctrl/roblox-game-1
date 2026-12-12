@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Grades = require(ReplicatedStorage.Shared.Grades)
 local Robux = require(script.Parent.Robux)
+local Anims = require(ReplicatedStorage.Shared.Anims)
 
 local RGB = Color3.fromRGB
 
@@ -198,6 +199,131 @@ function Titres.Verifier(joueur: Player, p: any, occupe: boolean)
 	Titres.Afficher(joueur, p)
 end
 
+-- ---------------------------------------------------------------- les passants reconnaissent les VIP
+-- Toutes les 2 s, les passants proches d'un VIP (ou d'une vraie star) peuvent le saluer :
+-- petit signe de la main et une bulle au-dessus de la tête. Plus le VIP est haut, plus ça arrive.
+
+local PHRASES = {
+	[1] = {
+		"😍 C'est {nom} !",
+		"👑 Le VIP !",
+		"Je regarde toutes tes vidéos !",
+		"Une photo stp ?",
+		"Wesh {nom} 👋",
+	},
+	[2] = {
+		"OMG {nom} !!",
+		"💜 Je t'adore !",
+		"Tu peux signer mon tel ?",
+		"C'est vraiment toi ?!",
+		"Ma sœur est fan !",
+	},
+	[3] = {
+		"🔥 LA LÉGENDE {nom} !",
+		"JE TREMBLE 😭",
+		"Le roi de Creator Life 👑",
+		"Respect total 🙌",
+		"Je savais que je te croiserais !",
+	},
+	star = { "Hé, c'est {nom} ?", "Je te connais, toi !", "Tes vidéos sont trop bien 👍" },
+}
+
+local reconnus: { [Model]: number } = {}
+
+local function bulle(m: Model, texte: string, couleur: Color3)
+	local tete = m:FindFirstChild("Head") :: BasePart?
+	if not tete or tete:FindFirstChild("BulleFan") then
+		return
+	end
+	local b = Instance.new("BillboardGui")
+	b.Name = "BulleFan"
+	b.Size = UDim2.fromOffset(220, 44)
+	b.StudsOffset = Vector3.new(0, 2.6, 0)
+	b.MaxDistance = 60
+	b.LightInfluence = 0
+	local f = Instance.new("TextLabel")
+	f.Size = UDim2.fromScale(1, 1)
+	f.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	f.TextColor3 = couleur
+	f.Font = Enum.Font.GothamBold
+	f.TextScaled = true
+	f.Text = texte
+	f.Parent = b
+	local coin = Instance.new("UICorner")
+	coin.CornerRadius = UDim.new(0, 14)
+	coin.Parent = f
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 10)
+	pad.PaddingRight = UDim.new(0, 10)
+	pad.PaddingTop = UDim.new(0, 6)
+	pad.PaddingBottom = UDim.new(0, 6)
+	pad.Parent = f
+	b.Parent = tete
+	task.delay(3.5, function()
+		b:Destroy()
+	end)
+end
+
+local function reactions()
+	while true do
+		task.wait(2)
+		local dossier = workspace:FindFirstChild("Personnages", true)
+		if not dossier then
+			continue
+		end
+		for _, joueur in Players:GetPlayers() do
+			local p = partieDe and partieDe(joueur)
+			local perso = joueur.Character
+			local racine = perso and perso:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if not p or not racine then
+				continue
+			end
+			local vip = Robux.NiveauVip(p)
+			local star = Grades.Pour(p.Abonnes).Numero >= 9
+			if vip == 0 and not star then
+				continue
+			end
+			local chance = if vip == 3 then 0.6 elseif vip == 2 then 0.45 elseif vip == 1 then 0.32 else 0.15
+			local phrases = if vip > 0 then PHRASES[vip] else PHRASES.star
+			local couleur = if vip == 3
+				then RGB(220, 30, 50)
+				elseif vip == 2 then RGB(140, 60, 230)
+				elseif vip == 1 then RGB(200, 140, 10)
+				else RGB(40, 40, 60)
+			local reagi = 0
+			for _, m in dossier:GetChildren() do
+				if reagi >= 2 or not m:IsA("Model") then
+					continue
+				end
+				local r = m:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if not r or (r.Position - racine.Position).Magnitude > 16 then
+					continue
+				end
+				if os.clock() - (reconnus[m] or -1e9) < 45 or math.random() > chance then
+					continue
+				end
+				reconnus[m] = os.clock()
+				reagi += 1
+				local h = m:FindFirstChildOfClass("Humanoid")
+				if h then
+					local piste = Anims.Jouer(h, if math.random() < 0.7 then "wave" else "cheer", false)
+					if piste then
+						piste.Priority = Enum.AnimationPriority.Action
+					end
+				end
+				local texte = string.gsub(phrases[math.random(1, #phrases)], "{nom}", joueur.DisplayName)
+				bulle(m, texte, couleur)
+			end
+		end
+		-- oublie les passants disparus
+		for m in reconnus do
+			if not m.Parent then
+				reconnus[m] = nil
+			end
+		end
+	end
+end
+
 function Titres.Initialiser(partie: (Player) -> any)
 	partieDe = partie
 	Promotion = Instance.new("RemoteEvent")
@@ -216,6 +342,7 @@ function Titres.Initialiser(partie: (Player) -> any)
 	for _, j in Players:GetPlayers() do
 		suivre(j)
 	end
+	task.spawn(reactions)
 end
 
 return Titres

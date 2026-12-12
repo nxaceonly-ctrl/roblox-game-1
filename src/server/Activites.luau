@@ -528,7 +528,11 @@ local function jouer(joueur: Player, p: Partie, titre: string, jeu: string, heur
 	return score
 end
 
+-- activité en cours de lancement (pour noter son coût, voir Couts)
+Activites.Courant = {} :: { [Player]: { Id: string, T: number } }
+
 function Activites.Declencher(joueur: Player, id: string)
+	Activites.Courant[joueur] = { Id = id, T = os.clock() }
 	local p = ctx.Partie(joueur)
 	if not p or ctx.Occupe(joueur) then
 		return
@@ -681,6 +685,9 @@ function Activites.Initialiser(contexte: Contexte)
 		brancher(pp)
 	end
 	CollectionService:GetInstanceAddedSignal("Activite"):Connect(brancher)
+	game:GetService("Players").PlayerRemoving:Connect(function(joueur)
+		Activites.Courant[joueur] = nil
+	end)
 end
 
 return Activites

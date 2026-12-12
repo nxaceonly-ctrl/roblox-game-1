@@ -485,7 +485,7 @@ local function actionMerch(joueur: Player, p: Partie, action: string, x: unknown
 			return
 		end
 		if niveau(p) < 3 then
-			ctx.Notifier(joueur, "Le merch se débloque au niveau 3.", "erreur")
+			ctx.Notifier(joueur, `Le merch se débloque au titre {Niveaux.Nom(3)}.`, "erreur")
 			return
 		end
 		local i = if type(x) == "number" then math.clamp(math.floor(x), 1, #Carriere.NomsMarque) else 1
@@ -522,7 +522,7 @@ local function actionMerch(joueur: Player, p: Partie, action: string, x: unknown
 			return
 		end
 		if niveau(p) < produit.Niveau then
-			ctx.Notifier(joueur, `{produit.Nom} : niveau {produit.Niveau}.`, "erreur")
+			ctx.Notifier(joueur, `{produit.Nom} : il faut être {Niveaux.Nom(produit.Niveau)}.`, "erreur")
 			return
 		end
 		local q = if y >= 500 then 500 elseif y >= 100 then 100 else 25

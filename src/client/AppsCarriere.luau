@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Formats = require(ReplicatedStorage.Shared.Formats)
+local Niveaux = require(ReplicatedStorage.Shared.Niveaux)
 local Carriere = require(ReplicatedStorage.Shared.Carriere)
 local Telephone = require(script.Parent.Telephone)
 local CarriereClient = require(script.Parent.CarriereClient)
@@ -110,7 +111,7 @@ Telephone.App({
 		for _, sp in Carriere.Sponsors do
 			ordre += 1
 			Telephone.Carte(page, ordre, `{sp.Emoji} {sp.Nom}`, {
-				`{sp.Produit} · niveau {sp.Niveau}`,
+				`{sp.Produit} · dès {Niveaux.Nom(sp.Niveau)}`,
 			})
 		end
 	end,
@@ -189,7 +190,7 @@ Telephone.App({
 				Telephone.Rangee(
 					carte,
 					20,
-					{ { Texte = `🔒 Niveau {x.Niveau}`, Couleur = C.Fond, Action = function() end } }
+					{ { Texte = `🔒 {Niveaux.Nom(x.Niveau)}`, Couleur = C.Fond, Action = function() end } }
 				)
 			else
 				Telephone.Rangee(carte, 20, {
@@ -358,7 +359,7 @@ Telephone.App({
 			return
 		end
 		local p = c.Profil
-		local carte = Telephone.Carte(page, 0, `🪪 {e.TitreNiveau or ""} · niveau {e.Niveau}`, {
+		local carte = Telephone.Carte(page, 0, `🪪 {if e.Grade then e.Grade.Nom else e.TitreNiveau or ""}`, {
 			`{nombre(e.Abonnes)} abonnés · {nombre(e.VuesTotales)} vues`,
 			`{nombre(p.Videos)} vidéos en {p.Jours} jours`,
 			`Meilleure vidéo : {nombre(p.Meilleure)} vues`,

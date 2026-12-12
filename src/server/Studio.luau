@@ -153,7 +153,7 @@ local function raisonBloque(p: Partie, format: Formats.Format, lieu: string): st
 	end
 	local niveau = Niveaux.Pour(p.Abonnes).Numero
 	if niveau < format.Niveau then
-		return `Niveau {format.Niveau}`
+		return Niveaux.Nom(format.Niveau)
 	end
 	local g = ctx.Gammes(p)
 	if format.BesoinOrdinateur and (g.Ordinateur or 0) < 1 then

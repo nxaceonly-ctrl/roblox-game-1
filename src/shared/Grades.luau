@@ -71,7 +71,7 @@ local LISTE: { Grade } = {
 	{ Numero = 2, Nom = "Novice", Abonnes = 10, Palier = "bronze", Phrase = "Tes dix premiers abonnés. Ça compte." },
 	{ Numero = 3, Nom = "Apprenti", Abonnes = 50, Palier = "bronze", Phrase = "Tu apprends vite." },
 	{ Numero = 4, Nom = "Amateur", Abonnes = 150, Palier = "argent", Phrase = "Les gens commencent à revenir." },
-	{ Numero = 5, Nom = "Prometteur", Abonnes = 400, Palier = "argent", Phrase = "On parle de toi dans le quartier." },
+	{ Numero = 5, Nom = "Prometteur", Abonnes = 250, Palier = "argent", Phrase = "On parle de toi dans le quartier." },
 	{
 		Numero = 6,
 		Nom = "Créateur",
@@ -106,14 +106,53 @@ Grades.Paliers = PALIERS
 Grades.Max = #LISTE
 
 -- Les classements mondiaux (un OrderedDataStore chacun)
-export type Tableau = { Cle: string, Nom: string, Icone: string, Unite: string }
+export type Tableau = { Cle: string, Nom: string, Court: string, Icone: string, Unite: string, Ecran: boolean }
 Grades.Classements = {
-	{ Cle = "abonnes", Nom = "Abonnés", Icone = "👥", Unite = "abonnés" },
-	{ Cle = "vues", Nom = "Vues totales", Icone = "👁", Unite = "vues" },
-	{ Cle = "semaine", Nom = "Cette semaine", Icone = "🔥", Unite = "vues cette semaine" },
-	{ Cle = "video", Nom = "Meilleure vidéo", Icone = "🎬", Unite = "vues sur une vidéo" },
-	{ Cle = "fortune", Nom = "Fortune", Icone = "💰", Unite = "€" },
+	{ Cle = "abonnes", Nom = "Abonnés", Court = "Abonnés", Icone = "👥", Unite = "abonnés", Ecran = true },
+	{ Cle = "vues", Nom = "Vues totales", Court = "Vues", Icone = "👁", Unite = "vues", Ecran = true },
+	{
+		Cle = "semaine",
+		Nom = "Cette semaine",
+		Court = "Semaine",
+		Icone = "🔥",
+		Unite = "vues cette semaine",
+		Ecran = true,
+	},
+	{
+		Cle = "videosem",
+		Nom = "Vidéo de la semaine",
+		Court = "Top vidéo",
+		Icone = "🏆",
+		Unite = "vues sur une vidéo de la semaine",
+		Ecran = true,
+	},
+	{
+		Cle = "jour",
+		Nom = "Progression du jour",
+		Court = "Du jour",
+		Icone = "🚀",
+		Unite = "abonnés gagnés aujourd'hui",
+		Ecran = true,
+	},
+	{
+		Cle = "video",
+		Nom = "Meilleure vidéo",
+		Court = "Record",
+		Icone = "🎬",
+		Unite = "vues sur une vidéo",
+		Ecran = true,
+	},
+	{ Cle = "fortune", Nom = "Fortune", Court = "Fortune", Icone = "💰", Unite = "€", Ecran = true },
+	{ Cle = "amis", Nom = "Entre amis", Court = "Amis", Icone = "👫", Unite = "abonnés", Ecran = false },
 } :: { Tableau }
+
+-- Classements affichés sur l'écran géant du Hall of Fame
+Grades.Ecran = {} :: { Tableau }
+for _, t in Grades.Classements do
+	if t.Ecran then
+		table.insert(Grades.Ecran, t)
+	end
+end
 
 function Grades.Pour(abonnes: number): Grade
 	local actuel = LISTE[1]

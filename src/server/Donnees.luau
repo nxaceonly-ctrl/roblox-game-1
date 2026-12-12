@@ -32,6 +32,7 @@ export type Video = {
 	Commentaires: { Commentaire }?,
 	Engagement: number?,
 	Remaster: boolean?, -- remasterisée en salle de montage (+30 % de vues)
+	Sem: number?, -- vraie semaine de publication (classement « vidéo de la semaine »)
 }
 
 export type Commentaire = {
@@ -192,7 +193,10 @@ export type Partie = {
 	Fin: { Etape: number, Vue: boolean }, -- la fin cachée (10 M)
 	-- ajouté en v1.0 : titres, classement, boutique Robux
 	Grade: number, -- dernier titre fêté (0 : pas encore calculé)
-	ClassementSemaine: { Num: number, Vues: number }, -- vues gagnées pendant la vraie semaine
+	ClassementSemaine: { Num: number, Vues: number, Video: number? }, -- vues gagnées pendant la vraie semaine, meilleure vidéo de la semaine
+	ClassementJour: { Num: number, Depart: number }, -- abonnés au début du vrai jour (UTC)
+	Phrase: string, -- phrase de profil (Hall of Fame, carte de profil)
+	Telephone: { Ordre: { string }, Caches: { string }, Fond: string }, -- écran d'accueil du téléphone
 	Achats: {
 		Recus: { string }, -- PurchaseId déjà accordés (les 100 derniers)
 		Robux: number, -- Robux dépensés au total
@@ -335,7 +339,10 @@ function Donnees.Nouvelle(): Partie
 		Exclusifs = {},
 		Fin = { Etape = 0, Vue = false },
 		Grade = 0,
-		ClassementSemaine = { Num = 0, Vues = 0 },
+		ClassementSemaine = { Num = 0, Vues = 0, Video = 0 },
+		ClassementJour = { Num = 0, Depart = 0 },
+		Phrase = "",
+		Telephone = { Ordre = {}, Caches = {}, Fond = "nuit" },
 		Achats = {
 			Recus = {},
 			Robux = 0,

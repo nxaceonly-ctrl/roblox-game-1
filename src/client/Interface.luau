@@ -278,10 +278,10 @@ function Interface.MettreAJour(etat: EtatClient)
 	local grade = etat.Grade
 	if grade then
 		local palier = Grades.Paliers[grade.Palier]
-		labels.Niveau.Text = `Niveau {etat.Niveau} · {palier.Icone} {grade.Nom}`
+		labels.Niveau.Text = `{palier.Icone} {grade.Nom}`
 		labels.Niveau.TextColor3 = palier.Couleur
 	else
-		labels.Niveau.Text = `Niveau {etat.Niveau} · {etat.TitreNiveau}`
+		labels.Niveau.Text = etat.TitreNiveau
 	end
 	labels.Argent.Text = `{formatNombre(etat.Argent)} €`
 	labels.Energie.Text = `Énergie {math.floor(etat.Energie)} / {etat.EnergieMax}`
@@ -330,7 +330,7 @@ function Interface.MettreAJour(etat: EtatClient)
 	else
 		local suivant = Niveaux.Suivant(etat.Niveau)
 		objectifTexte.Text = if suivant
-			then `Atteins {formatNombre(suivant.Abonnes)} abonnés pour le niveau {suivant.Numero} : {suivant.Debloque}.`
+			then `Atteins {formatNombre(suivant.Abonnes)} abonnés pour devenir « {suivant.Titre} » : {suivant.Debloque}.`
 			else "Tu es une légende. Continue de battre tes records !"
 	end
 end
@@ -575,68 +575,199 @@ end
 
 -- ---------------------------------------------------------------- rapport du matin
 
+-- Rapport du matin, en cartes : en-tête, événement de la nuit, 3 grands chiffres,
+-- la vidéo star de la nuit, puis les petites cartes (merch, salaires, colis, cadeau, déblocage).
 function Interface.Rapport(r: any)
-	local fondRapport = cadre("Rapport", UDim2.fromOffset(460, 0), UDim2.new(0.5, -230, 0.22, 0), ecran, COULEURS.Fond)
+	local LARGEUR = 620
+	local fondRapport =
+		cadre("Rapport", UDim2.fromOffset(LARGEUR, 0), UDim2.new(0.5, -LARGEUR / 2, 0.14, 0), ecran, COULEURS.Fond)
 	fondRapport.AutomaticSize = Enum.AutomaticSize.Y
 	fondRapport.ZIndex = 40
+	local echelle = Instance.new("UIScale")
+	local vue = workspace.CurrentCamera.ViewportSize
+	echelle.Scale = math.min(1, (vue.X - 20) / LARGEUR, (vue.Y - 40) / 560)
+	echelle.Parent = fondRapport
 	local trait = Instance.new("UIStroke")
 	trait.Color = if r.Buzz then COULEURS.Rouge else COULEURS.Violet
 	trait.Thickness = 2
 	trait.Parent = fondRapport
 	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 24)
-	pad.PaddingRight = UDim.new(0, 24)
-	pad.PaddingTop = UDim.new(0, 20)
-	pad.PaddingBottom = UDim.new(0, 20)
+	pad.PaddingLeft = UDim.new(0, 20)
+	pad.PaddingRight = UDim.new(0, 20)
+	pad.PaddingTop = UDim.new(0, 18)
+	pad.PaddingBottom = UDim.new(0, 18)
 	pad.Parent = fondRapport
 	local liste = Instance.new("UIListLayout")
-	liste.Padding = UDim.new(0, 8)
+	liste.Padding = UDim.new(0, 10)
 	liste.SortOrder = Enum.SortOrder.LayoutOrder
 	liste.Parent = fondRapport
 
 	local n = 0
-	local function ligne(contenu: string, taille: number, couleur: Color3?)
+	local function suivant(): number
 		n += 1
-		local t =
-			texte("Ligne" .. n, contenu, UDim2.new(1, 0, 0, 0), UDim2.fromOffset(0, 0), fondRapport, taille, couleur)
+		return n
+	end
+	local function ligne(parent: Instance, contenu: string, taille: number, couleur: Color3?): TextLabel
+		local t = texte("Ligne", contenu, UDim2.new(1, 0, 0, 0), UDim2.fromOffset(0, 0), parent, taille, couleur)
 		t.AutomaticSize = Enum.AutomaticSize.Y
-		t.LayoutOrder = n
+		t.LayoutOrder = suivant()
 		t.ZIndex = 41
 		return t
 	end
+	local function carte(parent: Instance, taille: UDim2, couleur: Color3?, contour: Color3?): Frame
+		local c = cadre("Carte", taille, UDim2.new(), parent, couleur or COULEURS.Carte)
+		c.ZIndex = 41
+		c.LayoutOrder = suivant()
+		if contour then
+			local s = Instance.new("UIStroke")
+			s.Color = contour
+			s.Thickness = 2
+			s.Parent = c
+		end
+		return c
+	end
+	local function rangee(hauteur: number): Frame
+		local f = Instance.new("Frame")
+		f.BackgroundTransparency = 1
+		f.Size = UDim2.new(1, 0, 0, hauteur)
+		f.LayoutOrder = suivant()
+		f.Parent = fondRapport
+		local l = Instance.new("UIListLayout")
+		l.FillDirection = Enum.FillDirection.Horizontal
+		l.Padding = UDim.new(0, 10)
+		l.SortOrder = Enum.SortOrder.LayoutOrder
+		l.Parent = f
+		return f
+	end
 
-	ligne(`Jour {r.Jour} · Bonjour !`, 26, COULEURS.Texte).Font = Enum.Font.GothamBlack
+	-- en-tête
+	local titre = ligne(fondRapport, `☀ Jour {r.Jour} · Bonjour !`, 26, COULEURS.Texte)
+	titre.Font = Enum.Font.GothamBlack
+	if r.Grade then
+		local g = Grades.Liste[r.Grade]
+		local palier = Grades.Paliers[g.Palier]
+		local suivantG = Grades.Liste[r.Grade + 1]
+		ligne(
+			fondRapport,
+			`{palier.Icone} {g.Nom} · {formatNombre(r.TotalAbonnes or 0)} abonnés{if suivantG
+				then ` · {math.floor((r.ProgressionTitre or 0) * 100)} % vers « {suivantG.Nom} »`
+				else ""}`,
+			15,
+			palier.Couleur
+		)
+	end
+
+	-- l'événement de la nuit
 	if r.Buzz then
-		ligne(`🔥 Ta vidéo « {r.Buzz} » est en train de buzzer !`, 20, COULEURS.Rouge).Font = Enum.Font.GothamBold
+		local c = carte(fondRapport, UDim2.new(1, 0, 0, 56), Color3.fromRGB(70, 18, 32), COULEURS.Rouge)
+		local t = texte(
+			"T",
+			`🔥 « {r.Buzz} » est en train de BUZZER !`,
+			UDim2.new(1, -24, 1, 0),
+			UDim2.fromOffset(12, 0),
+			c,
+			19,
+			COULEURS.Texte
+		)
+		t.Font = Enum.Font.GothamBlack
+		t.ZIndex = 42
 	end
 	if r.Fail then
-		ligne(
-			`😂 Ta vidéo ratée « {r.Fail} » est devenue un mème ! Tout le monde reprend ton bafouillage.`,
-			18,
-			COULEURS.Or
-		).Font =
-			Enum.Font.GothamBold
-	end
-	ligne(`Cette nuit : <b>{formatNombre(r.Vues)}</b> vues`, 18)
-	ligne(`<b>+{formatNombre(r.Abonnes)}</b> abonnés`, 18, COULEURS.Rouge)
-	ligne(`<b>+{formatNombre(r.Argent)} €</b> de pub`, 18, COULEURS.Turquoise)
-	if r.Merch and r.Merch > 0 then
-		ligne(`<b>+{formatNombre(r.Merch)} €</b> de merch vendu`, 16, COULEURS.Turquoise)
-	end
-	if r.Salaires and r.Salaires > 0 then
-		ligne(`-{formatNombre(r.Salaires)} € de salaires (ton équipe)`, 15, COULEURS.Doux)
-	end
-	if r.Colis > 0 then
-		ligne(`📦 {r.Colis} carton(s) livré(s) devant ta porte`, 18, COULEURS.Orange)
-	end
-	if r.NiveauApres > r.NiveauAvant then
-		ligne(`Niveau {r.NiveauApres} : {r.TitreNiveau} ! Débloqué : {r.Debloque}.`, 18, COULEURS.Or).Font =
-			Enum.Font.GothamBold
+		local c = carte(fondRapport, UDim2.new(1, 0, 0, 56), Color3.fromRGB(60, 48, 14), COULEURS.Or)
+		local t = texte(
+			"T",
+			`😂 « {r.Fail} » est devenue un mème : tout le monde reprend ton bafouillage !`,
+			UDim2.new(1, -24, 1, 0),
+			UDim2.fromOffset(12, 0),
+			c,
+			16,
+			COULEURS.Texte
+		)
+		t.Font = Enum.Font.GothamBold
+		t.ZIndex = 42
 	end
 
-	n += 1
-	local b = bouton("Commencer la journée", UDim2.new(1, 0, 0, 44), UDim2.fromOffset(0, 0), fondRapport)
-	b.LayoutOrder = n
+	-- les 3 grands chiffres
+	local chiffres = rangee(104)
+	local function stat(icone: string, valeur: string, etiquette: string, couleur: Color3)
+		local c = carte(chiffres, UDim2.new(1 / 3, -7, 1, 0))
+		local i = texte("I", icone, UDim2.new(1, 0, 0, 26), UDim2.fromOffset(0, 10), c, 22)
+		i.TextXAlignment = Enum.TextXAlignment.Center
+		i.ZIndex = 42
+		local v = texte("V", valeur, UDim2.new(1, -10, 0, 34), UDim2.fromOffset(5, 38), c, 28, couleur)
+		v.Font = Enum.Font.GothamBlack
+		v.TextXAlignment = Enum.TextXAlignment.Center
+		v.TextScaled = true
+		v.ZIndex = 42
+		local e = texte("E", etiquette, UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 76), c, 13, COULEURS.Doux)
+		e.TextXAlignment = Enum.TextXAlignment.Center
+		e.ZIndex = 42
+	end
+	stat("👁", formatNombre(r.Vues), "vues cette nuit", COULEURS.Texte)
+	stat("👥", `+{formatNombre(r.Abonnes)}`, "abonnés", COULEURS.Rouge)
+	stat("💶", `+{formatNombre(r.Argent)} €`, "de pub", COULEURS.Turquoise)
+
+	-- la vidéo star de la nuit
+	if r.Meilleure then
+		local c = carte(fondRapport, UDim2.new(1, 0, 0, 50))
+		local t = texte(
+			"T",
+			`🎬 Vidéo star : <b>« {r.Meilleure.Titre} »</b> · {formatNombre(r.Meilleure.Vues)} vues`,
+			UDim2.new(1, -24, 1, 0),
+			UDim2.fromOffset(12, 0),
+			c,
+			15
+		)
+		t.RichText = true
+		t.TextTruncate = Enum.TextTruncate.AtEnd
+		t.ZIndex = 42
+	end
+
+	-- petites cartes
+	local petites: { { I: string, T: string, C: Color3 } } = {}
+	if r.Merch and r.Merch > 0 then
+		table.insert(petites, { I = "👕", T = `+{formatNombre(r.Merch)} € de merch`, C = COULEURS.Turquoise })
+	end
+	if r.Cadeau and r.Cadeau > 0 then
+		table.insert(petites, { I = "🎁", T = `+{formatNombre(r.Cadeau)} € cadeau VIP`, C = COULEURS.Or })
+	end
+	if r.Colis > 0 then
+		table.insert(petites, { I = "📦", T = `{r.Colis} carton(s) devant ta porte`, C = COULEURS.Orange })
+	end
+	if r.Salaires and r.Salaires > 0 then
+		table.insert(
+			petites,
+			{ I = "🧑‍💼", T = `-{formatNombre(r.Salaires)} € de salaires`, C = COULEURS.Doux }
+		)
+	end
+	local rang: Frame? = nil
+	for i, p in petites do
+		if (i - 1) % 2 == 0 then
+			rang = rangee(46)
+		end
+		local c = carte(rang :: Frame, UDim2.new(0.5, -5, 1, 0))
+		local t = texte("T", `{p.I}  {p.T}`, UDim2.new(1, -20, 1, 0), UDim2.fromOffset(10, 0), c, 15, p.C)
+		t.Font = Enum.Font.GothamBold
+		t.ZIndex = 42
+	end
+
+	if r.NiveauApres > r.NiveauAvant then
+		local c = carte(fondRapport, UDim2.new(1, 0, 0, 56), Color3.fromRGB(56, 44, 12), COULEURS.Or)
+		local t = texte(
+			"T",
+			`🔓 Ton titre « {r.TitreNiveau} » débloque : {r.Debloque}.`,
+			UDim2.new(1, -24, 1, 0),
+			UDim2.fromOffset(12, 0),
+			c,
+			16,
+			COULEURS.Or
+		)
+		t.Font = Enum.Font.GothamBold
+		t.ZIndex = 42
+	end
+
+	local b = bouton("Commencer la journée", UDim2.new(1, 0, 0, 46), UDim2.fromOffset(0, 0), fondRapport)
+	b.LayoutOrder = suivant()
 	b.ZIndex = 41
 	b.Activated:Connect(function()
 		fondRapport:Destroy()

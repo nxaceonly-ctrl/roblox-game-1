@@ -227,7 +227,7 @@ function Monde.MettreAJourMagasin(abonnes: number, possedes: { string }, command
 			e.Prix.BackgroundColor3 = RGB(120, 220, 140)
 		elseif niveau < objet.Niveau then
 			e.Prompt.Enabled = true
-			e.Prompt.ActionText = `Niveau {objet.Niveau} requis`
+			e.Prompt.ActionText = `Titre « {Niveaux.Liste[objet.Niveau].Titre} » requis`
 			e.Prix.Text = `🔒 Niv. {objet.Niveau}`
 			e.Prix.BackgroundColor3 = RGB(255, 140, 140)
 		else

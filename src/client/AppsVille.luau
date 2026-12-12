@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Meteo = require(ReplicatedStorage.Shared.Meteo)
+local Niveaux = require(ReplicatedStorage.Shared.Niveaux)
 local Vehicules = require(ReplicatedStorage.Shared.Vehicules)
 local Telephone = require(script.Parent.Telephone)
 local Ui = require(script.Parent.Ui)
@@ -116,7 +117,7 @@ Telephone.App({
 			Telephone.Carte(
 				page,
 				i,
-				if ouvert then l.Nom else `🔒 {l.Nom} (niveau {l.Niveau})`,
+				if ouvert then l.Nom else `🔒 {l.Nom} ({Niveaux.Nom(l.Niveau)})`,
 				if ouvert then l.Lignes else { "Encore fermé : continue de grandir !" },
 				if ouvert then nil else Color3.fromRGB(40, 36, 60)
 			)
@@ -155,7 +156,7 @@ Telephone.App({
 		for id, b in v.Boulots do
 			table.insert(
 				boulots,
-				`{noms[id] or id} : niveau {b.Niveau} ({b.Xp} missions) · +{(b.Niveau - 1) * 10} % de paye`
+				`{noms[id] or id} : échelon {b.Niveau} ({b.Xp} missions) · +{(b.Niveau - 1) * 10} % de paye`
 			)
 		end
 		Telephone.Carte(

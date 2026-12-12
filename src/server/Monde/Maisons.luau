@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Outils = require(ReplicatedStorage.Shared.Outils)
+local Niveaux = require(ReplicatedStorage.Shared.Niveaux)
 local Lieux = require(ReplicatedStorage.Shared.Lieux)
 local Maison = require(ReplicatedStorage.Shared.Maison)
 local Quartiers = require(script.Parent.Quartiers)
@@ -576,7 +577,7 @@ function Maisons.Afficher(logements: { string }, pieces: { string }, logement: s
 		local gui = pancarte:FindFirstChildWhichIsA("SurfaceGui")
 		local label = gui and gui:FindFirstChildWhichIsA("TextLabel")
 		if label then
-			label.Text = "FUTUR STUDIO\nniveau 4"
+			label.Text = `FUTUR STUDIO\ndès « {Niveaux.Liste[4].Titre} »`
 		end
 	end
 	-- la villa : pancarte « À vendre » et prompts

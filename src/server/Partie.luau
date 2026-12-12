@@ -26,6 +26,7 @@ local Titres = require(script.Parent.Titres)
 local Robux = require(script.Parent.Robux)
 local Securite = require(script.Parent.Securite)
 local Admin = require(script.Parent.Admin)
+local Couts = require(script.Parent.Couts)
 
 type Partie = Donnees.Partie
 type Session = {
@@ -139,6 +140,7 @@ local function envoyerEtat(joueur: Player)
 		VuesTotales = p.VuesTotales,
 		Niveau = niveau.Numero,
 		TitreNiveau = niveau.Titre,
+		TelPerso = p.Telephone,
 		Progression = Niveaux.Progression(p.Abonnes),
 		Jour = p.Jour,
 		Heure = p.Heure,
@@ -216,10 +218,23 @@ local function depenser(joueur: Player, p: Partie, heures: number, energie: numb
 		return false
 	end
 	if p.Energie < energie then
-		notifier(joueur, "Tu es trop fatigué. Va dormir pour récupérer.", "erreur")
+		notifier(
+			joueur,
+			`Tu es trop fatigué : il faut ⚡ {math.ceil(energie)} et il t'en reste {math.floor(p.Energie)}. Va dormir ou mange un morceau.`,
+			"erreur"
+		)
 		return false
 	end
-	return VieVille.PeutAgir(joueur, p, energie)
+	local ok = VieVille.PeutAgir(joueur, p, energie)
+	if ok then
+		-- on retient le coût de l'activité pour l'afficher sur son bouton
+		local c = Activites.Courant[joueur]
+		if c and os.clock() - c.T < 2 then
+			Activites.Courant[joueur] = nil
+			Couts.Noter(c.Id, heures, energie)
+		end
+	end
+	return ok
 end
 
 -- ---------------------------------------------------------------- magasin
@@ -253,7 +268,11 @@ local function acheter(joueur: Player, id: string)
 	end
 	local niveau = Niveaux.Pour(p.Abonnes).Numero
 	if niveau < objet.Niveau then
-		notifier(joueur, `Marco : « Celui-là, je te le vends quand tu seras niveau {objet.Niveau}. »`, "erreur")
+		notifier(
+			joueur,
+			`Marco : « Celui-là, je te le vends quand tu seras {Niveaux.Liste[objet.Niveau].Titre}. »`,
+			"erreur"
+		)
 		return
 	end
 	local prix = math.floor(objet.Prix * Progression.RemiseMagasin(p))
@@ -385,6 +404,7 @@ local function dormir(joueur: Player)
 	local buzz: string? = nil
 	local restantes = {}
 	local fail: string? = nil
+	local meilleureNuit = { Titre = "", Vues = 0 }
 	for _, video in p.Videos do
 		local vues, abonnes = Studio.Nuit(p, video, gammeAmbiance)
 		-- boutique : boosts de vues et d'abonnés
@@ -394,6 +414,9 @@ local function dormir(joueur: Player)
 		local multArgent = if format then format.MultArgent else 1
 		video.VuesTotales += vues
 		vuesNuit += vues
+		if vues > meilleureNuit.Vues then
+			meilleureNuit = { Titre = video.Titre, Vues = vues }
+		end
 		abonnesNuit += abonnes
 		argentNuit += vues * Config.Vues.EurosParVue * multArgent
 		if video.Fail and video.Age == 0 then
@@ -404,6 +427,12 @@ local function dormir(joueur: Player)
 		end
 		if video.VuesTotales > p.MeilleureVideo then
 			p.MeilleureVideo = video.VuesTotales
+		end
+		if video.Age == 0 and not video.Sem then
+			video.Sem = Classement.Semaine()
+		end
+		if video.Sem == Classement.Semaine() then
+			Classement.NoterVideo(p, video.VuesTotales)
 		end
 		if video.Age == 0 then
 			Communaute.Commenter(p, video, vues)
@@ -480,6 +509,11 @@ local function dormir(joueur: Player)
 		NiveauApres = niveauApres.Numero,
 		TitreNiveau = niveauApres.Titre,
 		Debloque = niveauApres.Debloque,
+		TotalAbonnes = math.floor(p.Abonnes),
+		Grade = Grades.Pour(p.Abonnes).Numero,
+		ProgressionTitre = Grades.Progression(p.Abonnes),
+		Meilleure = if meilleureNuit.Vues > 0 then meilleureNuit else nil,
+		Cadeau = cadeauVip,
 	})
 	task.spawn(sauvegarder, joueur)
 	-- on attend que le client ait fini la cinématique (ou 40 s au plus)
@@ -494,9 +528,6 @@ local function dormir(joueur: Player)
 	task.delay(1.5, Communaute.ApresReveil, joueur, p)
 	task.delay(4, Progression.ApresReveil, joueur, p)
 	task.delay(9, Gloire.ApresReveil, joueur, p)
-	if cadeauVip > 0 then
-		task.delay(2.5, notifier, joueur, `🎁 Cadeau VIP du matin : +{cadeauVip} €`, "argent")
-	end
 end
 
 -- ---------------------------------------------------------------- joueurs
@@ -552,6 +583,10 @@ end
 local function joueurPart(joueur: Player)
 	Studio.Annuler(joueur)
 	sauvegarder(joueur, true) -- rend le verrou : le joueur peut relancer tout de suite
+	local session = sessions[joueur]
+	if session then
+		task.spawn(Classement.EcrireProfil, joueur, session.Partie)
+	end
 	sessions[joueur] = nil
 end
 
@@ -663,6 +698,7 @@ function Partie.Demarrer()
 			return Activites.ConsommerInspiration(p)
 		end,
 		ApresVideo = function(joueur, p, formatId, lieu, etoiles)
+			p.Stats["f_" .. formatId] = (p.Stats["f_" .. formatId] or 0) + 1 -- format préféré (boutique)
 			Activites.ApresVideo(joueur, p, formatId, lieu, etoiles)
 			Communaute.ApresVideo(joueur, p)
 		end,
@@ -901,7 +937,30 @@ function Partie.Demarrer()
 		end,
 	})
 	local ACTIONS_VILLE = { vehicule = true, manger = true, nourrir = true, jouer = true, caresser = true }
+	local FONDS_TEL = { nuit = true, aurore = true, ocean = true, foret = true, elyx = true, neon = true }
+	local function listeIds(x: any): { string }
+		local res = {}
+		if type(x) == "table" then
+			for _, v in x do
+				if type(v) == "string" and #v <= 24 and #res < 40 then
+					table.insert(res, v)
+				end
+			end
+		end
+		return res
+	end
 	ActionTel.OnServerEvent:Connect(Securite.Garde("ActionTel", 8, function(joueur, action, a, b)
+		if action == "tel_perso" then
+			local s = sessions[joueur]
+			if s and type(a) == "table" then
+				s.Partie.Telephone = {
+					Ordre = listeIds(a.Ordre),
+					Caches = listeIds(a.Caches),
+					Fond = if type(a.Fond) == "string" and FONDS_TEL[a.Fond] then a.Fond else "nuit",
+				}
+			end
+			return
+		end
 		if type(action) == "string" and ACTIONS_VILLE[action] then
 			VieVille.Action(joueur, action, a)
 		elseif type(action) == "string" and Progression.Actions[action] then
@@ -1003,6 +1062,7 @@ function Partie.Demarrer()
 	-- Le client redemande l'état quand son interface est prête
 	Etat.OnServerEvent:Connect(Securite.Garde("Etat", 3, envoyerEtat))
 
+	Couts.Initialiser()
 	Players.PlayerAdded:Connect(joueurArrive)
 	for _, joueur in Players:GetPlayers() do
 		task.spawn(joueurArrive, joueur)

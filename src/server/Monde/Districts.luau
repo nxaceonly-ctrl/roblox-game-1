@@ -11,6 +11,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Outils = require(ReplicatedStorage.Shared.Outils)
+local Niveaux = require(ReplicatedStorage.Shared.Niveaux)
 local Lieux = require(ReplicatedStorage.Shared.Lieux)
 local Ville = require(script.Parent.Ville)
 local Quartiers = require(script.Parent.Quartiers)
@@ -99,8 +100,20 @@ local function barriere(
 	Outils.Texte(ruban, Enum.NormalId.Front, "◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢", RGB(255, 255, 255))
 	local panneau = Outils.L(cf, d, "Panneau", V(9, 4, 0.3), V(0, 6, 0), RGB(255, 200, 40), M.SmoothPlastic)
 	Outils.L(cf, d, "PiedPanneau", V(0.3, 4, 0.3), V(0, 2, 0.1), RGB(60, 60, 60), M.Metal)
-	Outils.Texte(panneau, Enum.NormalId.Front, `🔒 Niveau {niveau}\nrequis`, RGB(30, 30, 30), Enum.Font.GothamBlack)
-	Outils.Texte(panneau, Enum.NormalId.Back, `🔒 Niveau {niveau}\nrequis`, RGB(30, 30, 30), Enum.Font.GothamBlack)
+	Outils.Texte(
+		panneau,
+		Enum.NormalId.Front,
+		`🔒 {Niveaux.Liste[niveau].Titre}\nrequis`,
+		RGB(30, 30, 30),
+		Enum.Font.GothamBlack
+	)
+	Outils.Texte(
+		panneau,
+		Enum.NormalId.Back,
+		`🔒 {Niveaux.Liste[niveau].Titre}\nrequis`,
+		RGB(30, 30, 30),
+		Enum.Font.GothamBlack
+	)
 end
 
 -- Ouvre les quartiers que le joueur a débloqués
