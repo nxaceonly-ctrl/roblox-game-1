@@ -229,3 +229,8 @@ Le vrai nom du jeu.
 - **Packs de saison** : Noël, Halloween, été, printemps (399 R$, une fois par saison, souvenir dans la collection), mis en avant avec un compte à rebours.
 - **Bannière « Offres du jour » animée** : dégradé qui défile, reflet, horloge qui balance, cartes qui glissent.
 - IDs Robux des packs de saison à créer sur le Creator Hub (à 0 pour l'instant).
+
+## v1.8 : sortie (lot 6 des 50 idées)
+- **Icône et vignettes** : icône 512 × 512 et 5 vignettes 1920 × 1080 en français et en anglais (`outils/sortie/gen.js` puis `shot.js`). Les images sont dans le dossier du projet `roblox-game-1/sortie/`.
+- **Jeu en anglais** : `src/localisation/Traductions.csv` devient une LocalizationTable dans LocalizationService (333 textes traduits à la main). Le reste passe par la traduction automatique de Roblox : Creator Hub > Localization > source Français, ajouter Anglais, activer la traduction et la capture automatiques.
+- **Page du jeu et plan de lancement** : titre, descriptions FR/EN, mots-clés, réglages à faire avant de publier et plan sur 4 semaines dans le doc « Creator Life · Kit de sortie ».

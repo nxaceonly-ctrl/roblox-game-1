@@ -4,7 +4,7 @@
 
 local Config = {
 	NomDuJeu = "Creator Life",
-	Version = "1.7",
+	Version = "1.8",
 	-- Badges Roblox des succès : mets ici l'Id du badge créé sur le site (0 = pas de badge)
 	Badges = {} :: { [string]: number },
 
