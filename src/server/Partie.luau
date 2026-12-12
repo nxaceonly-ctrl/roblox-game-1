@@ -29,6 +29,7 @@ local Admin = require(script.Parent.Admin)
 local Couts = require(script.Parent.Couts)
 local Evenements = require(script.Parent.Evenements)
 local Production = require(script.Parent.Production)
+local Social = require(script.Parent.Social)
 
 type Partie = Donnees.Partie
 type Session = {
@@ -195,6 +196,7 @@ local function envoyerEtat(joueur: Player)
 		Boutique = Robux.EtatClient(p),
 		Jeu = Evenements.EtatClient(p),
 		Prod = Production.EtatClient(p),
+		Social = Social.EtatClient(joueur, p),
 		Historique = p.Historique,
 	})
 	if not session.Occupe then
@@ -495,6 +497,7 @@ local function dormir(joueur: Player)
 	VieVille.Banque(p, "Revenus pub de la nuit", argentNuit)
 	local merchNuit = Gloire.Nuit(joueur, p)
 	local prodNuit = Production.Nuit(joueur, p)
+	Social.Compter(joueur, p, "vues", vuesNuit)
 
 	p.Jour += 1
 	p.Heure = Config.HeureReveil
@@ -623,6 +626,7 @@ local function joueurArrive(joueur: Player)
 	Activites.Preparer(joueur, partie)
 	Monde.Foule(if partie.MeetUp.Jour == partie.Jour and not partie.MeetUp.Fait then 12 else 0)
 	task.spawn(Gloire.Arrivee, joueur, partie)
+	Social.Arrivee(joueur, partie)
 	if not peutSauver then
 		notifier(joueur, "Sauvegarde indisponible : ta partie ne sera pas gardée cette fois.", "erreur")
 	end
@@ -896,6 +900,16 @@ function Partie.Demarrer()
 		Compter = Activites.Compter,
 		Scene = scene,
 	})
+	Social.Initialiser({
+		Partie = partieDe,
+		Occupe = occupe,
+		Notifier = notifier,
+		EnvoyerEtat = envoyerEtat,
+		Message = Communaute.Message,
+		Banque = VieVille.Banque,
+		Choix = choix,
+		VisiteAmi = Progression.VisiteAmi,
+	})
 	Production.Initialiser({
 		Partie = partieDe,
 		Occupe = occupe,
@@ -988,6 +1002,7 @@ function Partie.Demarrer()
 		end,
 	})
 	Gloire.Initialiser({
+		NiveauVip = Robux.NiveauVip,
 		Partie = partieDe,
 		Occupe = occupe,
 		SetOccupe = setOccupe,
@@ -1050,6 +1065,8 @@ function Partie.Demarrer()
 			Gloire.Action(joueur, action, a, b)
 		elseif type(action) == "string" and (Production.Actions :: any)[action] then
 			Production.Action(joueur, action, a)
+		elseif type(action) == "string" and (Social.Actions :: any)[action] then
+			Social.Action(joueur, action, a, b)
 		else
 			Communaute.Action(joueur, action, a, b)
 		end
@@ -1115,7 +1132,10 @@ function Partie.Demarrer()
 			return VieVille.Declencher(joueur, id) or Progression.Declencher(joueur, id)
 		end,
 		Manger = VieVille.Manger,
-		ApresCompter = Gloire.Compter,
+		ApresCompter = function(joueur, p, cle, n)
+			Gloire.Compter(joueur, p, cle, n)
+			Social.Compter(joueur, p, cle, n)
+		end,
 	})
 	MiniJeu.OnServerEvent:Connect(Securite.Garde("MiniJeu", 4, function(joueur, jeton, score)
 		local s = sessions[joueur]

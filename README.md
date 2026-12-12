@@ -216,3 +216,16 @@ Le vrai nom du jeu.
 - **Trophées** : la livraison est une vraie cinématique : le colis tremble, s'ouvre dans des rayons de lumière et des étincelles, la plaque tourne, la caméra fait le tour, et une carte de titre compte les abonnés.
 - **Saison 2 de l'histoire** : 6 nouveaux chapitres après 10 M (producteur, scoops, défis, saisons, Kévin, l'héritage).
 - **Haters, rumeurs et réputation** : après un buzz, une vague de haters et 4 réponses possibles. De temps en temps, une rumeur et 4 façons d'y répondre. La réputation (0 à 100) change les vues (×0,9 à ×1,1) et les offres de sponsors.
+
+## v1.7 : social et boutique (lot 5 des 50 idées)
+- **Appli Amis** (`AppsSocial.luau`) : la liste de tes amis Roblox qui jouent à Creator Life, avec leur grade et leurs abonnés.
+- **Visiter l'appart d'un ami** : on charge sa sauvegarde, on construit son loft le temps d'une visite filmée, puis on rentre chez soi (`Progression.VisiteAmi`). À la fin, on peut liker ou offrir 500 €.
+- **Likes et cadeaux entre amis** : un like par ami et par jour (+10 × niveau abonnés pour lui), cadeaux de 100 à 5 000 € une fois par jour. Ça passe par une boîte aux lettres en DataStore (`CL_Social_v1`), même s'il est hors ligne.
+- **Défi mondial de la semaine** : tous les joueurs ensemble (vues, vidéos, lives…), 5 défis en rotation. Paliers à 25, 50 et 100 % avec primes, et 1 Viral au bout. Les objectifs seront à régler après la sortie.
+- **Parrainage** : chaque joueur a un code « CL-… ». Un nouveau joueur l'entre dans ses 10 premiers jours : 1 500 € et 3 idées pour lui, 2 500 € pour le parrain.
+- **Phrase sur le Hall of Fame** : une phrase de 60 caractères (filtrée par Roblox) dans une bulle au-dessus de ta statue.
+- **Carte de profil à partager** : plein écran, 4 styles (Classique, Néon, Or, ELYX), avatar, grade, stats, phrase et code ami, pour faire une capture.
+- **Case VIP dans la récompense du jour** : bonus doré pour les VIP (jusqu'à +1 560 €/jour, un Viral le 7e jour). Les autres voient la case verrouillée avec un bouton vers le VIP.
+- **Packs de saison** : Noël, Halloween, été, printemps (399 R$, une fois par saison, souvenir dans la collection), mis en avant avec un compte à rebours.
+- **Bannière « Offres du jour » animée** : dégradé qui défile, reflet, horloge qui balance, cartes qui glissent.
+- IDs Robux des packs de saison à créer sur le Creator Hub (à 0 pour l'instant).

@@ -253,6 +253,17 @@ export type Partie = {
 	Prod: { Talents: { Talent }, Gains: number, Hier: number, Prochain: number, Offre: string }, -- la boîte de prod
 	Reputation: number, -- 0 à 100 : l'image de la chaîne (rumeurs, haters)
 	Haters: { Vague: number, Jusqua: number, Rumeur: string, RumeurJour: number },
+	-- ajouté en v1.7 : social
+	Social: {
+		LikesRecus: number,
+		Aimes: { [string]: number }, -- ami (userId) → dernier jour UTC où on l'a liké
+		Cadeaux: { [string]: number }, -- ami → dernier jour UTC où on lui a offert un cadeau
+		LikesDonnesJour: number,
+		Parrain: number, -- userId du parrain (0 : aucun)
+		Filleuls: number,
+		Visites: number,
+		Monde: { Num: number, Contrib: number, Reclames: { number } }, -- défi mondial de la semaine
+	},
 }
 
 export type Achat = {
@@ -408,6 +419,16 @@ function Donnees.Nouvelle(): Partie
 		Prod = { Talents = {}, Gains = 0, Hier = 0, Prochain = 0, Offre = "" },
 		Reputation = 70,
 		Haters = { Vague = 0, Jusqua = 0, Rumeur = "", RumeurJour = 0 },
+		Social = {
+			LikesRecus = 0,
+			Aimes = {},
+			Cadeaux = {},
+			LikesDonnesJour = 0,
+			Parrain = 0,
+			Filleuls = 0,
+			Visites = 0,
+			Monde = { Num = 0, Contrib = 0, Reclames = {} },
+		},
 	}
 end
 
@@ -417,10 +438,10 @@ local function completer(brute: any): Partie
 	if type(brute) == "table" then
 		for cle, valeur in brute do
 			if partie[cle] ~= nil and type(partie[cle]) == type(valeur) then
-				if cle == "Achats" then
+				if cle == "Achats" or cle == "Social" then
 					-- sous-champs ajoutés après coup : on garde les valeurs par défaut manquantes
 					for sous, v in valeur do
-						partie.Achats[sous] = v
+						partie[cle][sous] = v
 					end
 				else
 					partie[cle] = valeur

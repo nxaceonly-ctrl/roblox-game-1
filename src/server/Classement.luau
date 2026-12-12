@@ -230,6 +230,28 @@ local function lireAmis(userId: number)
 	amisEnCours[userId] = nil
 end
 
+-- Les amis Roblox qui jouent à Creator Life, avec leur profil public (pour l'appli Amis)
+function Classement.Amis(joueur: Player): { { Id: number, Profil: any } }
+	local c = amisCache[joueur.UserId]
+	if not c or os.clock() - c.Lu > 600 then
+		task.spawn(lireAmis, joueur.UserId)
+	end
+	local res = {}
+	local ids: { number } = if c then c.Ids else {}
+	for _, id in ids do
+		local pr = cacheProfils[id]
+		if pr and type(pr.Profil) == "table" and not bannis[id] then
+			table.insert(res, { Id = id, Profil = pr.Profil })
+		end
+	end
+	return res
+end
+
+function Classement.EstAmi(joueur: Player, id: number): boolean
+	local c = amisCache[joueur.UserId]
+	return c ~= nil and table.find(c.Ids, id) ~= nil
+end
+
 local function tableauAmis(joueur: Player, p: any, vip: boolean): ({ Ligne }, number?, boolean)
 	local c = amisCache[joueur.UserId]
 	if not c or os.clock() - c.Lu > 600 then
@@ -865,6 +887,41 @@ function Classement.Initialiser(contexte: Contexte)
 					m:PivotTo(CFrame.new(dessus.Position) * CFrame.Angles(0, 0, 0))
 					m.Parent = hall
 					statues[i] = m
+					-- la phrase de profil du créateur, au-dessus de sa statue (idée 39)
+					task.spawn(function()
+						local profil = Classement.LireProfil(l.Id)
+						local phrase = if type(profil) == "table" and type(profil.Phrase) == "string"
+							then profil.Phrase
+							else ""
+						local tete = m:FindFirstChild("Head") :: BasePart?
+						if phrase ~= "" and tete and m.Parent then
+							local bb = Instance.new("BillboardGui")
+							bb.Name = "Phrase"
+							bb.Size = UDim2.fromOffset(260, 56)
+							bb.StudsOffset = Vector3.new(0, 3.2, 0)
+							bb.MaxDistance = 60
+							bb.Parent = tete
+							local bulle = Instance.new("TextLabel")
+							bulle.Size = UDim2.fromScale(1, 1)
+							bulle.BackgroundColor3 = RGB(255, 255, 255)
+							bulle.BackgroundTransparency = 0.1
+							bulle.TextColor3 = RGB(20, 18, 26)
+							bulle.Font = Enum.Font.GothamBold
+							bulle.TextScaled = true
+							bulle.TextWrapped = true
+							bulle.Text = `« {phrase} »`
+							bulle.Parent = bb
+							local coin = Instance.new("UICorner")
+							coin.CornerRadius = UDim.new(0, 12)
+							coin.Parent = bulle
+							local pad = Instance.new("UIPadding")
+							pad.PaddingLeft = UDim.new(0, 8)
+							pad.PaddingRight = UDim.new(0, 8)
+							pad.PaddingTop = UDim.new(0, 4)
+							pad.PaddingBottom = UDim.new(0, 4)
+							pad.Parent = bulle
+						end
+					end)
 				end
 			end
 		end

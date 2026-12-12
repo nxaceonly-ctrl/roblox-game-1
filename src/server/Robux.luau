@@ -17,6 +17,7 @@ local Catalogue = require(ReplicatedStorage.Shared.Catalogue)
 local Niveaux = require(ReplicatedStorage.Shared.Niveaux)
 local Grades = require(ReplicatedStorage.Shared.Grades)
 local Securite = require(script.Parent.Securite)
+local Evenements = require(script.Parent.Evenements)
 
 type Contexte = {
 	Partie: (Player) -> any,
@@ -161,6 +162,27 @@ local function recommandations(p: any): (string?, { string })
 	return format, liste
 end
 
+-- la saison en cours (packs de saison) et le temps qu'il reste, en secondes
+local function saisonId(): string
+	local s = Evenements.SaisonActive()
+	return if s then s.Id else ""
+end
+
+local function finSaison(): number
+	local s = Evenements.SaisonActive()
+	if not s then
+		return 0
+	end
+	local d = os.date("!*t") :: any
+	local annee = d.year
+	if s.Fin[1] < d.month then
+		annee += 1
+	end
+	local fin = os.time({ year = annee, month = s.Fin[1], day = s.Fin[2], hour = 23, min = 59, sec = 59 })
+	-- os.time lit la date en heure locale du serveur : les serveurs Roblox sont en UTC
+	return math.max(0, fin - os.time())
+end
+
 function Robux.EtatClient(p: any): any
 	local temp = {}
 	for genre in Produits.Temporaires do
@@ -187,6 +209,8 @@ function Robux.EtatClient(p: any): any
 		Format = (recommandations(p)),
 		Recommandes = select(2, recommandations(p)),
 		Depense = p.Achats.Robux,
+		Saison = saisonId(),
+		FinSaison = finSaison(),
 	}
 end
 
@@ -305,6 +329,10 @@ local function accorder(joueur: Player, p: any, d: Produits.Developpeur): string
 	end
 	if d.Unique then
 		p.Achats.Packs[Produits.CleUnique(d)] = true
+	end
+	if d.Souvenir and not table.find(p.Saisons, d.Souvenir) then
+		table.insert(p.Saisons, d.Souvenir)
+		table.insert(details, `souvenir « {d.Souvenir} »`)
 	end
 	local texte = `{d.Icone} {d.Nom} : c'est à toi !`
 	if #details > 0 then

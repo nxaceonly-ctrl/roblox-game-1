@@ -669,6 +669,70 @@ local ACTIONS = {
 }
 Progression.Actions = ACTIONS
 
+local function plansVisite(p: Partie): { any }
+	local l = p.Logement
+	local plans: { any } = {}
+	if l == "villa" then
+		local R = Maisons.Repere("villa").Lit
+		table.insert(plans, { De = R * Vector3.new(-6, 9, 18), Vers = R * Vector3.new(-12, 3, 4), Nom = "Le salon" })
+		local B = Maisons.Repere("villa").Bureau
+		table.insert(plans, { De = B * Vector3.new(-2, 7, 9), Vers = B * Vector3.new(0, 4, 0), Nom = "Le coin setup" })
+		table.insert(plans, { De = R * Vector3.new(-3, 7, 7), Vers = R * Vector3.new(0, 1.5, -1), Nom = "La chambre" })
+	else
+		table.insert(plans, { De = Lieux.A(0, 8, 12), Vers = Lieux.A(-8, 3, 0), Nom = "Le salon" })
+		table.insert(plans, { De = Lieux.A(-8, 7, -2), Vers = Lieux.A(-20, 4, -11), Nom = "Le coin setup" })
+		table.insert(plans, { De = Lieux.A(12, 7, -4), Vers = Lieux.A(15, 1.5, -12), Nom = "La chambre" })
+		if table.find(p.Pieces, "studio") then
+			table.insert(plans, { De = Lieux.A(0, 6, -6), Vers = Lieux.A(0, 4, -14), Nom = "Le studio fond vert" })
+		end
+	end
+	if table.find(p.Logements, "toit") then
+		table.insert(
+			plans,
+			{ De = Vector3.new(-18, 56, -20), Vers = Vector3.new(10, 46, -40), Nom = "Le toit-terrasse" }
+		)
+	end
+	return plans
+end
+
+-- Visite de l'appart d'un ami, en lecture seule (idée 37) : on affiche SES meubles, SA déco et SES trophées
+-- le temps d'une visite guidée, puis on remet les tiens.
+function Progression.VisiteAmi(joueur: Player, p: Partie, appart: any, nom: string)
+	if type(appart) ~= "table" then
+		return
+	end
+	local function liste(x: any): { string }
+		local res = {}
+		if type(x) == "table" then
+			for _, v in x do
+				if type(v) == "string" and #res < 200 then
+					table.insert(res, v)
+				end
+			end
+		end
+		return res
+	end
+	local logement = if appart.Logement == "villa" then "villa" else "loft"
+	local faux = Donnees.Completer({
+		Possedes = liste(appart.Possedes),
+		Pieces = liste(appart.Pieces),
+		Deco = if type(appart.Deco) == "table" then appart.Deco else {},
+		Theme = if type(appart.Theme) == "string" then appart.Theme else "",
+		Logement = logement,
+		Logements = { "loft", logement },
+		Trophees = liste(appart.Trophees),
+	})
+	ctx.SetOccupe(joueur, true)
+	Monde.AfficherAppart(faux.Possedes)
+	Progression.Afficher(faux)
+	local plans = plansVisite(faux)
+	ctx.Scene(joueur, "Visite", { Plans = plans, Note = (Progression.Note(faux)), Chez = nom })
+	task.wait(#plans * 3.2 + 1)
+	Monde.AfficherAppart(p.Possedes)
+	Progression.Afficher(p)
+	ctx.SetOccupe(joueur, false)
+end
+
 function Progression.Action(joueur: Player, action: string, x: unknown, y: unknown)
 	local p = ctx.Partie(joueur)
 	if not p or ctx.Occupe(joueur) then
@@ -855,37 +919,7 @@ function Progression.Action(joueur: Player, action: string, x: unknown, y: unkno
 		return
 	elseif action == "visite" then
 		ctx.SetOccupe(joueur, true)
-		local l = p.Logement
-		local plans: { any } = {}
-		if l == "villa" then
-			local R = Maisons.Repere("villa").Lit
-			table.insert(
-				plans,
-				{ De = R * Vector3.new(-6, 9, 18), Vers = R * Vector3.new(-12, 3, 4), Nom = "Le salon" }
-			)
-			local B = Maisons.Repere("villa").Bureau
-			table.insert(
-				plans,
-				{ De = B * Vector3.new(-2, 7, 9), Vers = B * Vector3.new(0, 4, 0), Nom = "Le coin setup" }
-			)
-			table.insert(
-				plans,
-				{ De = R * Vector3.new(-3, 7, 7), Vers = R * Vector3.new(0, 1.5, -1), Nom = "La chambre" }
-			)
-		else
-			table.insert(plans, { De = Lieux.A(0, 8, 12), Vers = Lieux.A(-8, 3, 0), Nom = "Le salon" })
-			table.insert(plans, { De = Lieux.A(-8, 7, -2), Vers = Lieux.A(-20, 4, -11), Nom = "Le coin setup" })
-			table.insert(plans, { De = Lieux.A(12, 7, -4), Vers = Lieux.A(15, 1.5, -12), Nom = "La chambre" })
-			if table.find(p.Pieces, "studio") then
-				table.insert(plans, { De = Lieux.A(0, 6, -6), Vers = Lieux.A(0, 4, -14), Nom = "Le studio fond vert" })
-			end
-		end
-		if table.find(p.Logements, "toit") then
-			table.insert(
-				plans,
-				{ De = Vector3.new(-18, 56, -20), Vers = Vector3.new(10, 46, -40), Nom = "Le toit-terrasse" }
-			)
-		end
+		local plans = plansVisite(p)
 		ctx.Scene(joueur, "Visite", { Plans = plans, Note = (Progression.Note(p)) })
 		task.wait(#plans * 3.2 + 1)
 		ctx.SetOccupe(joueur, false)

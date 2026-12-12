@@ -893,10 +893,98 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 				minuteur(t, b.Debut, "⏳ Se termine dans ")
 				y += 224
 			end
-			-- offres du jour
-			local titre = titreSection(zone, "", y)
-			minuteur(titre, b.FinOffres or 0, "🎯 OFFRES DU JOUR · nouvelles offres dans ")
-			y += 26
+			-- pack de saison (idée 44)
+			local packSaison = if b.Saison and b.Saison ~= "" then Produits.ParCle("pack_" .. b.Saison) else nil
+			if packSaison then
+				cartePack(zone, UDim2.fromOffset(LZ, 200), UDim2.fromOffset(0, y), packSaison, true)
+				local t = Ui.Texte(
+					zone,
+					"",
+					UDim2.fromOffset(320, 22),
+					UDim2.fromOffset(LZ - 334, y + 200 - 46 - 42),
+					15,
+					C.Or,
+					true
+				)
+				t.TextXAlignment = Enum.TextXAlignment.Right
+				minuteur(t, b.FinSaison or 0, "⏳ Fin de l'événement dans ")
+				y += 224
+			end
+			-- offres du jour : bannière animée (idée 46)
+			local banniere = Ui.Boite(zone, UDim2.fromOffset(LZ, 64), UDim2.fromOffset(0, y), C.Rouge, 14)
+			banniere.ClipsDescendants = true
+			local fondAnime = Instance.new("UIGradient")
+			fondAnime.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 59, 92)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(139, 108, 255)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 59, 92)),
+			})
+			fondAnime.Parent = banniere
+			local reflet = Instance.new("Frame")
+			reflet.BorderSizePixel = 0
+			reflet.BackgroundColor3 = Color3.new(1, 1, 1)
+			reflet.BackgroundTransparency = 0.75
+			reflet.Size = UDim2.new(0, 60, 2, 0)
+			reflet.AnchorPoint = Vector2.new(0.5, 0.5)
+			reflet.Rotation = 20
+			reflet.Position = UDim2.new(-0.1, 0, 0.5, 0)
+			reflet.Parent = banniere
+			local grandTitre = Ui.Texte(
+				banniere,
+				"🎯 OFFRES DU JOUR",
+				UDim2.new(0.6, 0, 0, 36),
+				UDim2.fromOffset(18, 6),
+				24,
+				C.Texte,
+				true
+			)
+			grandTitre.Font = Enum.Font.GothamBlack
+			local titre = Ui.Texte(
+				banniere,
+				"",
+				UDim2.new(0.6, 0, 0, 18),
+				UDim2.fromOffset(18, 40),
+				14,
+				Color3.fromRGB(255, 235, 240),
+				true
+			)
+			minuteur(titre, b.FinOffres or 0, "Nouvelles offres dans ")
+			local horloge = Ui.Texte(banniere, "⏰", UDim2.fromOffset(60, 64), UDim2.new(1, -74, 0, 0), 38)
+			horloge.TextXAlignment = Enum.TextXAlignment.Center
+			task.spawn(function()
+				local t0 = os.clock()
+				while banniere.Parent do
+					local t = os.clock() - t0
+					fondAnime.Offset = Vector2.new(math.sin(t * 0.8) * 0.5, 0)
+					reflet.Position = UDim2.new(((t * 0.45) % 1.6) - 0.2, 0, 0.5, 0)
+					horloge.Rotation = math.sin(t * 6) * (if (b.FinOffres or 99999) - t < 3600 then 18 else 6)
+					task.wait()
+				end
+			end)
+			-- les cartes du jour arrivent en glissant
+			local avantCartes: { [Instance]: boolean } = {}
+			for _, e in zone:GetChildren() do
+				avantCartes[e] = true
+			end
+			task.defer(function()
+				local n = 0
+				for _, e in zone:GetChildren() do
+					if not avantCartes[e] and e:IsA("GuiObject") and e.Position.Y.Offset > y then
+						n += 1
+						if n > 6 then
+							break
+						end
+						local fin = e.Position
+						e.Position = fin + UDim2.fromOffset(0, 40)
+						TweenService:Create(
+							e,
+							TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, n * 0.06),
+							{ Position = fin }
+						):Play()
+					end
+				end
+			end)
+			y += 76
 			if b.Palier then
 				Ui.Texte(
 					zone,
@@ -1011,6 +1099,7 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 					then (b.Debut or 0) > 0
 					elseif d.Limite == "starter" then (b.Starter or 0) > 0
 					elseif d.Limite == "apres_starter" then (b.Starter or 0) == 0
+					elseif d.Limite and d.Limite:sub(1, 7) == "saison_" then d.Limite == "saison_" .. (b.Saison or "")
 					else true
 				if d.Onglet == "pack" and visible then
 					table.insert(liste, d)

@@ -42,6 +42,7 @@ export type Contexte = {
 	Habiller: (joueur: Player, p: Partie) -> (),
 	AfficherExclusifs: (p: Partie, pseudo: string) -> (),
 	A: (p: Partie, competence: string) -> boolean,
+	NiveauVip: (p: Partie) -> number,
 }
 
 local Gloire = {}
@@ -1123,11 +1124,31 @@ function Gloire.Arrivee(joueur: Player, p: Partie)
 	if r.Exclusif then
 		cadeau = `{prochainExclusif(joueur, p)} + 500 €`
 	end
+	-- la case VIP : une 2e récompense chaque jour pour les VIP (idée 43)
+	local vip = ctx.NiveauVip(p)
+	local caseVip: string? = nil
+	if vip > 0 then
+		local montant = (100 + 60 * index) * vip
+		gagner(p, montant, `Case VIP du jour (jour {index})`)
+		local texte = `+{nombre(montant)} €`
+		if index == 7 then
+			p.Achats.Viral += 1
+			texte ..= " et 1 vidéo boostée 🚀"
+		elseif index % 2 == 0 then
+			p.Inspiration = math.min(6, p.Inspiration + 1)
+			texte ..= " et +1 inspiration"
+		end
+		caseVip = texte
+	end
 	local textes = {}
 	for _, x in Carriere.RecompensesJour do
 		table.insert(textes, x.Texte)
 	end
-	ctx.Scene(joueur, "Recompense", { Serie = c.Serie, Index = index, Textes = textes, Cadeau = cadeau })
+	ctx.Scene(
+		joueur,
+		"Recompense",
+		{ Serie = c.Serie, Index = index, Textes = textes, Cadeau = cadeau, Vip = vip, CaseVip = caseVip }
+	)
 	ctx.EnvoyerEtat(joueur)
 end
 

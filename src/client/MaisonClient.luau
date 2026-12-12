@@ -533,7 +533,9 @@ local function visite(d: any)
 		local fin = de + (if glisse.Magnitude > 0 then glisse.Unit * 3 else Vector3.zero)
 		task.spawn(
 			Interface.SousTitre,
-			`{plan.Nom}{if i == 1 then `  ·  note de la maison : {d.Note}/100` else ""}`,
+			`{if d.Chez then `Chez {d.Chez} · ` else ""}{plan.Nom}{if i == 1
+				then `  ·  note de la maison : {d.Note}/100`
+				else ""}`,
 			2.6
 		)
 		Cinematique.Mouvement({ de, vers }, { fin, vers }, 3, 60, 55)

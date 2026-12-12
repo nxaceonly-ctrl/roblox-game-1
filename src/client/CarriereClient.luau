@@ -234,7 +234,7 @@ end
 
 local function recompense(d: any)
 	local fin: (boolean) -> (), attendre: () -> boolean = Ui.Attendre()
-	local fenetre, contenu = Ui.Fenetre("🎁 Récompense du jour", 800, 340, 75)
+	local fenetre, contenu = Ui.Fenetre("🎁 Récompense du jour", 800, 420, 75)
 	Ui.Texte(
 		contenu,
 		`Série : <b>{d.Serie} jour(s)</b> de suite. Reviens demain pour la suite (le 7e jour : cadeau exclusif) !`,
@@ -272,6 +272,57 @@ local function recompense(d: any)
 	end
 	Ui.Texte(contenu, `Aujourd'hui : {d.Cadeau}`, UDim2.new(1, 0, 0, 26), UDim2.fromOffset(0, 182), 18, C.Or, true).TextXAlignment =
 		Enum.TextXAlignment.Center
+	-- la case VIP (idée 43)
+	local vip = Ui.Boite(
+		contenu,
+		UDim2.new(1, 0, 0, 64),
+		UDim2.fromOffset(0, 220),
+		if d.CaseVip then Color3.fromRGB(70, 50, 10) else Color3.fromRGB(30, 26, 40),
+		12
+	)
+	Ui.Contour(vip, C.Or, if d.CaseVip then 3 else 1)
+	local degrade = Instance.new("UIGradient")
+	degrade.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 220, 140))
+	degrade.Rotation = 0
+	degrade.Parent = vip
+	Ui.Texte(vip, if d.CaseVip then "👑" else "🔒", UDim2.fromOffset(56, 64), UDim2.fromOffset(10, 0), 32).TextXAlignment =
+		Enum.TextXAlignment.Center
+	Ui.Texte(
+		vip,
+		if d.CaseVip then `CASE VIP DU JOUR · {d.CaseVip}` else "CASE VIP : une 2e récompense chaque jour",
+		UDim2.new(1, -260, 0, 26),
+		UDim2.fromOffset(72, 8),
+		17,
+		C.Or,
+		true
+	)
+	Ui.Texte(
+		vip,
+		if d.CaseVip
+			then "Merci d'être VIP ! Plus ton rang VIP est haut, plus la case est grosse."
+			else "Jusqu'à +1 560 € par jour, des inspirations et une vidéo boostée le 7e jour.",
+		UDim2.new(1, -260, 0, 22),
+		UDim2.fromOffset(72, 34),
+		13,
+		C.Doux
+	)
+	if not d.CaseVip then
+		Ui.Bouton(vip, "👑 Voir le VIP", UDim2.fromOffset(160, 40), UDim2.new(1, -172, 0, 12), C.Or, 15).Activated
+			:Connect(function()
+				fin(true)
+				task.defer(function()
+					require(script.Parent.ClassementClient).OuvrirBoutique("vip")
+				end)
+			end)
+	else
+		task.spawn(function()
+			local t0 = os.clock()
+			while vip.Parent do
+				degrade.Offset = Vector2.new(math.sin((os.clock() - t0) * 2) * 0.5, 0)
+				task.wait()
+			end
+		end)
+	end
 	Ui.Bouton(contenu, "Récupérer !", UDim2.fromOffset(220, 44), UDim2.new(0.5, -110, 1, -46), C.Rouge, 18).Activated
 		:Connect(function()
 			fin(true)

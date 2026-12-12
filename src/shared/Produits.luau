@@ -36,6 +36,7 @@ export type Developpeur = {
 	PrixBarre: number?, -- prix normal affiché barré (promo)
 	Contenu: { string }?, -- lignes affichées sur la carte
 	Pour: { number }?, -- offres du jour : paliers de titre concernés { min, max } (voir Niveaux)
+	Souvenir: string?, -- souvenir de saison gardé (packs de saison)
 }
 
 export type Pass = {
@@ -250,6 +251,89 @@ Produits.Developpeur = {
 			"Caméra cinéma, station de montage",
 			"Éclairage studio, 3 écrans, acoustique",
 			"Thème Studio luxe · +10 000 € · 3 boosts 🚀",
+		},
+	},
+
+	-- ---------------------------------------------------------------- packs de saison (idée 44)
+	-- Visibles seulement pendant l'événement de saison (vrai calendrier, voir Evenements.Saisons).
+	{
+		Cle = "pack_noel",
+		Id = 0,
+		Robux = 399,
+		Nom = "Pack de Noël",
+		Description = "Seulement pendant Noël en ville.",
+		Icone = "🎄",
+		Onglet = "pack",
+		Etiquette = "NOËL",
+		Argent = 6000,
+		Viral = 2,
+		Temp = { vues = 3 },
+		Limite = "saison_noel",
+		Souvenir = "Pull de Noël du créateur",
+		Contenu = {
+			"+6 000 € · 2 vidéos boostées 🚀",
+			"Vues +50 % pendant 3 nuits",
+			"Souvenir : Pull de Noël du créateur",
+		},
+	},
+	{
+		Cle = "pack_halloween",
+		Id = 0,
+		Robux = 399,
+		Nom = "Pack d'Halloween",
+		Description = "Seulement pendant Halloween en ville.",
+		Icone = "🎃",
+		Onglet = "pack",
+		Etiquette = "HALLOWEEN",
+		Argent = 6000,
+		Viral = 2,
+		Temp = { abonnes = 3 },
+		Limite = "saison_halloween",
+		Souvenir = "Citrouille lumineuse",
+		Contenu = {
+			"+6 000 € · 2 vidéos boostées 🚀",
+			"Abonnés ×2 pendant 3 nuits",
+			"Souvenir : Citrouille lumineuse",
+		},
+	},
+	{
+		Cle = "pack_ete",
+		Id = 0,
+		Robux = 399,
+		Nom = "Pack de l'été",
+		Description = "Seulement pendant le Festival d'été.",
+		Icone = "🏖",
+		Onglet = "pack",
+		Etiquette = "ÉTÉ",
+		Argent = 6000,
+		Viral = 2,
+		Temp = { argent = 3 },
+		Limite = "saison_ete",
+		Souvenir = "Lunettes de soleil dorées",
+		Contenu = {
+			"+6 000 € · 2 vidéos boostées 🚀",
+			"Argent ×2 pendant 3 nuits",
+			"Souvenir : Lunettes de soleil dorées",
+		},
+	},
+	{
+		Cle = "pack_printemps",
+		Id = 0,
+		Robux = 399,
+		Nom = "Pack du printemps",
+		Description = "Seulement pendant la Fête du printemps.",
+		Icone = "🌸",
+		Onglet = "pack",
+		Etiquette = "PRINTEMPS",
+		Argent = 6000,
+		Viral = 2,
+		Idees = 3,
+		Limite = "saison_printemps",
+		Souvenir = "Couronne de fleurs",
+		Contenu = {
+			"+6 000 € · 2 vidéos boostées 🚀",
+			"3 vidéos inspirées 💡",
+			"Souvenir : Couronne de fleurs",
 		},
 	},
 
