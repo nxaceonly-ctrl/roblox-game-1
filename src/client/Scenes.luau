@@ -297,6 +297,8 @@ export type DonneesTournage = {
 	Plan: { Vector3 }?,
 	PlanMontage: { Vector3 }?,
 	Monteuse: boolean?,
+	HeureFin: number?,
+	Jour: number?,
 }
 
 function Scenes.Tournage(d: DonneesTournage): any
@@ -349,12 +351,13 @@ function Scenes.Tournage(d: DonneesTournage): any
 		)
 	end
 	local parLea = d.Monteuse == true and Publication.ConfierMontage()
-	local montage, musique, betisier = 0.85, "", false
+	local montage, musique, betisier, rythme = 0.85, "", false, ""
 	if not parLea then
-		montage, musique, betisier = Publication.Montage(d.Format, score, d.Ordinateur)
+		montage, musique, betisier, rythme = Publication.Montage(d.Format, score, d.Ordinateur)
 	end
-	local miniature = Publication.Miniature(d.Format, d.Drone > 0)
+	local miniature = Publication.Miniature(d.Format, d.Drone > 0, d.Jour)
 	local ton = Publication.Titre(d.Titres)
+	local programme = Publication.Programmer(d.Format, d.HeureFin or 12)
 	Interface.Progression("Mise en ligne", 1.2)
 	if ami then
 		ami:Destroy()
@@ -365,6 +368,8 @@ function Scenes.Tournage(d: DonneesTournage): any
 		Montage = montage,
 		Musique = musique,
 		Betisier = betisier,
+		Rythme = rythme,
+		Programme = programme,
 		Miniature = miniature,
 		Ton = ton,
 		Monteuse = parLea,

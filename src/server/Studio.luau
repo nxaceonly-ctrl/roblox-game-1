@@ -63,6 +63,17 @@ export type Contexte = {
 			lignes: { string }
 		) -> number,
 	},
+	-- lot 4 : événements filmés, saisons, défis de créateurs, haters (voir Evenements / Communaute)
+	Jeu: {
+		Video: (
+			joueur: Player,
+			p: Partie,
+			formatId: string,
+			etoiles: number,
+			lignes: { string }
+		) -> { Vues: number, Buzz: number, Prefixe: string, Exclu: boolean },
+		ApresPublication: (joueur: Player, p: Partie, video: Donnees.Video) -> (),
+	},
 	Remotes: {
 		MenuTournage: RemoteEvent,
 		DebutTournage: RemoteEvent,
@@ -86,6 +97,7 @@ type EnCours = {
 	Maison: { Facilite: number, MultEnergie: number, MoinsMontage: number, Ordinateur: number, Monteuse: boolean },
 	Sponsor: boolean,
 	Merch: boolean,
+	HeureFin: number, -- heure prévue de mise en ligne (fin du tournage et du montage)
 }
 
 local Studio = {}
@@ -362,6 +374,9 @@ local function lancer(joueur: Player, choixBrut: unknown)
 		Maison = lm,
 		Sponsor = choix.Sponsor == true,
 		Merch = choix.Merch == true,
+		HeureFin = p.Heure
+			+ format.Heures
+			+ math.max(0, Formats.HeuresMontage(format, g.Ordinateur or 0) - lm.MoinsMontage),
 	}
 	ctx.Remotes.DebutTournage:FireClient(joueur, {
 		Format = format.Id,
@@ -376,6 +391,8 @@ local function lancer(joueur: Player, choixBrut: unknown)
 		Plan = plan,
 		PlanMontage = planMontage,
 		Monteuse = lm.Monteuse,
+		HeureFin = enCours[joueur].HeureFin,
+		Jour = p.Jour,
 	})
 end
 
@@ -417,7 +434,24 @@ local function finir(joueur: Player, resultatBrut: unknown)
 	local ton = if r.Ton == "accrocheur" or r.Ton == "putaclic" then r.Ton else "honnete"
 	local effetTon = Formats.Tons[ton]
 	local choixMini = Miniature.Nettoyer(r.Miniature, format.Id, t.Drone > 0)
-	local ctr = Miniature.Calculer(format.Id, choixMini) + ctx.Maison.BonusCTR(p)
+	local ctr = Miniature.Calculer(format.Id, choixMini, p.Jour) + ctx.Maison.BonusCTR(p)
+	-- test A/B : deux miniatures montrées à une partie du public, la meilleure gagne (idée 28)
+	local brutB = if type(r.Miniature) == "table" then r.Miniature.B else nil
+	local resultatAB: string? = nil
+	if type(brutB) == "table" then
+		local choixB = Miniature.Nettoyer(brutB, format.Id, t.Drone > 0)
+		local ctrB = Miniature.Calculer(format.Id, choixB, p.Jour) + ctx.Maison.BonusCTR(p)
+		local a = ctr + (math.random() - 0.5) * 1.6
+		local b = ctrB + (math.random() - 0.5) * 1.6
+		if b > a then
+			choixMini = choixB
+			ctr = ctrB
+		end
+		resultatAB = `🧪 Test A/B : la version {if b > a then "B" else "A"} gagne ({texteNombre(
+			arrondi(math.max(a, b), 0.1)
+		)} % contre {texteNombre(arrondi(math.min(a, b), 0.1))} %)`
+		ctr += 0.4
+	end
 	local g = ctx.Gammes(p)
 	local lignes: { string } = {}
 
@@ -507,6 +541,9 @@ local function finir(joueur: Player, resultatBrut: unknown)
 	local vues = (Config.Vues.Base + p.Abonnes * Config.Vues.ParAbonne) * qualite * format.MultVues * alea
 	vues *= ctr / 5
 	table.insert(lignes, `🖼 Miniature : {texteNombre(arrondi(ctr, 0.1))} % de clics`)
+	if resultatAB then
+		table.insert(lignes, resultatAB)
+	end
 	vues *= effetTon.Vues
 	vues *= ctx.Carriere.Video(joueur, p, format.Id, etoiles, t.Sponsor, t.Merch, lignes)
 	local tendance = Tendances.Mult(p.Jour, format.Id)
@@ -543,6 +580,39 @@ local function finir(joueur: Player, resultatBrut: unknown)
 		table.insert(lignes, `🤝 Le public de {createur.Chaine} découvre ta chaîne`)
 	end
 
+	-- ---- rétention : le montage décide combien de temps les gens restent (idée 35)
+	local rythme = if type(r.Rythme) == "string" then r.Rythme else ""
+	if parLea then
+		rythme = Formats.RythmeIdeal[format.Id] or "dynamique"
+	end
+	local retention = Formats.Retention(format.Id, montage, rythme, bonneMusique, tournage)
+	vues *= 0.85 + retention * 0.4
+	table.insert(lignes, `⏱ Rétention : les gens regardent {math.floor(retention * 100)} % de la vidéo`)
+
+	-- ---- heure de mise en ligne (idée 27) : maintenant, ou programmée plus tard dans la journée
+	local heurePub = p.Heure % 24
+	local programme = r.Programme
+	if
+		type(programme) == "number"
+		and programme == math.floor(programme)
+		and programme > heurePub
+		and programme <= 23
+		and p.Heure < 24
+	then
+		heurePub = programme
+		table.insert(lignes, `📅 Mise en ligne programmée à {programme} h`)
+	end
+	local multHeure, nomHeure = Formats.MultHeure(format.Id, heurePub)
+	vues *= multHeure
+	table.insert(
+		lignes,
+		`🕒 En ligne {nomHeure} ({math.floor(heurePub)} h) : vues ×{texteNombre(arrondi(multHeure, 0.05))}`
+	)
+
+	-- ---- événements filmés, saison, défis de créateurs, haters
+	local jeu = ctx.Jeu.Video(joueur, p, format.Id, etoiles, lignes)
+	vues *= jeu.Vues
+
 	-- ---- coup de pouce de l'algorithme (boutique)
 	local boostViral = p.Achats.Viral > 0
 	if boostViral then
@@ -571,6 +641,7 @@ local function finir(joueur: Player, resultatBrut: unknown)
 		if boostViral then
 			chance *= 3
 		end
+		chance *= jeu.Buzz
 		buzz = math.random() < chance
 		if buzz then
 			vues *= Config.Buzz.Multiplicateur
@@ -607,9 +678,9 @@ local function finir(joueur: Player, resultatBrut: unknown)
 	multAbo *= ctx.Maison.MultAbonnes(p)
 
 	-- ---- publication
-	local titre = t.Titres[ton] or t.Titres.honnete
+	local titre = jeu.Prefixe .. (t.Titres[ton] or t.Titres.honnete)
 	p.NombreVideos += 1
-	table.insert(p.Videos, {
+	local video: Donnees.Video = {
 		Titre = titre,
 		Format = format.Id,
 		Etoiles = etoiles,
@@ -627,7 +698,13 @@ local function finir(joueur: Player, resultatBrut: unknown)
 		Durable = format.Durable,
 		Likes = 0,
 		Dislikes = 0,
-	})
+		Num = p.NombreVideos,
+		Heure = heurePub,
+		Retention = arrondi(retention, 0.01),
+		Exclu = jeu.Exclu or nil,
+	}
+	table.insert(p.Videos, video)
+	ctx.Jeu.ApresPublication(joueur, p, video)
 	if serie then
 		serie.Episodes += 1
 		serie.DernierJour = p.Jour

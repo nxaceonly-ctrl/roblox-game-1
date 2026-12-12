@@ -85,8 +85,14 @@ function Miniature.Nettoyer(brut: any, formatId: string, avecDrone: boolean): Ch
 	return c
 end
 
+-- La couleur de fond tendance du jour (idée 28) : un petit bonus si on la suit
+function Miniature.FondDuJour(jour: number): string
+	local fonds = { "decor", "jaune", "rouge", "nuit" }
+	return fonds[(jour * 7 + 3) % #fonds + 1]
+end
+
 -- Taux de clic (en %) et conseils
-function Miniature.Calculer(formatId: string, c: Choix): (number, { string })
+function Miniature.Calculer(formatId: string, c: Choix, jour: number?): (number, { string })
 	local format = Formats.Obtenir(formatId)
 	local conseils = {}
 	if not format then
@@ -154,6 +160,11 @@ function Miniature.Calculer(formatId: string, c: Choix): (number, { string })
 		else
 			ctr += 0.8
 		end
+	end
+	-- tendance du jour
+	if jour and c.Fond == Miniature.FondDuJour(jour) and not format.FondCalme then
+		ctr += 0.8
+		table.insert(conseils, "🎨 Fond à la mode aujourd'hui (+0,8 %)")
 	end
 	return math.clamp(ctr, 1, 13), conseils
 end

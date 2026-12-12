@@ -202,3 +202,17 @@ Le vrai nom du jeu.
 - **Mémo des raccourcis** : F1 ou le bouton ⌨ (version tactile sur téléphone).
 - **Chaque meuble a un vrai effet** (canapé +5 d'énergie max, plante/lampe/aquarium : abonnés, poster/tapis/table basse : vues, bibliothèque : +1 idée par matin), écrit dans sa description.
 - PR #1 (braquage) fermée ; outils d'aperçu mis à jour (test des sauvegardes).
+
+## v1.6 : gameplay (lot 4 des 50 idées)
+- **Commentaires pendant le tournage** : une colonne « 💬 En coulisses » à droite du viseur. Les fans réagissent à chaque bonne idée ou raté (`Tournage.luau`).
+- **Rythme et rétention** : au montage, on choisit le rythme (posé, dynamique, ultra-rapide). Chaque format a le sien. Un aperçu montre la courbe de rétention. La rétention change les vues (×0,85 à ×1,23) (`Formats.Retention`).
+- **Heure de mise en ligne** : le prime time (17 h – 21 h) donne ×1,2, la nuit ×0,75, et chaque format a son heure favorite. On peut programmer la vidéo à une meilleure heure (`Formats.MultHeure`, `Publication.Programmer`).
+- **Miniature** : test A/B (deux versions, le public choisit) et couleur de fond tendance du jour.
+- **Appli Statistiques** : rétention, clics, vues des 12 dernières vidéos, formats qui marchent, meilleures heures, image de la chaîne et conseils (historique des 40 dernières vidéos dans `Partie.Historique`).
+- **Scoops en ville** (`Evenements.luau`) : chaque jour, un événement imprévu (flash mob, star incognito, food truck…) marqué par une colonne de lumière. Le filmer rend la prochaine vidéo du jour « EXCLU » (vues ×1,3 à ×2,1, buzz ×2).
+- **Saisons du vrai calendrier** : Halloween, Noël, été, printemps. Décor sur la Grande Place et au parc, formats à thème ×1,3, 10 objets à ramasser par jour, quête en 3 étapes, souvenir et récompense.
+- **Défis de créateurs** : les créateurs de la ville envoient des défis par message (format + étoiles en 2 jours). Réussi = prime + partage de ta vidéo. Kévin Buzz a des défis plus durs.
+- **Carrière de producteur** (`Production.luau`) : à 1 M d'abonnés, appli Prod. On signe jusqu'à 3 talents (4 avec la villa), on les coache, on leur fait de la promo, et on touche 25 % de leurs revenus chaque nuit, avec des primes à 10 k, 100 k et 1 M.
+- **Trophées** : la livraison est une vraie cinématique : le colis tremble, s'ouvre dans des rayons de lumière et des étincelles, la plaque tourne, la caméra fait le tour, et une carte de titre compte les abonnés.
+- **Saison 2 de l'histoire** : 6 nouveaux chapitres après 10 M (producteur, scoops, défis, saisons, Kévin, l'héritage).
+- **Haters, rumeurs et réputation** : après un buzz, une vague de haters et 4 réponses possibles. De temps en temps, une rumeur et 4 façons d'y répondre. La réputation (0 à 100) change les vues (×0,9 à ×1,1) et les offres de sponsors.

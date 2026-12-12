@@ -796,6 +796,9 @@ function Interface.Rapport(r: any)
 	if r.Colis > 0 then
 		table.insert(petites, { I = "📦", T = `{r.Colis} carton(s) devant ta porte`, C = COULEURS.Orange })
 	end
+	if r.Prod and r.Prod > 0 then
+		table.insert(petites, { I = "🎬", T = `+{formatNombre(r.Prod)} € de ta boîte de prod`, C = COULEURS.Or })
+	end
 	if r.Salaires and r.Salaires > 0 then
 		table.insert(
 			petites,

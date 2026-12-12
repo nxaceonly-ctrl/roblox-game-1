@@ -33,6 +33,36 @@ export type Video = {
 	Engagement: number?,
 	Remaster: boolean?, -- remasterisée en salle de montage (+30 % de vues)
 	Sem: number?, -- vraie semaine de publication (classement « vidéo de la semaine »)
+	-- ajouté en v1.6 (gameplay)
+	Num: number?, -- numéro de la vidéo (pour l'historique des statistiques)
+	Heure: number?, -- heure de mise en ligne
+	Retention: number?, -- part de la vidéo regardée (0 à 1)
+	Exclu: boolean?, -- filmée pendant un événement de la ville
+}
+
+-- Résumé d'une vidéo gardé pour l'appli Statistiques (les 40 dernières), même quand elle ne fait plus de vues
+export type Resume = {
+	N: number, -- numéro
+	T: string, -- titre
+	F: string, -- format
+	E: number, -- étoiles
+	V: number, -- vues totales
+	H: number, -- heure de mise en ligne
+	R: number, -- rétention
+	C: number, -- clics sur la miniature (%)
+	J: number, -- jour
+	B: boolean, -- buzz
+}
+
+export type Talent = {
+	Id: string,
+	Nom: string,
+	Niche: string,
+	Abonnes: number,
+	Niveau: number, -- 1 à 5 : monte avec le coaching
+	Depuis: number, -- jour de signature
+	Coach: number, -- dernier jour de coaching
+	Gains: number, -- ce qu'il t'a rapporté
 }
 
 export type Commentaire = {
@@ -212,6 +242,17 @@ export type Partie = {
 	-- ajouté en v1.3 : fiabilité
 	Secours: { Dernier: number, Slot: number }, -- dernière copie de secours (os.time) et son emplacement
 	Securite: { Alertes: number, Notes: { string }, Exclu: boolean }, -- anti-triche
+	-- ajouté en v1.6 : gameplay
+	Historique: { Resume }, -- les 40 dernières vidéos (appli Statistiques)
+	Scoop: { Jour: number, Nom: string, Qualite: number, Utilise: boolean }, -- événement filmé aujourd'hui
+	ScoopsVus: { [string]: number }, -- événement → dernier jour filmé
+	Saison: { Id: string, Etape: number, Compte: number, Finie: boolean }, -- événement saisonnier (vrai calendrier)
+	Saisons: { string }, -- saisons terminées (souvenirs)
+	DefiCrea: { Id: string, Createur: string, Format: string, Etoiles: number, Fin: number, Prime: number }, -- défi lancé par un créateur
+	DefisCrea: { Faits: number, Rates: number, Prochain: number },
+	Prod: { Talents: { Talent }, Gains: number, Hier: number, Prochain: number, Offre: string }, -- la boîte de prod
+	Reputation: number, -- 0 à 100 : l'image de la chaîne (rumeurs, haters)
+	Haters: { Vague: number, Jusqua: number, Rumeur: string, RumeurJour: number },
 }
 
 export type Achat = {
@@ -357,6 +398,16 @@ function Donnees.Nouvelle(): Partie
 		},
 		Secours = { Dernier = 0, Slot = 0 },
 		Securite = { Alertes = 0, Notes = {}, Exclu = false },
+		Historique = {},
+		Scoop = { Jour = 0, Nom = "", Qualite = 0, Utilise = false },
+		ScoopsVus = {},
+		Saison = { Id = "", Etape = 0, Compte = 0, Finie = false },
+		Saisons = {},
+		DefiCrea = { Id = "", Createur = "", Format = "", Etoiles = 0, Fin = 0, Prime = 0 },
+		DefisCrea = { Faits = 0, Rates = 0, Prochain = 0 },
+		Prod = { Talents = {}, Gains = 0, Hier = 0, Prochain = 0, Offre = "" },
+		Reputation = 70,
+		Haters = { Vague = 0, Jusqua = 0, Rumeur = "", RumeurJour = 0 },
 	}
 end
 

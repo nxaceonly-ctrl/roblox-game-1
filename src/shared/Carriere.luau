@@ -311,6 +311,74 @@ Carriere.Chapitres = {
 		Recompense = 0,
 		Fin = "",
 	},
+	-- ---- Saison 2 de l'histoire : après les 10 millions (idée 33)
+	{
+		Numero = 8,
+		Titre = "Saison 2 · Le producteur",
+		Intro = "Sam (manager) : « 10 millions. Et maintenant ? On construit quelque chose de plus grand que toi : une boîte de prod. »",
+		Objectifs = {
+			{ Texte = "Signer 2 talents dans ta boîte de prod", Cle = "talents", Valeur = 2 },
+			{ Texte = "Qu'un talent passe 10 000 abonnés", Cle = "talent_10000", Valeur = 1 },
+		},
+		Recompense = 100000,
+		Fin = "Maman : « Tu fais grandir les autres maintenant. Ça, c'est la vraie réussite. »",
+	},
+	{
+		Numero = 9,
+		Titre = "Saison 2 · Chasseur de scoops",
+		Intro = "Inès (du café) : « Il se passe toujours un truc en ville. Les gens veulent le voir sur TA chaîne en premier. »",
+		Objectifs = {
+			{ Texte = "Filmer 5 scoops en ville", Cle = "scoops", Valeur = 5 },
+			{ Texte = "Avoir une réputation de 75 ou plus", Cle = "reputation", Valeur = 75 },
+		},
+		Recompense = 120000,
+		Fin = "Papa : « On t'a vu au journal télé ! Enfin, ta vidéo passait au journal. Pareil. »",
+	},
+	{
+		Numero = 10,
+		Titre = "Saison 2 · Entre créateurs",
+		Intro = "Nina : « Les créateurs de la ville ont un jeu : se lancer des défis. Tu joues ? »",
+		Objectifs = {
+			{ Texte = "Relever 5 défis de créateurs", Cle = "defiscrea", Valeur = 5 },
+			{ Texte = "Atteindre 15 000 000 d'abonnés", Cle = "abonnes", Valeur = 15000000 },
+		},
+		Recompense = 150000,
+		Fin = "Nina : « Tu es officiellement le/la boss des défis. On organise un tournoi l'an prochain ! »",
+	},
+	{
+		Numero = 11,
+		Titre = "Saison 2 · Toute l'année",
+		Intro = "La mairie : « La ville vous propose d'animer ses fêtes de saison. Toute la ville regarde ! »",
+		Objectifs = {
+			{ Texte = "Terminer un événement de saison (Noël, Halloween…)", Cle = "saisons", Valeur = 1 },
+			{ Texte = "Atteindre 20 000 000 d'abonnés", Cle = "abonnes", Valeur = 20000000 },
+		},
+		Recompense = 200000,
+		Fin = "La mairie : « Merci pour cette fête inoubliable. Votre nom est gravé sur la place. »",
+	},
+	{
+		Numero = 12,
+		Titre = "Saison 2 · Le vieux rival",
+		Intro = "Kévin Buzz : « … On peut parler ? Sans caméra, pour une fois. »",
+		Objectifs = {
+			{ Texte = "Te réconcilier avec Kévin Buzz", Cle = "paix", Valeur = 1 },
+			{ Texte = "Faire 8 collabs au total", Cle = "collabs", Valeur = 8 },
+			{ Texte = "Atteindre 30 000 000 d'abonnés", Cle = "abonnes", Valeur = 30000000 },
+		},
+		Recompense = 300000,
+		Fin = "Kévin Buzz : « Respect. Vraiment. Bon… on refait une collab ? Mais c'est moi qui choisis la musique. »",
+	},
+	{
+		Numero = 13,
+		Titre = "Saison 2 · L'héritage",
+		Intro = "Un message sans nom : « Tu te souviens de l'appart vide, le premier jour ? Regarde où tu en es. »",
+		Objectifs = {
+			{ Texte = "Qu'un de tes talents passe 1 000 000 d'abonnés", Cle = "talent_1000000", Valeur = 1 },
+			{ Texte = "Atteindre 50 000 000 d'abonnés", Cle = "abonnes", Valeur = 50000000 },
+		},
+		Recompense = 500000,
+		Fin = "Maman et Papa : « On a gardé ta première lettre. On la relit souvent. On est fiers de toi. »",
+	},
 } :: { Chapitre }
 
 -- ---------------------------------------------------------------- succès

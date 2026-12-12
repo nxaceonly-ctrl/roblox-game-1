@@ -41,6 +41,17 @@ if mode == "tout" or mode == "hall" then
 	end)
 	if not okh then print("ERREUR Hall", errh) end
 end
+if mode == "saison" or mode == "halloween" then
+	local okv, errv = pcall(function()
+		for _, nom in { "Ville", "Quartiers", "Districts" } do
+			H.req(H.SSS.Server.Monde[nom]).Construire(monde)
+		end
+		local Ev = H.req(H.SSS.Server.Evenements)
+		local saison = if mode == "halloween" then "halloween" else "noel"
+		Ev.Apercu(saison, "flashmob", Vector3.new(-462, 3, -12), monde)
+	end)
+	if not okv then print("ERREUR saison", errv) end
+end
 -- installer les objets
 local Catalogue = H.req(H.RS.Shared.Catalogue)
 local Objets = H.req(H.RS.Shared.Objets)

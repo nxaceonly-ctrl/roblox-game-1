@@ -405,7 +405,11 @@ function Progression.ApresReveil(joueur: Player, p: Partie)
 		end
 		if t then
 			ctx.SetOccupe(joueur, true)
-			ctx.Scene(joueur, "Trophee", { Id = t.Id, Nom = t.Nom, Couleur = t.Couleur, Recompense = t.Recompense })
+			ctx.Scene(
+				joueur,
+				"Trophee",
+				{ Id = t.Id, Nom = t.Nom, Couleur = t.Couleur, Recompense = t.Recompense, Seuil = t.Seuil }
+			)
 			task.wait(7)
 			ctx.SetOccupe(joueur, false)
 			table.insert(p.Trophees, t.Id)

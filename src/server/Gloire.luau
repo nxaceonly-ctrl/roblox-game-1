@@ -143,6 +143,8 @@ local function valeur(p: Partie, cle: string): number
 		return #p.Employes
 	elseif cle == "connexion" then
 		return stat(p, "serieMax")
+	elseif cle == "reputation" then
+		return p.Reputation
 	elseif cle == "fin" then
 		return if p.Fin.Vue then 1 else 0
 	end
@@ -310,6 +312,9 @@ function Gloire.Verifier(joueur: Player, p: Partie)
 	end
 	-- chapitre terminé
 	p.Chapitre += 1
+	if p.Chapitre == 8 then
+		p.Stats.saison2 = 1
+	end
 	if c.Recompense > 0 then
 		gagner(p, c.Recompense, `Histoire : chapitre {c.Numero} terminé`)
 	end
@@ -350,7 +355,8 @@ local function proposerSponsor(joueur: Player, p: Partie)
 	if sp.Id ~= "" or sp.Offre ~= "" or p.Jour < 3 or niveau(p) < 2 then
 		return
 	end
-	if math.random() > 0.3 + sp.Reputation * 0.06 then
+	-- les marques regardent aussi ton image en ville (réputation, idée 36)
+	if math.random() > (0.3 + sp.Reputation * 0.06) * (0.6 + p.Reputation / 100 * 0.8) then
 		return
 	end
 	local pioche = {}
@@ -1082,6 +1088,12 @@ function Gloire.Arrivee(joueur: Player, p: Partie)
 	if stat(p, "intro1") == 0 then
 		p.Stats.intro1 = 1
 		messageHistoire(p, Carriere.Chapitres[1].Intro)
+	end
+	-- parties qui avaient fini l'histoire avant la saison 2 : on leur ouvre le chapitre 8
+	if p.Chapitre == 8 and stat(p, "saison2") == 0 then
+		p.Stats.saison2 = 1
+		messageHistoire(p, Carriere.Chapitres[8].Intro)
+		ctx.Notifier(joueur, "📖 Nouveau : la saison 2 de l'histoire commence ! (appli Moi › Histoire)", "defi")
 	end
 	local aujourdHui = math.floor(os.time() / 86400)
 	local c = p.Connexion

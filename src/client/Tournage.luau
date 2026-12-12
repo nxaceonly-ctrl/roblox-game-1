@@ -6,12 +6,156 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Pseudos = require(ReplicatedStorage.Shared.Pseudos)
 local Interface = require(script.Parent.Interface)
 local MiniJeux = require(script.Parent.MiniJeux)
 
 local C = Interface.Couleurs
 
 local Tournage = {}
+
+-- réactions des fans qui suivent le tournage en coulisses (idée 25)
+local BONS = {
+	"OUIII 🔥",
+	"trop fort",
+	"ça va faire un carton",
+	"le passage est culte",
+	"je clippe ça direct",
+	"😂😂",
+	"GG",
+	"t'es chaud aujourd'hui",
+	"on veut la suite !!",
+	"propre",
+}
+local MAUVAIS = {
+	"aïe 😬",
+	"coupe au montage mdr",
+	"on refait ?",
+	"tkt ça arrive",
+	"oups",
+	"concentre-toi !!",
+	"le bafouillage 💀",
+}
+local NEUTRES =
+	{ "ça tourne !", "👀", "première !", "hâte de voir la vidéo", "le décor est stylé", "bonne prise" }
+
+-- colonne de chat à droite du viseur ; renvoie une fonction qui reçoit le texte du compteur
+local function chatCoulisses(viseur: Frame): ((string) -> (), () -> ())
+	local boite = Instance.new("Frame")
+	boite.Name = "Coulisses"
+	boite.BackgroundColor3 = Color3.new(0, 0, 0)
+	boite.BackgroundTransparency = 0.45
+	boite.BorderSizePixel = 0
+	boite.Size = UDim2.new(0.2, 0, 0.62, 0)
+	boite.Position = UDim2.fromScale(0.79, 0.17)
+	boite.ZIndex = 31
+	boite.ClipsDescendants = true
+	boite.Parent = viseur
+	Interface.Coins(boite, 10)
+	local tete = Interface.Texte(
+		"Tete",
+		"💬 EN COULISSES",
+		UDim2.new(1, -12, 0, 20),
+		UDim2.fromOffset(8, 6),
+		boite,
+		13,
+		C.Rouge
+	)
+	tete.Font = Enum.Font.GothamBlack
+	tete.ZIndex = 32
+	local spect =
+		Interface.Texte("Spect", "👁 0", UDim2.new(1, -12, 0, 18), UDim2.fromOffset(8, 26), boite, 12, C.Doux)
+	spect.ZIndex = 32
+	local liste = Instance.new("Frame")
+	liste.BackgroundTransparency = 1
+	liste.Size = UDim2.new(1, -12, 1, -52)
+	liste.Position = UDim2.fromOffset(6, 48)
+	liste.ZIndex = 32
+	liste.Parent = boite
+	local ordre = Instance.new("UIListLayout")
+	ordre.VerticalAlignment = Enum.VerticalAlignment.Bottom
+	ordre.SortOrder = Enum.SortOrder.LayoutOrder
+	ordre.Padding = UDim.new(0, 3)
+	ordre.Parent = liste
+
+	local rnd = Random.new()
+	local n = 0
+	local spectateurs = rnd:NextInteger(8, 40)
+	local function dire(message: string, couleur: Color3)
+		n += 1
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = 1
+		l.Size = UDim2.new(1, 0, 0, 0)
+		l.AutomaticSize = Enum.AutomaticSize.Y
+		l.RichText = true
+		l.TextWrapped = true
+		l.TextXAlignment = Enum.TextXAlignment.Left
+		l.Font = Enum.Font.GothamMedium
+		l.TextSize = 13
+		l.TextColor3 = C.Texte
+		l.Text = `<font color="#{couleur:ToHex()}"><b>{Pseudos.Au(rnd)}</b></font> {message}`
+		l.LayoutOrder = n
+		l.ZIndex = 33
+		l.Parent = liste
+		local enfants = liste:GetChildren()
+		if #enfants > 12 then
+			for _, e in enfants do
+				if e:IsA("TextLabel") and e.LayoutOrder <= n - 11 then
+					e:Destroy()
+				end
+			end
+		end
+	end
+
+	local avant: { number } = {}
+	local actif = true
+	task.spawn(function()
+		while actif and boite.Parent do
+			task.wait(rnd:NextNumber(1.4, 2.6))
+			if not actif then
+				break
+			end
+			spectateurs += rnd:NextInteger(0, 6)
+			spect.Text = `👁 {spectateurs} regardent`
+			dire(NEUTRES[rnd:NextInteger(1, #NEUTRES)], C.Violet)
+		end
+	end)
+
+	local function surCompteur(t: string)
+		if t:find("%%") then
+			return -- pourcentage continu : pas de réaction à chaque image
+		end
+		local nombres: { number } = {}
+		for x in t:gmatch("%d+") do
+			table.insert(nombres, tonumber(x) or 0)
+		end
+		local bon, mauvais = false, false
+		if t:find("Raté") or t:find("Erreur") or t:find("Mauvaise") then
+			mauvais = true
+		elseif #avant > 0 and #nombres > 0 then
+			if nombres[1] > (avant[1] or 0) then
+				bon = true
+			else
+				for i = 2, #nombres do
+					if nombres[i] > (avant[i] or 0) then
+						mauvais = true
+					end
+				end
+			end
+		end
+		avant = nombres
+		if bon and rnd:NextNumber() < 0.75 then
+			spectateurs += rnd:NextInteger(2, 9)
+			dire(BONS[rnd:NextInteger(1, #BONS)], C.Turquoise)
+		elseif mauvais and rnd:NextNumber() < 0.8 then
+			dire(MAUVAIS[rnd:NextInteger(1, #MAUVAIS)], C.Orange)
+		end
+		spect.Text = `👁 {spectateurs} regardent`
+	end
+	return surCompteur, function()
+		actif = false
+	end
+end
 
 local function coinViseur(parent: Instance, ancre: Vector2)
 	for i = 0, 1 do
@@ -92,10 +236,15 @@ function Tournage.Jouer(titreJeu: string, jeu: string, facilite: number, avecRec
 	local zone = Instance.new("Frame")
 	zone.Name = "Zone"
 	zone.BackgroundTransparency = 1
-	zone.Size = UDim2.fromScale(0.8, 0.62)
-	zone.Position = UDim2.fromScale(0.1, 0.17)
+	zone.Size = if avecRec then UDim2.fromScale(0.72, 0.62) else UDim2.fromScale(0.8, 0.62)
+	zone.Position = if avecRec then UDim2.fromScale(0.04, 0.17) else UDim2.fromScale(0.1, 0.17)
 	zone.ZIndex = 31
 	zone.Parent = viseur
+
+	local surCompteur: ((string) -> ())?, couper: (() -> ())? = nil, nil
+	if avecRec then
+		surCompteur, couper = chatCoulisses(viseur)
+	end
 
 	-- le point REC clignote
 	task.spawn(function()
@@ -114,12 +263,18 @@ function Tournage.Jouer(titreJeu: string, jeu: string, facilite: number, avecRec
 		end,
 		Compteur = function(t: string)
 			compteur.Text = t
+			if surCompteur then
+				surCompteur(t)
+			end
 		end,
 		Chrono = function(reste: number)
 			chrono.Text = string.format("00:%02d", math.ceil(reste))
 		end,
 	})
 	chrono.Text = if avecRec then "COUPEZ !" else "FIN !"
+	if couper then
+		couper()
+	end
 	local resultat = Interface.Texte(
 		"Resultat",
 		`Prise terminée : {math.floor(score * 100)} %`,

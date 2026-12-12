@@ -485,4 +485,107 @@ function Formats.Titre(format: Format, ton: string, graine: number): string
 	return liste[(graine % #liste) + 1]
 end
 
+-- ---------------------------------------------------------------- rythme et rétention (idée 35)
+-- Au montage, on choisit le rythme des coupes. Chaque format a son rythme idéal.
+Formats.Rythmes = {
+	{ Id = "pose", Nom = "Posé", Emoji = "🐢", Texte = "Plans longs, on prend le temps d'expliquer." },
+	{ Id = "dynamique", Nom = "Dynamique", Emoji = "🎬", Texte = "Une coupe toutes les 3 secondes, ça bouge." },
+	{ Id = "rapide", Nom = "Ultra-rapide", Emoji = "⚡", Texte = "Jump cuts, zooms, zéro temps mort." },
+}
+Formats.RythmeIdeal = {
+	short = "rapide",
+	vlog = "dynamique",
+	cuisine = "dynamique",
+	unboxing = "dynamique",
+	gaming = "rapide",
+	reaction = "rapide",
+	tuto = "pose",
+	asmr = "pose",
+	defi24h = "dynamique",
+	roomtour = "pose",
+} :: { [string]: string }
+
+-- Rétention : part moyenne de la vidéo regardée (0,15 à 0,95). Calculée pareil côté client
+-- (aperçu de la courbe au montage) et côté serveur (vues).
+function Formats.Retention(
+	formatId: string,
+	montage: number,
+	rythme: string?,
+	musiqueOk: boolean,
+	tournage: number
+): number
+	local ideal = Formats.RythmeIdeal[formatId] or "dynamique"
+	local r = 0.2 + 0.35 * montage + 0.15 * tournage
+	if rythme == ideal then
+		r += 0.2
+	elseif rythme == "dynamique" or ideal == "dynamique" then
+		r += 0.08 -- à côté, mais pas l'opposé
+	end
+	if musiqueOk then
+		r += 0.08
+	end
+	return math.clamp(r, 0.15, 0.95)
+end
+
+-- Courbe de rétention (10 points, de 100 % au début à la fin de la vidéo)
+function Formats.Courbe(retention: number): { number }
+	local pts = {}
+	for i = 0, 9 do
+		local x = i / 9
+		-- décroissance rapide au début (l'accroche), puis plus douce ; aire ≈ rétention
+		local k = math.clamp((1 - retention) * 3.2, 0.2, 3)
+		table.insert(pts, math.clamp(math.exp(-k * x) * (1 - 0.15 * x), 0.03, 1))
+	end
+	return pts
+end
+
+-- ---------------------------------------------------------------- heure de publication (idée 27)
+-- Le public n'est pas devant son écran à toute heure.
+export type Creneau = { De: number, A: number, Mult: number, Nom: string }
+Formats.Creneaux = {
+	{ De = 0, A = 7, Mult = 0.75, Nom = "en pleine nuit" },
+	{ De = 7, A = 12, Mult = 0.9, Nom = "le matin" },
+	{ De = 12, A = 14, Mult = 1.05, Nom = "à la pause déj" },
+	{ De = 14, A = 17, Mult = 0.95, Nom = "l'après-midi" },
+	{ De = 17, A = 21, Mult = 1.2, Nom = "en prime time" },
+	{ De = 21, A = 24, Mult = 1.0, Nom = "le soir" },
+} :: { Creneau }
+
+function Formats.Creneau(heure: number): Creneau
+	local h = heure % 24
+	for _, c in Formats.Creneaux do
+		if h >= c.De and h < c.A then
+			return c
+		end
+	end
+	return Formats.Creneaux[1]
+end
+
+-- Les formats ont leur public : les Shorts marchent tard, les tutos le matin…
+Formats.HeureFavorite = {
+	short = 22,
+	vlog = 18,
+	cuisine = 12,
+	unboxing = 18,
+	gaming = 20,
+	reaction = 19,
+	tuto = 9,
+	asmr = 23,
+	defi24h = 18,
+	roomtour = 15,
+} :: { [string]: number }
+
+function Formats.MultHeure(formatId: string, heure: number): (number, string)
+	local c = Formats.Creneau(heure)
+	local m = c.Mult
+	local fav = Formats.HeureFavorite[formatId]
+	if fav then
+		local ecart = math.abs(((heure - fav + 12) % 24) - 12)
+		if ecart <= 1.5 then
+			m += 0.1
+		end
+	end
+	return m, c.Nom
+end
+
 return Formats

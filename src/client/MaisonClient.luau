@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Lieux = require(ReplicatedStorage.Shared.Lieux)
 local Maison = require(ReplicatedStorage.Shared.Maison)
+local Anims = require(ReplicatedStorage.Shared.Anims)
 local Interface = require(script.Parent.Interface)
 local Cinematique = require(script.Parent.Cinematique)
 local Ui = require(script.Parent.Ui)
@@ -268,12 +269,79 @@ end
 
 -- ---------------------------------------------------------------- scènes
 
+-- Carte de titre plein écran : « BOUTON D'ARGENT », compteur d'abonnés qui défile (idée 32)
+local function carteTitre(d: any)
+	local ecran = Interface.Ecran()
+	local fond = Instance.new("Frame")
+	fond.Name = "CarteTrophee"
+	fond.Size = UDim2.fromScale(1, 0.34)
+	fond.Position = UDim2.fromScale(0, 0.62)
+	fond.BackgroundColor3 = Color3.new(0, 0, 0)
+	fond.BackgroundTransparency = 1
+	fond.BorderSizePixel = 0
+	fond.ZIndex = 60
+	fond.Parent = ecran
+	local degrade = Instance.new("UIGradient")
+	degrade.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.5, 0.35),
+		NumberSequenceKeypoint.new(1, 0.1),
+	})
+	degrade.Rotation = 90
+	degrade.Parent = fond
+	local petit =
+		Ui.Texte(fond, "TU AS DÉBLOQUÉ", UDim2.new(1, 0, 0, 26), UDim2.new(0, 0, 0.18, 0), 20, d.Couleur, true)
+	petit.TextXAlignment = Enum.TextXAlignment.Center
+	petit.ZIndex = 61
+	petit.TextTransparency = 1
+	local grand =
+		Ui.Texte(fond, (d.Nom :: string):upper(), UDim2.new(1, 0, 0, 64), UDim2.new(0, 0, 0.32, 0), 52, C.Texte, true)
+	grand.Font = Enum.Font.GothamBlack
+	grand.TextXAlignment = Enum.TextXAlignment.Center
+	grand.ZIndex = 61
+	grand.TextTransparency = 1
+	grand.TextStrokeTransparency = 1
+	grand.TextStrokeColor3 = d.Couleur
+	local compteur = Ui.Texte(fond, "0 abonnés", UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0.66, 0), 28, C.Or, true)
+	compteur.Font = Enum.Font.Code
+	compteur.TextXAlignment = Enum.TextXAlignment.Center
+	compteur.ZIndex = 61
+	TweenService:Create(fond, TweenInfo.new(0.4), { BackgroundTransparency = 0 }):Play()
+	TweenService:Create(petit, TweenInfo.new(0.4), { TextTransparency = 0 }):Play()
+	grand.Position = UDim2.new(0, 0, 0.32, 30)
+	TweenService:Create(
+		grand,
+		TweenInfo.new(0.7, Enum.EasingStyle.Back),
+		{ TextTransparency = 0, TextStrokeTransparency = 0.3, Position = UDim2.new(0, 0, 0.32, 0) }
+	):Play()
+	local seuil = tonumber(d.Seuil) or 0
+	local debut = os.clock()
+	local conn: RBXScriptConnection
+	conn = RunService.RenderStepped:Connect(function()
+		local t = math.min(1, (os.clock() - debut) / 1.6)
+		local v = math.floor(seuil * (1 - (1 - t) ^ 3))
+		compteur.Text = `{Ui.Nombre(v)} abonnés`
+		if t >= 1 then
+			conn:Disconnect()
+		end
+	end)
+	task.delay(4.2, function()
+		TweenService:Create(fond, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
+		for _, x in { petit, grand, compteur } do
+			TweenService:Create(x, TweenInfo.new(0.6), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		end
+		task.wait(0.7)
+		fond:Destroy()
+	end)
+end
+
 local function trophee(d: any)
 	Cinematique.Debut(true)
 	local perso = joueur.Character
 	local racine = perso and perso:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local humanoide = perso and perso:FindFirstChildOfClass("Humanoid")
 	local base = if racine then racine.CFrame * CFrame.new(0, -2.5, -5) else CFrame.new(0, 2, -30)
-	-- un colis de la plateforme qui s'ouvre
+	-- un colis de la plateforme qui tremble, puis s'ouvre dans un faisceau de lumière
 	local colis = Instance.new("Model")
 	colis.Name = "ColisTrophee"
 	local function p(nom: string, taille: Vector3, cf: CFrame, couleur: Color3, mat: Enum.Material): Part
@@ -285,10 +353,11 @@ local function trophee(d: any)
 		x.Material = mat
 		x.Anchored = true
 		x.CanCollide = false
+		x.CastShadow = false
 		x.Parent = colis
 		return x
 	end
-	p(
+	local boite = p(
 		"Boite",
 		Vector3.new(3, 2, 2.4),
 		base * CFrame.new(0, 1, 0),
@@ -302,25 +371,105 @@ local function trophee(d: any)
 		Color3.fromRGB(250, 250, 250),
 		Enum.Material.SmoothPlastic
 	)
-	local plaque = p("Plaque", Vector3.new(2, 1.5, 0.15), base * CFrame.new(0, 1.2, 0), d.Couleur, Enum.Material.Foil)
-	plaque.Reflectance = 0.3
+	-- la plaque : cadre métal + médaillon avec une étoile gravée
+	local plaque = p("Plaque", Vector3.new(2.2, 1.7, 0.15), base * CFrame.new(0, 1.2, 0), d.Couleur, Enum.Material.Foil)
+	plaque.Reflectance = 0.35
+	local medaillon = p(
+		"Medaillon",
+		Vector3.new(0.12, 0.9, 0.9),
+		base * CFrame.new(0, 1.2, 0.1) * CFrame.Angles(0, math.rad(90), 0),
+		Color3.new(1, 1, 1),
+		Enum.Material.Neon
+	)
+	medaillon.Shape = Enum.PartType.Cylinder
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.CanvasSize = Vector2.new(220, 170)
+	gui.LightInfluence = 0
+	gui.Parent = plaque
+	local etoile = Instance.new("TextLabel")
+	etoile.BackgroundTransparency = 1
+	etoile.Size = UDim2.fromScale(1, 1)
+	etoile.Text = "★"
+	etoile.TextScaled = true
+	etoile.TextColor3 = d.Couleur
+	etoile.Font = Enum.Font.GothamBlack
+	etoile.Parent = gui
 	local lumiere = Instance.new("PointLight")
 	lumiere.Color = d.Couleur
-	lumiere.Range = 12
+	lumiere.Range = 14
 	lumiere.Brightness = 0
 	lumiere.Parent = plaque
+	-- faisceaux de lumière qui sortent du colis
+	local rayons: { Part } = {}
+	for i = 1, 8 do
+		local r = p(
+			"Rayon",
+			Vector3.new(0.25, 0.1, 0.25),
+			base * CFrame.new(0, 2, 0),
+			if i % 2 == 0 then d.Couleur else Color3.fromRGB(255, 230, 150),
+			Enum.Material.Neon
+		)
+		r.Transparency = 0.35
+		rayons[i] = r
+	end
+	local etincelles = Instance.new("ParticleEmitter")
+	etincelles.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	etincelles.Color = ColorSequence.new(d.Couleur, Color3.fromRGB(255, 230, 150))
+	etincelles.Rate = 0
+	etincelles.Lifetime = NumberRange.new(0.8, 1.6)
+	etincelles.Speed = NumberRange.new(4, 9)
+	etincelles.SpreadAngle = Vector2.new(180, 180)
+	etincelles.Size = NumberSequence.new(0.35, 0)
+	etincelles.LightEmission = 1
+	etincelles.Parent = boite
 	colis.Parent = workspace
 	local centre = (base * CFrame.new(0, 1.5, 0)).Position
+
+	-- 1. le colis tremble
 	Cinematique.Placer({ (base * CFrame.new(2.5, 3.5, 6)).Position, centre }, 50)
-	task.wait(1)
+	task.wait(0.6)
+	for i = 1, 3 do
+		local angle = if i % 2 == 0 then -6 else 6
+		TweenService:Create(
+			boite,
+			TweenInfo.new(0.09, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 1, true),
+			{ CFrame = base * CFrame.new(0, 1.15, 0) * CFrame.Angles(0, 0, math.rad(angle)) }
+		):Play()
+		TweenService:Create(
+			couvercle,
+			TweenInfo.new(0.09, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 1, true),
+			{ CFrame = base * CFrame.new(0, 2.35, 0) * CFrame.Angles(0, 0, math.rad(angle)) }
+		):Play()
+		task.wait(0.35)
+	end
+
+	-- 2. ça s'ouvre : rayons, étincelles
 	TweenService:Create(
 		couvercle,
 		TweenInfo.new(0.6, Enum.EasingStyle.Back),
 		{ CFrame = base * CFrame.new(-2.5, 3, 0) * CFrame.Angles(0, 0, math.rad(60)) }
 	):Play()
-	task.wait(0.5)
+	etincelles:Emit(60)
+	etincelles.Rate = 25
+	for i, r in rayons do
+		local a = (i / #rayons) * math.pi * 2
+		TweenService:Create(r, TweenInfo.new(0.8, Enum.EasingStyle.Quart), {
+			Size = Vector3.new(0.25, 14, 0.25),
+			CFrame = base
+				* CFrame.new(0, 2, 0)
+				* CFrame.Angles(math.cos(a) * 0.5, 0, math.sin(a) * 0.5)
+				* CFrame.new(0, 7, 0),
+		}):Play()
+	end
+	task.wait(0.4)
 	TweenService:Create(plaque, TweenInfo.new(1.4, Enum.EasingStyle.Quad), { CFrame = base * CFrame.new(0, 4.2, 0.8) })
 		:Play()
+	TweenService:Create(
+		medaillon,
+		TweenInfo.new(1.4, Enum.EasingStyle.Quad),
+		{ CFrame = base * CFrame.new(0, 4.2, 0.9) * CFrame.Angles(0, math.rad(90), 0) }
+	):Play()
 	TweenService:Create(lumiere, TweenInfo.new(1.4), { Brightness = 3 }):Play()
 	Cinematique.Mouvement(
 		{ (base * CFrame.new(2.5, 3.5, 6)).Position, centre },
@@ -329,9 +478,48 @@ local function trophee(d: any)
 		50,
 		40
 	)
+
+	-- 3. la plaque tourne doucement, la caméra fait le tour, carte de titre
+	local tourne = true
+	task.spawn(function()
+		local t0 = os.clock()
+		while tourne and plaque.Parent do
+			local a = math.sin((os.clock() - t0) * 1.2) * math.rad(20)
+			plaque.CFrame = base
+				* CFrame.new(0, 4.2 + math.sin((os.clock() - t0) * 2) * 0.1, 0.8)
+				* CFrame.Angles(0, a, 0)
+			medaillon.CFrame = plaque.CFrame * CFrame.new(0, 0, 0.1) * CFrame.Angles(0, math.rad(90), 0)
+			RunService.RenderStepped:Wait()
+		end
+	end)
+	carteTitre(d)
 	Interface.Confettis()
-	Interface.SousTitre(`🏆 {d.Nom}\n{d.Recompense}`, 3.5)
-	task.wait(0.4)
+	local cible = (base * CFrame.new(0, 4.2, 0.8)).Position
+	Cinematique.Mouvement(
+		{ (base * CFrame.new(0, 4.4, 4.2)).Position, cible },
+		{ (base * CFrame.new(-3.5, 5, 2.5)).Position, cible },
+		2.2,
+		40,
+		45
+	)
+	-- le joueur saute de joie
+	if humanoide and racine then
+		Cinematique.Mouvement(
+			{ (base * CFrame.new(-3.5, 5, 2.5)).Position, cible },
+			{ (base * CFrame.new(-2, 4.5, -3)).Position, racine.Position + Vector3.new(0, 1.5, 0) },
+			1.4,
+			45,
+			55
+		)
+		Anims.Jouer(humanoide, "cheer", false)
+		task.wait(1.2)
+	else
+		task.wait(1)
+	end
+	Interface.SousTitre(`🏆 {d.Nom}\n{d.Recompense}`, 3)
+	task.wait(0.6)
+	tourne = false
+	etincelles.Rate = 0
 	colis:Destroy()
 	Cinematique.Fin()
 end

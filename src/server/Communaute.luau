@@ -174,8 +174,12 @@ function Communaute.Commenter(p: Partie, video: Video, vues: number)
 		cc.Reponses = { "Merci Kévin, ça me motive 😄", "Occupe-toi de ta chaîne.", "T'es jaloux ?" }
 		table.insert(liste, cc)
 	end
+	local vague = p.Haters.Jusqua >= p.Jour
 	while #genres + #liste < n do
 		local r = math.random()
+		if vague and r < 0.4 then
+			r = 0.8 -- vague de haters : beaucoup plus de trolls
+		end
 		table.insert(
 			genres,
 			if r < 0.45
@@ -423,6 +427,140 @@ function Communaute.ApresVideo(joueur: Player, p: Partie)
 	end
 end
 
+-- ---------------------------------------------------------------- haters, rumeurs et réputation (idée 36)
+-- La réputation (0 à 100) est l'image de ta chaîne en ville et dans la presse. Elle monte quand tu gères
+-- bien les haters et les rumeurs, et baisse quand tu les nourris. Elle change les vues et les sponsors.
+
+local RUMEURS = {
+	{ Id = "achat", Texte = "Il paraît que tu ACHÈTES tes abonnés.", Vraie = false },
+	{ Id = "copie", Texte = "On dit que ta dernière idée est copiée sur une autre chaîne.", Vraie = false },
+	{ Id = "depart", Texte = "Une rumeur dit que tu vas arrêter ta chaîne.", Vraie = false },
+	{ Id = "setup", Texte = "Des gens disent que ton setup est prêté par une marque.", Vraie = false },
+	{ Id = "faux", Texte = "Une vidéo « tout est fake » sur toi circule en ville.", Vraie = false },
+}
+
+function Communaute.Reputation(p: Partie, delta: number)
+	p.Reputation = math.clamp(p.Reputation + delta, 0, 100)
+end
+
+-- multiplicateur de vues selon la réputation (0,9 à 1,1)
+function Communaute.MultReputation(p: Partie): number
+	return 0.9 + p.Reputation / 100 * 0.2
+end
+
+local function vagueHaters(joueur: Player, p: Partie)
+	p.Haters.Vague += 1
+	p.Haters.Jusqua = p.Jour + 1
+	local choix = ctx.Choix(
+		joueur,
+		"😤 Vague de haters",
+		"Ta vidéo a buzzé… et les haters débarquent dans les commentaires. Tu fais quoi ?",
+		{
+			"🙈 Ignorer (ça passera)",
+			"😂 Leur répondre avec humour",
+			"🎬 Vidéo « Je lis vos commentaires méchants »",
+			"🔥 Les clasher en public",
+		},
+		nil
+	)
+	if choix == 2 then
+		if math.random() < 0.45 + p.Reputation / 250 then
+			Communaute.Reputation(p, 6)
+			ctx.Notifier(
+				joueur,
+				"Tes réponses font rire tout le monde : les haters se taisent (+6 réputation).",
+				"quete"
+			)
+		else
+			Communaute.Reputation(p, -4)
+			ctx.Notifier(joueur, "Ta blague tombe à plat… ça repart de plus belle (-4 réputation).", "erreur")
+		end
+	elseif choix == 3 then
+		p.Stats.bonus_haters = 1
+		Communaute.Reputation(p, 3)
+		ctx.Notifier(
+			joueur,
+			"Bonne idée ! Ta prochaine vidéo sera « je lis vos commentaires » : vues ×1,4 (+3 réputation).",
+			"quete"
+		)
+	elseif choix == 4 then
+		local gain = math.floor(p.Abonnes * 0.03)
+		p.Abonnes += gain
+		Communaute.Reputation(p, -10)
+		ctx.Notifier(joueur, `Le clash fait parler : +{gain} abonnés… mais -10 réputation.`, "video")
+	else
+		Communaute.Reputation(p, -1)
+		ctx.Notifier(joueur, "Tu laisses couler. Ça va se calmer d'ici demain.", "info")
+	end
+end
+
+local function rumeur(joueur: Player, p: Partie)
+	local r = RUMEURS[math.random(1, #RUMEURS)]
+	p.Haters.Rumeur = r.Id
+	p.Haters.RumeurJour = p.Jour
+	local choix = ctx.Choix(joueur, "🗞 Une rumeur court sur toi", r.Texte .. " Ta réputation est en jeu.", {
+		"📹 Démentir en vidéo (calme, avec des preuves)",
+		"🤐 Ne rien dire",
+		"😂 En faire un Short qui se moque de la rumeur",
+		"⚖ Prendre un avocat (2 000 €)",
+	}, { false, false, false, p.Argent < 2000 })
+	if choix == 1 then
+		local ok = math.random() < 0.6 + p.Confiance / 250
+		if ok then
+			Communaute.Reputation(p, 8)
+			ctx.Notifier(joueur, "Ton démenti est clair et posé : tout le monde te croit (+8 réputation).", "quete")
+		else
+			Communaute.Reputation(p, -3)
+			ctx.Notifier(
+				joueur,
+				"Ton démenti fait l'effet inverse : « s'il se justifie, c'est louche » (-3).",
+				"erreur"
+			)
+		end
+	elseif choix == 3 then
+		if math.random() < 0.55 then
+			Communaute.Reputation(p, 5)
+			p.Stats.bonus_haters = 1
+			ctx.Notifier(
+				joueur,
+				"Le Short sur la rumeur fait rire : +5 réputation, prochaine vidéo vues ×1,4 !",
+				"quete"
+			)
+		else
+			Communaute.Reputation(p, -5)
+			ctx.Notifier(joueur, "Les gens trouvent ça déplacé… (-5 réputation)", "erreur")
+		end
+	elseif choix == 4 and p.Argent >= 2000 then
+		p.Argent -= 2000
+		Communaute.Reputation(p, 10)
+		ctx.Notifier(
+			joueur,
+			"L'avocat fait retirer la rumeur. Affaire classée (+10 réputation, -2 000 €).",
+			"quete"
+		)
+	else
+		Communaute.Reputation(p, -6)
+		ctx.Notifier(joueur, "Sans réponse, la rumeur grossit… (-6 réputation)", "erreur")
+	end
+	ctx.EnvoyerEtat(joueur)
+end
+
+-- réveil : vague de haters après un buzz, rumeur de temps en temps, la réputation revient doucement vers 60
+local function hatersAuReveil(joueur: Player, p: Partie, buzzHier: boolean)
+	if p.Reputation < 60 then
+		Communaute.Reputation(p, 1)
+	end
+	if niveau(p) < 3 then
+		return
+	end
+	if buzzHier and math.random() < 0.6 then
+		vagueHaters(joueur, p)
+	elseif niveau(p) >= 4 and p.Jour - p.Haters.RumeurJour >= 6 and math.random() < 0.3 then
+		rumeur(joueur, p)
+	end
+end
+Communaute.HatersAuReveil = hatersAuReveil
+
 -- ---------------------------------------------------------------- matin et réveil
 
 function Communaute.Matin(joueur: Player, p: Partie, vuesNuit: number)
@@ -518,8 +656,17 @@ function Communaute.ApresReveil(joueur: Player, p: Partie)
 		if math.random() < 0.35 then
 			p.Drama.Prochain = p.Jour + 7
 			lancerDrama(joueur, p)
+			return
 		end
 	end
+	local buzzHier = false
+	for _, v in p.Videos do
+		if v.Buzz and v.Age == 1 then
+			buzzHier = true
+		end
+	end
+	hatersAuReveil(joueur, p, buzzHier)
+	ctx.EnvoyerEtat(joueur)
 end
 
 -- ---------------------------------------------------------------- meet-up au parc
@@ -623,6 +770,10 @@ function Communaute.EtatClient(p: Partie, nomJoueur: string): any
 		Lives = p.Lives,
 		Drama = p.Drama.Etape,
 		Niveau = niveau(p),
+		Reputation = p.Reputation,
+		Confiance = p.Confiance,
+		Haters = p.Haters.Jusqua >= p.Jour,
+		Rumeur = if p.Haters.RumeurJour > 0 and p.Jour - p.Haters.RumeurJour <= 1 then p.Haters.Rumeur else nil,
 	}
 end
 

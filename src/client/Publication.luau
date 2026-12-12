@@ -3,6 +3,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Formats = require(ReplicatedStorage.Shared.Formats)
 local Miniature = require(ReplicatedStorage.Shared.Miniature)
@@ -400,7 +401,11 @@ function Publication.ConfierMontage(): boolean
 	return r
 end
 
-function Publication.Montage(formatId: string, scoreTournage: number, gammeOrdi: number): (number, string, boolean)
+function Publication.Montage(
+	formatId: string,
+	scoreTournage: number,
+	gammeOrdi: number
+): (number, string, boolean, string)
 	local format = Formats.Obtenir(formatId) :: Formats.Format
 	local fin, attendre = Ui.Attendre()
 	local fenetre, contenu = Ui.Fenetre("✂ Montage · coupe les mauvaises prises", 860, 440)
@@ -534,6 +539,76 @@ function Publication.Montage(formatId: string, scoreTournage: number, gammeOrdi:
 	end
 	local musique: string = attendreM()
 
+	-- le rythme des coupes (idée 35)
+	for _, e in contenu:GetChildren() do
+		if e ~= consigne then
+			e:Destroy()
+		end
+	end
+	consigne.Text = `Quel rythme pour ce(tte) {format.Nom} ?`
+	local finR, attendreR = Ui.Attendre()
+	for i, r in Formats.Rythmes do
+		local b = Ui.Bouton(contenu, "", UDim2.fromOffset(265, 110), UDim2.fromOffset((i - 1) * 280, 50), C.Carte, 18)
+		Ui.Texte(b, `{r.Emoji}  {r.Nom}`, UDim2.new(1, -20, 0, 30), UDim2.fromOffset(10, 12), 20, C.Texte, true)
+		Ui.Texte(b, r.Texte, UDim2.new(1, -20, 0, 50), UDim2.fromOffset(10, 48), 14, C.Doux, true).TextWrapped = true
+		b.Activated:Connect(function()
+			finR(r.Id)
+		end)
+	end
+	local rythme: string = attendreR()
+
+	-- aperçu de la courbe de rétention : où les gens décrochent
+	local scoreMontage = math.clamp(0.7 * (justes / #rushs) + 0.3 * accroche, 0, 1)
+	local musiqueOk = musique == format.Musique
+	local retention =
+		Formats.Retention(format.Id, scoreMontage * (if musiqueOk then 1 else 0.75), rythme, musiqueOk, scoreTournage)
+	for _, e in contenu:GetChildren() do
+		if e ~= consigne then
+			e:Destroy()
+		end
+	end
+	consigne.Text = `📈 Aperçu de la rétention : les gens regardent {math.floor(retention * 100)} % de ta vidéo`
+	local graphe = Ui.Boite(contenu, UDim2.new(1, 0, 0, 190), UDim2.fromOffset(0, 36), Color3.fromRGB(20, 17, 40), 12)
+	local pts = Formats.Courbe(retention)
+	local largeurG = 780
+	for i, v in pts do
+		local barre = Instance.new("Frame")
+		barre.BorderSizePixel = 0
+		barre.AnchorPoint = Vector2.new(0, 1)
+		barre.BackgroundColor3 = if v >= 0.5 then C.Turquoise elseif v >= 0.25 then C.Or else C.Rouge
+		barre.Size = UDim2.fromOffset(largeurG / #pts - 10, 0)
+		barre.Position = UDim2.fromOffset(24 + (i - 1) * largeurG / #pts, 170)
+		barre.Parent = graphe
+		Interface.Coins(barre, 4)
+		TweenService:Create(
+			barre,
+			TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, i * 0.06),
+			{ Size = UDim2.fromOffset(largeurG / #pts - 10, math.max(4, v * 140)) }
+		):Play()
+	end
+	local conseils: { string } = {}
+	local ideal = Formats.RythmeIdeal[format.Id]
+	if rythme ~= ideal then
+		local r = nil
+		for _, x in Formats.Rythmes do
+			if x.Id == ideal then
+				r = x
+			end
+		end
+		table.insert(conseils, `Rythme : le public des {format.Nom} préfère « {if r then r.Nom else ideal} »`)
+	else
+		table.insert(conseils, "Rythme parfait pour le format ✓")
+	end
+	if accroche < 0.6 then
+		table.insert(conseils, "L'accroche est faible : beaucoup partent dans les 10 premières secondes")
+	end
+	if not musiqueOk then
+		table.insert(conseils, "La musique ne colle pas au format")
+	end
+	Ui.Texte(contenu, table.concat(conseils, "   ·   "), UDim2.new(1, 0, 0, 40), UDim2.fromOffset(0, 236), 14, C.Doux).TextWrapped =
+		true
+	task.wait(2.6)
+
 	-- le bêtisier
 	for _, e in contenu:GetChildren() do
 		if e ~= consigne then
@@ -560,16 +635,17 @@ function Publication.Montage(formatId: string, scoreTournage: number, gammeOrdi:
 		end)
 	local betisier: boolean = attendreB()
 	fenetre:Destroy()
-	return math.clamp(0.7 * (justes / #rushs) + 0.3 * accroche, 0, 1), musique, betisier
+	return scoreMontage, musique, betisier, rythme
 end
 
 -- ---------------------------------------------------------------- 3. miniature
 
-function Publication.Miniature(formatId: string, avecDrone: boolean): Miniature.Choix
+function Publication.Miniature(formatId: string, avecDrone: boolean, jour: number?): any
 	local format = Formats.Obtenir(formatId) :: Formats.Format
 	local fin, attendre = Ui.Attendre()
 	local fenetre, contenu = Ui.Fenetre("🖼 Miniature · donne envie de cliquer", 900, 520)
 	local choix = Miniature.ParDefaut()
+	local versionA: Miniature.Choix? = nil
 
 	-- l'aperçu
 	local apercu = Ui.Boite(contenu, UDim2.fromOffset(400, 225), UDim2.fromOffset(0, 0), C.Carte, 8)
@@ -605,8 +681,8 @@ function Publication.Miniature(formatId: string, avecDrone: boolean): Miniature.
 		mot.TextStrokeColor3 = if choix.Couleur == "noir" then Color3.new(1, 1, 1) else Color3.new(0, 0, 0)
 		local a = Miniature.Trouver(Miniature.Accessoires, choix.Accessoire)
 		accessoire.Text = a and a.Emoji or ""
-		local ctr, liste = Miniature.Calculer(formatId, choix)
-		ctrTexte.Text = `Taux de clic estimé : {Ui.Nombre(ctr)} %`
+		local ctr, liste = Miniature.Calculer(formatId, choix, jour)
+		ctrTexte.Text = `{if versionA then "Version B · " else ""}Taux de clic estimé : {Ui.Nombre(ctr)} %`
 		remplissage.Size = UDim2.fromScale(math.clamp(ctr / 13, 0.05, 1), 1)
 		remplissage.BackgroundColor3 = if ctr >= 8 then C.Turquoise elseif ctr >= 5 then C.Or else C.Rouge
 		conseils.Text = table.concat(liste, "\n")
@@ -675,7 +751,39 @@ function Publication.Miniature(formatId: string, avecDrone: boolean): Miniature.
 		table.insert(couleurs, { Id = c.Id, Texte = c.Nom, Couleur = c.Couleur })
 	end
 	rangee("Couleur du texte", couleurs, "Couleur")
+	if jour then
+		local f = Miniature.Trouver(Miniature.Fonds, Miniature.FondDuJour(jour))
+		Ui.Texte(
+			contenu,
+			`🎨 Tendance du jour : fond « {if f then f.Nom else "?"} »`,
+			UDim2.fromOffset(400, 20),
+			UDim2.fromOffset(x0, y),
+			14,
+			C.Or,
+			true
+		)
+	end
 
+	-- test A/B : on fait une 2e version, le public choisit (idée 28)
+	local boutonAB = Ui.Bouton(
+		contenu,
+		"🧪 Tester une version B",
+		UDim2.fromOffset(240, 44),
+		UDim2.new(1, -510, 1, -48),
+		C.Violet,
+		16
+	)
+	boutonAB.Activated:Connect(function()
+		if versionA then
+			choix = versionA
+			versionA = nil
+			boutonAB.Text = "🧪 Tester une version B"
+		else
+			versionA = table.clone(choix)
+			boutonAB.Text = "↩ Garder seulement la A"
+		end
+		maj()
+	end)
 	Ui.Bouton(contenu, "Valider la miniature ✓", UDim2.fromOffset(260, 44), UDim2.new(1, -260, 1, -48), C.Rouge, 17).Activated
 		:Connect(function()
 			fin(true)
@@ -683,10 +791,66 @@ function Publication.Miniature(formatId: string, avecDrone: boolean): Miniature.
 	maj()
 	attendre()
 	fenetre:Destroy()
+	if versionA then
+		local res: any = table.clone(versionA)
+		res.B = choix
+		return res
+	end
 	return choix
 end
 
 -- ---------------------------------------------------------------- 4. titre
+
+-- Mise en ligne maintenant ou programmée à une meilleure heure (idée 27). Renvoie l'heure choisie (nil : maintenant).
+function Publication.Programmer(formatId: string, heureFin: number): number?
+	local maintenant = math.floor(heureFin % 24 + 0.5)
+	if heureFin >= 24 or maintenant >= 23 then
+		return nil
+	end
+	-- les meilleurs créneaux à venir aujourd'hui
+	local options: { { H: number, M: number, Nom: string } } = {}
+	local meilleure = { H = maintenant, M = (Formats.MultHeure(formatId, heureFin % 24)), Nom = "" }
+	for h = maintenant + 1, 23 do
+		local m, nom = Formats.MultHeure(formatId, h)
+		if m > meilleure.M + 0.04 then
+			meilleure = { H = h, M = m, Nom = nom }
+		end
+	end
+	if meilleure.H == maintenant then
+		return nil -- c'est déjà le bon moment
+	end
+	table.insert(options, meilleure)
+	local fin, attendre = Ui.Attendre()
+	local fenetre, contenu = Ui.Fenetre("🕒 Quand la mettre en ligne ?", 640, 250)
+	local mNow, nomNow = Formats.MultHeure(formatId, heureFin % 24)
+	Ui.Texte(
+		contenu,
+		"Ton public n'est pas devant son écran à toute heure. Programmer ne te coûte rien.",
+		UDim2.new(1, 0, 0, 24),
+		UDim2.fromOffset(0, 0),
+		15,
+		C.Doux
+	)
+	local function choix(texte: string, sous: string, x: number, couleur: Color3, valeur: number?)
+		local b = Ui.Bouton(contenu, "", UDim2.fromOffset(290, 110), UDim2.fromOffset(x, 40), couleur, 18)
+		Ui.Texte(b, texte, UDim2.new(1, -20, 0, 30), UDim2.fromOffset(10, 16), 20, C.Texte, true)
+		Ui.Texte(b, sous, UDim2.new(1, -20, 0, 40), UDim2.fromOffset(10, 56), 15, C.Texte).TextWrapped = true
+		b.Activated:Connect(function()
+			fin(valeur or 0)
+		end)
+	end
+	choix(`▶ Maintenant ({maintenant} h)`, `{nomNow} · vues ×{string.format("%.2f", mNow)}`, 0, C.Carte, nil)
+	choix(
+		`📅 Programmer à {meilleure.H} h`,
+		`{meilleure.Nom} · vues ×{string.format("%.2f", meilleure.M)}`,
+		305,
+		C.Violet,
+		meilleure.H
+	)
+	local h: number = attendre()
+	fenetre:Destroy()
+	return if h > 0 then h else nil
+end
 
 function Publication.Titre(titres: { [string]: string }): string
 	local fin, attendre = Ui.Attendre()

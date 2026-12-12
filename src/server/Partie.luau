@@ -27,6 +27,8 @@ local Robux = require(script.Parent.Robux)
 local Securite = require(script.Parent.Securite)
 local Admin = require(script.Parent.Admin)
 local Couts = require(script.Parent.Couts)
+local Evenements = require(script.Parent.Evenements)
+local Production = require(script.Parent.Production)
 
 type Partie = Donnees.Partie
 type Session = {
@@ -130,6 +132,7 @@ local function envoyerEtat(joueur: Player)
 	majBoulot(p)
 	VieVille.Besoins(joueur, p)
 	VieVille.MettreAJourMonde(p)
+	Evenements.Afficher(joueur, p)
 	Gloire.Verifier(joueur, p)
 	Titres.Verifier(joueur, p, session.Occupe)
 	local niveau = Niveaux.Pour(p.Abonnes)
@@ -151,6 +154,9 @@ local function envoyerEtat(joueur: Player)
 			Fail = v.Fail,
 			Serie = v.Serie,
 			Collab = v.Collab,
+			Heure = v.Heure,
+			Retention = v.Retention,
+			Exclu = v.Exclu,
 		})
 	end
 	Etat:FireClient(joueur, {
@@ -187,6 +193,9 @@ local function envoyerEtat(joueur: Player)
 			SuivantAbonnes = if gradeSuivant then gradeSuivant.Abonnes else nil,
 		},
 		Boutique = Robux.EtatClient(p),
+		Jeu = Evenements.EtatClient(p),
+		Prod = Production.EtatClient(p),
+		Historique = p.Historique,
 	})
 	if not session.Occupe then
 		Monde.ReglerHeure(p.Heure)
@@ -465,6 +474,7 @@ local function dormir(joueur: Player)
 		if video.Age == 0 then
 			Communaute.Commenter(p, video, vues)
 		end
+		Evenements.NoterVues(p, video)
 		video.Age += 1
 		local duree = if video.Durable then #Studio.CourbeDurable else #Config.Vues.Courbe
 		if video.Age < duree then
@@ -484,6 +494,7 @@ local function dormir(joueur: Player)
 	p.Argent += argentNuit
 	VieVille.Banque(p, "Revenus pub de la nuit", argentNuit)
 	local merchNuit = Gloire.Nuit(joueur, p)
+	local prodNuit = Production.Nuit(joueur, p)
 
 	p.Jour += 1
 	p.Heure = Config.HeureReveil
@@ -495,6 +506,7 @@ local function dormir(joueur: Player)
 	Studio.Matin(joueur, p)
 	Communaute.Matin(joueur, p, vuesNuit)
 	Gloire.Matin(joueur, p)
+	Evenements.Matin(joueur, p)
 
 	-- Livraisons du matin
 	local livres = 0
@@ -541,6 +553,7 @@ local function dormir(joueur: Player)
 		Fail = fail,
 		Salaires = salaires,
 		Merch = merchNuit,
+		Prod = if prodNuit > 0 then prodNuit else nil,
 		PlanLit = { Progression.Lit(p) * Vector3.new(0, 11, 4.5), Progression.Lit(p) * Vector3.new(0, 1.5, 0) },
 		NiveauAvant = niveauAvant,
 		NiveauApres = niveauApres.Numero,
@@ -757,6 +770,12 @@ function Partie.Demarrer()
 			Plans = Progression.Plans,
 			Placer = Progression.Placer,
 		},
+		Jeu = {
+			Video = function(joueur, p, formatId, etoiles, lignes)
+				return Evenements.Video(joueur, p, formatId, etoiles, lignes)
+			end,
+			ApresPublication = Evenements.ApresPublication,
+		},
 		Carriere = {
 			MenuInfo = Gloire.MenuInfo,
 			Raison = Gloire.Raison,
@@ -862,6 +881,31 @@ function Partie.Demarrer()
 		Scene = scene,
 		Compter = Activites.Compter,
 		Foule = Monde.Foule,
+	})
+	Evenements.Initialiser({
+		Partie = partieDe,
+		Occupe = occupe,
+		SetOccupe = setOccupe,
+		Depenser = depenser,
+		Avancer = avancer,
+		Notifier = notifier,
+		EnvoyerEtat = envoyerEtat,
+		Message = Communaute.Message,
+		Banque = VieVille.Banque,
+		MiniJeu = miniJeu,
+		Compter = Activites.Compter,
+		Scene = scene,
+	})
+	Production.Initialiser({
+		Partie = partieDe,
+		Occupe = occupe,
+		Depenser = depenser,
+		Avancer = avancer,
+		Notifier = notifier,
+		EnvoyerEtat = envoyerEtat,
+		Message = Communaute.Message,
+		Banque = VieVille.Banque,
+		Compter = Activites.Compter,
 	})
 	Live.Initialiser({
 		Partie = partieDe,
@@ -1004,6 +1048,8 @@ function Partie.Demarrer()
 			Progression.Action(joueur, action, a, b)
 		elseif type(action) == "string" and (Gloire.Actions :: any)[action] then
 			Gloire.Action(joueur, action, a, b)
+		elseif type(action) == "string" and (Production.Actions :: any)[action] then
+			Production.Action(joueur, action, a)
 		else
 			Communaute.Action(joueur, action, a, b)
 		end
