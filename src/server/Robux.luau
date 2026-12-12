@@ -113,6 +113,10 @@ function Robux.EtatClient(p: any): any
 		Temp = temp,
 		Vip = Robux.NiveauVip(p),
 		Debut = if offreDebutDispo(p) then Produits.DureeDebut - (os.time() - p.Achats.Debut) else 0,
+		-- secondes restantes de la promo du starter (0 : finie ou déjà pris)
+		Starter = if not p.Achats.Packs.starter and os.time() - p.Achats.Debut < Produits.DureeStarter
+			then Produits.DureeStarter - (os.time() - p.Achats.Debut)
+			else 0,
 		Offres = Produits.OffresDuJour(jourUtc),
 		FinOffres = 86400 - os.time() % 86400,
 	}
@@ -232,7 +236,7 @@ local function accorder(joueur: Player, p: any, d: Produits.Developpeur): string
 		ajouterTemp(p, d.Temp)
 	end
 	if d.Unique then
-		p.Achats.Packs[d.Cle] = true
+		p.Achats.Packs[Produits.CleUnique(d)] = true
 	end
 	local texte = `{d.Icone} {d.Nom} : c'est à toi !`
 	if #details > 0 then

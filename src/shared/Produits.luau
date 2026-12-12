@@ -31,7 +31,9 @@ export type Developpeur = {
 	Idees: number?, -- vidéos avec l'inspiration au maximum (+1 étoile)
 	Temp: { [string]: number }?, -- boosts temporaires : type → nombre de nuits
 	Unique: boolean?, -- ne s'achète qu'une fois
-	Limite: string?, -- « debut » : seulement pendant les 72 premières heures
+	Groupe: string?, -- articles uniques qui comptent comme un seul (le starter en promo et à plein tarif)
+	Limite: string?, -- « debut » : 72 premières heures ; « starter » : 24 premières heures ; « apres_starter » : ensuite
+	PrixBarre: number?, -- prix normal affiché barré (promo)
 	Contenu: { string }?, -- lignes affichées sur la carte
 }
 
@@ -131,6 +133,45 @@ Produits.Developpeur = {
 	},
 
 	-- ---------------------------------------------------------------- packs youtubeur
+	-- Pack Starter : DEUX produits à créer sur le Creator Hub (un produit a un prix fixe).
+	-- Pendant les 24 premières heures du joueur, on montre celui à 3 Robux (100 barré),
+	-- ensuite celui à 100 Robux. Les deux comptent comme un seul achat (Groupe = "starter").
+	{
+		Cle = "starter_promo",
+		Id = 0,
+		Robux = 3,
+		Nom = "Pack Starter",
+		Description = "Offre nouveaux créateurs : -97 % pendant tes 24 premières heures !",
+		Icone = "⭐",
+		Onglet = "pack",
+		Etiquette = "-97 %",
+		Objets = { "micro_usb", "anneau_led" },
+		Argent = 500,
+		Viral = 1,
+		Idees = 1,
+		Unique = true,
+		Groupe = "starter",
+		Limite = "starter",
+		PrixBarre = 100,
+		Contenu = { "Micro USB et anneau LED", "+500 €", "1 vidéo boostée 🚀 · 1 vidéo inspirée 💡" },
+	},
+	{
+		Cle = "starter",
+		Id = 0,
+		Robux = 100,
+		Nom = "Pack Starter",
+		Description = "Le petit coup de pouce pour bien démarrer ta chaîne.",
+		Icone = "⭐",
+		Onglet = "pack",
+		Objets = { "micro_usb", "anneau_led" },
+		Argent = 500,
+		Viral = 1,
+		Idees = 1,
+		Unique = true,
+		Groupe = "starter",
+		Limite = "apres_starter",
+		Contenu = { "Micro USB et anneau LED", "+500 €", "1 vidéo boostée 🚀 · 1 vidéo inspirée 💡" },
+	},
 	{
 		Cle = "pack_debut",
 		Id = 0,
@@ -506,6 +547,12 @@ Produits.Vip = {
 }
 
 Produits.DureeDebut = 72 * 3600 -- Pack Premier Pas : 72 h après la première partie
+Produits.DureeStarter = 24 * 3600 -- Pack Starter à 3 Robux : 24 h après la première partie
+
+-- Clé qui dit si un article unique est déjà pris
+function Produits.CleUnique(d: Developpeur): string
+	return d.Groupe or d.Cle
+end
 
 function Produits.ParId(id: number): Developpeur?
 	if id == 0 then

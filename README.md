@@ -168,3 +168,8 @@ Le vrai nom du jeu.
 - Packs youtubeur à achat unique : le matériel arrive en cartons tout de suite ; ce qu'on a déjà (ou mieux) est remboursé en argent du jeu.
 - Boosts temporaires en nuits de jeu (argent ×2, abonnés ×2, vues +50 %), cumulables.
 - Style : aura, traînée néon, nom arc-en-ciel, thème ELYX.
+
+## v1.2 : Pack Starter
+
+- Pack Starter (micro USB, anneau LED, 500 €, 1 vidéo boostée, 1 vidéo inspirée) : 100 Robux, mais 3 Robux pendant les 24 premières heures du joueur (prix barré, compte à rebours, en tête de « À la une »).
+- Un produit de développeur a un prix fixe : il faut donc créer DEUX produits (`starter_promo` à 3 R$ et `starter` à 100 R$). Ils comptent comme un seul achat.

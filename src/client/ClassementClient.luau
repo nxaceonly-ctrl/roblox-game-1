@@ -427,7 +427,7 @@ end
 -- Carte d'un produit de développeur (argent, boost, coup de pouce, offre)
 local function carteProduit(parent: Instance, taille: UDim2, pos: UDim2, d: Produits.Developpeur)
 	local b = boutique()
-	local deja = d.Unique and b.Packs and b.Packs[d.Cle] == true
+	local deja = d.Unique and b.Packs and b.Packs[Produits.CleUnique(d)] == true
 	local c = Ui.Boite(parent, taille, pos, C.Carte, 14)
 	Ui.Contour(c, if d.Etiquette then OR else C.Violet, if d.Etiquette then 3 else 1)
 	if d.Etiquette then
@@ -498,7 +498,7 @@ end
 -- Carte large d'un pack youtubeur (contenu détaillé)
 local function cartePack(parent: Instance, taille: UDim2, pos: UDim2, d: Produits.Developpeur, grand: boolean?)
 	local b = boutique()
-	local deja = b.Packs and b.Packs[d.Cle] == true
+	local deja = b.Packs and b.Packs[Produits.CleUnique(d)] == true
 	local c = Ui.Boite(parent, taille, pos, if grand then RGB(48, 20, 40) else C.Carte, 14)
 	Ui.Contour(c, if d.Etiquette then OR else C.Rouge, if grand then 3 else 2)
 	if d.Etiquette then
@@ -544,9 +544,14 @@ local function cartePack(parent: Instance, taille: UDim2, pos: UDim2, d: Produit
 		if grand then UDim2.new(1, -236, 1, -60) else nil,
 		if grand then UDim2.fromOffset(220, 46) else nil
 	)
+	-- promo : l'ancien prix barré dans le bouton
+	local barre = if d.PrixBarre and not deja
+		then `<font transparency="0.45"><s>R$ {Grades.Nombre(d.PrixBarre)}</s></font>   `
+		else ""
+	bouton.Text = barre .. bouton.Text
 	if not deja then
 		prixReel(d.Id, Enum.InfoType.Product, function(p)
-			bouton.Text = `R$ {Grades.Nombre(p)}`
+			bouton.Text = barre .. `R$ {Grades.Nombre(p)}`
 		end)
 		bouton.Activated:Connect(function()
 			acheterProduit(d)
@@ -745,6 +750,22 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 		if onglet == "une" then
 			-- offre de bienvenue
 			local debut = Produits.ParCle("pack_debut")
+			local starter = Produits.ParCle("starter_promo")
+			if starter and (b.Starter or 0) > 0 then
+				cartePack(zone, UDim2.fromOffset(744, 200), UDim2.fromOffset(0, y), starter, true)
+				local t = Ui.Texte(
+					zone,
+					"",
+					UDim2.fromOffset(300, 22),
+					UDim2.fromOffset(430, y + 200 - 46 - 42),
+					15,
+					C.Rouge,
+					true
+				)
+				t.TextXAlignment = Enum.TextXAlignment.Right
+				minuteur(t, b.Starter, "⏳ Prix fou encore ")
+				y += 224
+			end
 			if debut and (b.Debut or 0) > 0 then
 				cartePack(zone, UDim2.fromOffset(744, 200), UDim2.fromOffset(0, y), debut, true)
 				local t = Ui.Texte(
@@ -823,7 +844,12 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 			y += 34
 			local liste = {}
 			for _, d in Produits.Developpeur do
-				if d.Onglet == "pack" and (d.Limite ~= "debut" or (b.Debut or 0) > 0) then
+				local visible = if d.Limite == "debut"
+					then (b.Debut or 0) > 0
+					elseif d.Limite == "starter" then (b.Starter or 0) > 0
+					elseif d.Limite == "apres_starter" then (b.Starter or 0) == 0
+					else true
+				if d.Onglet == "pack" and visible then
 					table.insert(liste, d)
 				end
 			end
