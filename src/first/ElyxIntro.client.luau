@@ -410,6 +410,81 @@ local function jouer()
 	end
 end
 
+-- Écran de chargement Creator Life : logo, barre, astuce, jusqu'à ce que le jeu soit prêt
+local ASTUCES = {
+	"Astuce : publie quand tes abonnés sont réveillés, la nuit compte pour les vues.",
+	"Astuce : une bonne miniature fait plus de clics qu'un bon titre.",
+	"Astuce : réponds aux commentaires, tes fans s'en souviennent.",
+	"Astuce : le Hall of Fame du parc affiche les meilleurs créateurs du monde.",
+	"Astuce : dors pour passer au jour suivant et recevoir tes colis.",
+	"Astuce : touche L pour le classement, B pour la boutique, P pour le téléphone.",
+	"Astuce : chaque nouveau titre se fête. Vise le palier Légende !",
+}
+
+local function chargement()
+	local logo = Instance.new("TextLabel")
+	logo.BackgroundTransparency = 1
+	logo.AnchorPoint = Vector2.new(0.5, 0.5)
+	logo.Position = UDim2.fromScale(0.5, 0.42)
+	logo.Size = UDim2.fromOffset(900, 90)
+	logo.Font = Enum.Font.GothamBlack
+	logo.TextSize = 76
+	logo.Text = "CREATOR LIFE"
+	logo.TextColor3 = Color3.new(1, 1, 1)
+	logo.TextTransparency = 1
+	logo.Parent = fond
+	local deg = Instance.new("UIGradient")
+	deg.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 70, 90))
+	deg.Rotation = 90
+	deg.Parent = logo
+	local cadre = Instance.new("Frame")
+	cadre.AnchorPoint = Vector2.new(0.5, 0.5)
+	cadre.Position = UDim2.fromScale(0.5, 0.53)
+	cadre.Size = UDim2.fromOffset(420, 6)
+	cadre.BackgroundColor3 = Color3.fromRGB(50, 20, 28)
+	cadre.BorderSizePixel = 0
+	cadre.BackgroundTransparency = 1
+	cadre.Parent = fond
+	local barre = Instance.new("Frame")
+	barre.Size = UDim2.fromScale(0, 1)
+	barre.BackgroundColor3 = Color3.fromRGB(255, 40, 60)
+	barre.BorderSizePixel = 0
+	barre.Parent = cadre
+	local astuce = Instance.new("TextLabel")
+	astuce.BackgroundTransparency = 1
+	astuce.AnchorPoint = Vector2.new(0.5, 0.5)
+	astuce.Position = UDim2.fromScale(0.5, 0.6)
+	astuce.Size = UDim2.fromOffset(800, 30)
+	astuce.Font = Enum.Font.GothamMedium
+	astuce.TextSize = 18
+	astuce.TextColor3 = Color3.fromRGB(200, 190, 210)
+	astuce.TextTransparency = 1
+	astuce.Text = ASTUCES[math.random(1, #ASTUCES)]
+	astuce.Parent = fond
+	tween(logo, 0.4, { TextTransparency = 0 })
+	tween(astuce, 0.4, { TextTransparency = 0 })
+	tween(cadre, 0.4, { BackgroundTransparency = 0 })
+	local t0 = os.clock()
+	while os.clock() - t0 < 25 do
+		local pret = game:IsLoaded() and joueur:GetAttribute("PretClient") == true
+		local cible = if pret then 1 elseif game:IsLoaded() then 0.75 else 0.4
+		local actuel = barre.Size.X.Scale
+		barre.Size = UDim2.fromScale(actuel + (cible - actuel) * 0.12, 1)
+		if pret and actuel > 0.97 and os.clock() - t0 > 1.2 then
+			break
+		end
+		if math.floor((os.clock() - t0) / 4) ~= math.floor((os.clock() - t0 - 0.05) / 4) then
+			astuce.Text = ASTUCES[math.random(1, #ASTUCES)]
+		end
+		task.wait(0.05)
+	end
+	tween(logo, 0.35, { TextTransparency = 1 })
+	tween(astuce, 0.35, { TextTransparency = 1 })
+	tween(cadre, 0.35, { BackgroundTransparency = 1 })
+	tween(barre, 0.35, { BackgroundTransparency = 1 })
+	task.wait(0.4)
+end
+
 local function finir()
 	braisesActives = false
 	connexion:Disconnect()
@@ -425,9 +500,7 @@ local function finir()
 	end
 	tween(signature, 0.35, { TextTransparency = 1 })
 	task.wait(0.45)
-	if not game:IsLoaded() then
-		game.Loaded:Wait()
-	end
+	chargement()
 	joueur:SetAttribute("IntroElyxFinie", true)
 	tween(fond, 0.9, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine)
 	task.wait(0.95)

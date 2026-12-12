@@ -9,6 +9,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Securite = require(script.Parent.Securite)
 local Catalogue = require(ReplicatedStorage.Shared.Catalogue)
 local Niveaux = require(ReplicatedStorage.Shared.Niveaux)
 local Formats = require(ReplicatedStorage.Shared.Formats)
@@ -380,6 +381,9 @@ end
 
 -- ---------------------------------------------------------------- publication
 
+-- Panneau de test : la prochaine vidéo de ces joueurs fait forcément le buzz
+Studio.BuzzForce = {} :: { [Player]: boolean }
+
 local function finir(joueur: Player, resultatBrut: unknown)
 	local t = enCours[joueur]
 	local p = ctx.Partie(joueur)
@@ -569,6 +573,15 @@ local function finir(joueur: Player, resultatBrut: unknown)
 		end
 		buzz = math.random() < chance
 		if buzz then
+			vues *= Config.Buzz.Multiplicateur
+		end
+	end
+
+	if Studio.BuzzForce[joueur] then
+		Studio.BuzzForce[joueur] = nil
+		if not buzz then
+			buzz = true
+			fail = false
 			vues *= Config.Buzz.Multiplicateur
 		end
 	end
@@ -845,8 +858,8 @@ end
 
 function Studio.Initialiser(contexte: Contexte)
 	ctx = contexte
-	ctx.Remotes.MenuTournage.OnServerEvent:Connect(lancer)
-	ctx.Remotes.FinTournage.OnServerEvent:Connect(finir)
+	ctx.Remotes.MenuTournage.OnServerEvent:Connect(Securite.Garde("MenuTournage", 2, lancer))
+	ctx.Remotes.FinTournage.OnServerEvent:Connect(Securite.Garde("FinTournage", 2, finir))
 end
 
 return Studio

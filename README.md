@@ -173,3 +173,13 @@ Le vrai nom du jeu.
 
 - Pack Starter (micro USB, anneau LED, 500 €, 1 vidéo boostée, 1 vidéo inspirée) : 100 Robux, mais 3 Robux pendant les 24 premières heures du joueur (prix barré, compte à rebours, en tête de « À la une »).
 - Un produit de développeur a un prix fixe : il faut donc créer DEUX produits (`starter_promo` à 3 R$ et `starter` à 100 R$). Ils comptent comme un seul achat.
+
+## v1.3 : fiabilité (lot 1 des 50 idées)
+- **Panneau de test (F8)** : réservé au créateur du jeu, aux UserId de `Config.Admins`, et à tout le monde dans Studio. Argent, abonnés, titre suivant, nuit, buzz forcé, achats Robux simulés (gratuits, notés « test »), copies de secours, alertes anti-triche, retrait du classement, nouvelle partie (une copie est gardée avant).
+- **Verrou de session** : la sauvegarde porte l'identifiant du serveur qui joue. Un autre serveur attend (jusqu'à 30 s) puis fait patienter le joueur. Un verrou de plus de 5 min est repris (serveur planté). La sauvegarde rend le verrou quand le joueur part.
+- **Copies de secours** : DataStore `CL_Secours_v1`, 3 copies tournantes par joueur (une par jour au plus), restaurables depuis le panneau, même pour un joueur hors ligne.
+- **Journal des achats** : les 50 derniers achats Robux, dans la boutique (« 🧾 Mes achats ») et dans le panneau.
+- **Anti-triche** : limite d'appels par seconde sur chaque RemoteEvent (module `Securite`), plafonds de gains entre deux sauvegardes. À 3 alertes, le joueur est retiré du classement, sans toucher à sa partie.
+- **Modération du classement** : DataStore `CL_Bannis_v1`, partagé entre serveurs ; les scores du joueur sont effacés des 5 classements.
+- **Écran de chargement** Creator Life après l'intro ELYX (barre de progression, astuces).
+- **Mode performance automatique** : sous 28 images/s, ombres et effets coupés, puis particules. Touche F7 pour choisir.

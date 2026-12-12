@@ -866,6 +866,63 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 			)
 			note.TextXAlignment = Enum.TextXAlignment.Center
 			y += 30
+		elseif onglet == "achats" then
+			local journal = b.Journal or {}
+			titreSection(
+				zone,
+				`🧾 Tes {#journal} derniers achats · {Grades.Nombre(b.Depense or 0)} R$ au total. Merci ❤`,
+				y
+			).TextColor3 =
+				C.Doux
+			y += 34
+			if #journal == 0 then
+				local vide = Ui.Texte(
+					zone,
+					"Aucun achat pour l'instant. Tout ce que tu achètes apparaît ici, avec la date et ce que tu as reçu.",
+					UDim2.fromOffset(744, 60),
+					UDim2.fromOffset(0, y),
+					15,
+					C.Doux
+				)
+				vide.TextXAlignment = Enum.TextXAlignment.Center
+				y += 70
+			end
+			for _, a in journal do
+				local ligne = Ui.Boite(zone, UDim2.fromOffset(744, 62), UDim2.fromOffset(0, y), C.Carte, 12)
+				local test = string.sub(a.Details or "", 1, 4) == "TEST"
+				Ui.Texte(
+					ligne,
+					`<b>{a.Nom}</b>`,
+					UDim2.new(1, -260, 0, 22),
+					UDim2.fromOffset(16, 8),
+					16,
+					if test then C.Doux else C.Texte
+				)
+				local d =
+					Ui.Texte(ligne, a.Details or "", UDim2.new(1, -260, 0, 22), UDim2.fromOffset(16, 32), 13, C.Doux)
+				d.TextTruncate = Enum.TextTruncate.AtEnd
+				d.TextWrapped = false
+				local quand = Ui.Texte(
+					ligne,
+					os.date("%d/%m/%Y  %H:%M", a.Date or 0),
+					UDim2.fromOffset(160, 22),
+					UDim2.new(1, -244, 0, 20),
+					13,
+					C.Doux
+				)
+				quand.TextXAlignment = Enum.TextXAlignment.Right
+				local prix = Ui.Texte(
+					ligne,
+					if (a.Robux or 0) > 0 then `R$ {Grades.Nombre(a.Robux)}` else "test",
+					UDim2.fromOffset(70, 22),
+					UDim2.new(1, -82, 0, 20),
+					15,
+					C.Or,
+					true
+				)
+				prix.TextXAlignment = Enum.TextXAlignment.Right
+				y += 70
+			end
 		elseif onglet == "vip" then
 			titreSection(zone, "👑 Trois niveaux de VIP, pour toujours. Chaque niveau inclut celui d'avant.", y).TextColor3 =
 				C.Doux
@@ -918,12 +975,31 @@ function ClassementClient.OuvrirBoutique(ongletDepart: string?)
 			dessiner()
 		end)
 	end
+	do
+		local b = Ui.Bouton(
+			contenu,
+			"🧾 Mes achats",
+			UDim2.fromOffset(190, 40),
+			UDim2.fromOffset(0, #Produits.Onglets * 58 + 6),
+			C.Fond,
+			14
+		)
+		b.TextXAlignment = Enum.TextXAlignment.Left
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft = UDim.new(0, 16)
+		pad.Parent = b
+		boutons.achats = b
+		b.Activated:Connect(function()
+			onglet = "achats"
+			dessiner()
+		end)
+	end
 	local note = Ui.Texte(
 		contenu,
 		"Tout le jeu peut se finir sans rien acheter. Chaque achat soutient ELYX Studio ❤",
-		UDim2.fromOffset(190, 80),
-		UDim2.new(0, 0, 1, -80),
-		12,
+		UDim2.fromOffset(190, 56),
+		UDim2.new(0, 0, 1, -56),
+		11,
 		C.Doux
 	)
 	note.TextYAlignment = Enum.TextYAlignment.Bottom

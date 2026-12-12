@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Niveaux = require(ReplicatedStorage.Shared.Niveaux)
+local Securite = require(script.Parent.Securite)
 local Createurs = require(ReplicatedStorage.Shared.Createurs)
 local Pseudos = require(ReplicatedStorage.Shared.Pseudos)
 local Donnees = require(script.Parent.Donnees)
@@ -367,13 +368,13 @@ end
 
 function Live.Initialiser(contexte: Contexte)
 	ctx = contexte
-	ctx.Remote.OnServerEvent:Connect(function(joueur, jeton, reponse)
+	ctx.Remote.OnServerEvent:Connect(Securite.Garde("Live", 6, function(joueur, jeton, reponse)
 		local a = attentes[joueur]
 		if a and jeton == a.Jeton then
 			a.Reponse = reponse
 			a.Fin:Fire()
 		end
-	end)
+	end))
 end
 
 return Live

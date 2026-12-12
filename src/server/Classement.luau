@@ -47,6 +47,8 @@ local derniereMaJ = 0
 local infos: { [number]: { Nom: string, Pseudo: string } } = {}
 local vips: { [number]: boolean } = {}
 local ecrits: { [number]: { [string]: number } } = {}
+local bannis: { [number]: string } = {} -- retirés du classement (userId → raison)
+local storeBannis: DataStore? = nil
 
 -- ---------------------------------------------------------------- valeurs
 
@@ -96,6 +98,9 @@ end
 function Classement.Publier(joueur: Player, p: any)
 	if joueur.UserId <= 0 then
 		return -- joueur de test dans Studio
+	end
+	if bannis[joueur.UserId] or (p.Securite and p.Securite.Exclu) then
+		return -- retiré du classement : sa partie continue, mais il n'apparaît plus
 	end
 	local deja = ecrits[joueur.UserId] or {}
 	ecrits[joueur.UserId] = deja
@@ -193,7 +198,7 @@ local function relire()
 				reussi = true
 				for _, e in (pages :: DataStorePages):GetCurrentPage() do
 					local id = tonumber(e.key)
-					if id and type(e.value) == "number" then
+					if id and type(e.value) == "number" and not bannis[id] then
 						table.insert(liste, { Id = id, Nom = "", Pseudo = "", Valeur = e.value, Vip = false })
 						if not vus[id] then
 							vus[id] = true
@@ -278,6 +283,71 @@ function Classement.Etat(joueur: Player): any
 		res.Moi[t.Cle] = { Rang = rang, Valeur = valeurs[t.Cle] }
 	end
 	return res
+end
+
+-- ---------------------------------------------------------------- modération
+
+local function lireBannis()
+	if not storeBannis then
+		return
+	end
+	local ok, liste = pcall(function()
+		return (storeBannis :: DataStore):GetAsync("liste")
+	end)
+	if ok and type(liste) == "table" then
+		local nouveaux: { [number]: string } = {}
+		for id, raison in liste :: any do
+			local n = tonumber(id)
+			if n then
+				nouveaux[n] = tostring(raison)
+			end
+		end
+		bannis = nouveaux
+	end
+end
+
+-- Retire (ou remet) un joueur du classement mondial, sur tous les serveurs.
+-- Sa partie n'est pas touchée : il continue de jouer, mais n'apparaît plus.
+function Classement.Bannir(userId: number, raison: string?, retirer: boolean?): (boolean, string)
+	if not storeBannis then
+		return false, "DataStore indisponible (jeu pas publié ?)"
+	end
+	local ok, erreur = pcall(function()
+		(storeBannis :: DataStore):UpdateAsync("liste", function(ancienne: any)
+			local liste = if type(ancienne) == "table" then ancienne else {}
+			liste[tostring(userId)] = if retirer then nil else (raison or "triche")
+			return liste
+		end)
+	end)
+	if not ok then
+		return false, tostring(erreur)
+	end
+	if retirer then
+		bannis[userId] = nil
+		ecrits[userId] = nil -- ses scores seront réécrits à sa prochaine sauvegarde
+		return true, `{userId} remis dans le classement`
+	end
+	bannis[userId] = raison or "triche"
+	-- efface ses scores de tous les classements
+	for _, t in Grades.Classements do
+		local s = store(t.Cle)
+		if s then
+			pcall(function()
+				(s :: OrderedDataStore):RemoveAsync(tostring(userId))
+			end)
+		end
+	end
+	ecrits[userId] = nil
+	task.spawn(relire)
+	return true, `{userId} retiré du classement`
+end
+
+function Classement.Bannis(): { [number]: string }
+	return bannis
+end
+
+function Classement.Relire()
+	task.spawn(relire)
 end
 
 -- ---------------------------------------------------------------- Hall of Fame (parc)
@@ -491,9 +561,22 @@ function Classement.Initialiser(contexte: Contexte)
 	local remote = Instance.new("RemoteFunction")
 	remote.Name = "Classement"
 	remote.Parent = ReplicatedStorage:WaitForChild("Remotes")
+	local derniereDemande: { [Player]: number } = {}
 	remote.OnServerInvoke = function(joueur)
+		-- au plus une demande par seconde
+		local t = os.clock()
+		if t - (derniereDemande[joueur] or 0) < 1 then
+			return nil
+		end
+		derniereDemande[joueur] = t
 		return Classement.Etat(joueur)
 	end
+	Players.PlayerRemoving:Connect(function(joueur)
+		derniereDemande[joueur] = nil
+	end)
+	pcall(function()
+		storeBannis = DataStoreService:GetDataStore("CL_Bannis_v1")
+	end)
 
 	-- Hall of Fame
 	local monde = workspace:FindFirstChild("Monde") or workspace
@@ -608,6 +691,7 @@ function Classement.Initialiser(contexte: Contexte)
 	-- relecture du top 100
 	task.spawn(function()
 		while true do
+			lireBannis()
 			relire()
 			task.wait(RELECTURE)
 		end

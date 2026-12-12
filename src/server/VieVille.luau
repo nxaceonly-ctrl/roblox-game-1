@@ -9,6 +9,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local CollectionService = game:GetService("CollectionService")
 
 local Niveaux = require(ReplicatedStorage.Shared.Niveaux)
+local Securite = require(script.Parent.Securite)
 local Meteo = require(ReplicatedStorage.Shared.Meteo)
 local Vehicules = require(ReplicatedStorage.Shared.Vehicules)
 local Animaux = require(ReplicatedStorage.Shared.Animaux)
@@ -1403,7 +1404,7 @@ function VieVille.Initialiser(contexte: Contexte)
 		evenements[m] = m.Parent :: Instance
 	end
 	installerActeurs()
-	ctx.RemoteBoutique.OnServerEvent:Connect(acheter)
+	ctx.RemoteBoutique.OnServerEvent:Connect(Securite.Garde("Boutique", 5, acheter))
 	Players.PlayerAdded:Connect(function(joueur)
 		joueur.CharacterAdded:Connect(function()
 			task.wait(1)

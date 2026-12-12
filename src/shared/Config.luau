@@ -4,7 +4,7 @@
 
 local Config = {
 	NomDuJeu = "Creator Life",
-	Version = "1.2",
+	Version = "1.3",
 	-- Badges Roblox des succès : mets ici l'Id du badge créé sur le site (0 = pas de badge)
 	Badges = {} :: { [string]: number },
 
@@ -53,6 +53,10 @@ local Config = {
 
 	-- Sauvegarde
 	NomDataStore = "ZeroAbonne_v1",
+	NomSecours = "CL_Secours_v1", -- copies de secours (3 par joueur)
+	-- Panneau de test (F8) : le créateur du jeu y a toujours accès, dans Studio tout le monde.
+	-- Ajoute ici les UserId d'autres testeurs.
+	Admins = {} :: { number },
 	SauvegardeAutoSecondes = 60,
 }
 

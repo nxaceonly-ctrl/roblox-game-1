@@ -19,6 +19,8 @@ require(script.AppsMaison)
 local CarriereClient = require(script.CarriereClient)
 require(script.AppsCarriere)
 local ClassementClient = require(script.ClassementClient)
+local AdminClient = require(script.AdminClient)
+local Performance = require(script.Performance)
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Etat = Remotes:WaitForChild("Etat") :: RemoteEvent
@@ -42,9 +44,12 @@ Quartier.Demarrer()
 MaisonClient.Demarrer()
 CarriereClient.Demarrer()
 ClassementClient.Demarrer()
+AdminClient.Demarrer()
+Performance.Demarrer()
 
 local introLancee = false
 Etat.OnClientEvent:Connect(function(etat: Interface.EtatClient)
+	game:GetService("Players").LocalPlayer:SetAttribute("PretClient", true)
 	Interface.MettreAJour(etat)
 	Telephone.MettreAJour(etat)
 	Quartier.MettreAJour(etat)

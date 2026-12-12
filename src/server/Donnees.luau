@@ -203,7 +203,19 @@ export type Partie = {
 		Debut: number, -- os.time() de la première partie (offre de bienvenue)
 		Cadeau: number, -- dernier jour où le cadeau VIP a été donné
 		Idees: number, -- vidéos inspirées achetées (+1 étoile chacune)
+		Journal: { Achat }, -- les 50 derniers achats Robux (lisibles dans l'appli Boutique)
 	},
+	-- ajouté en v1.3 : fiabilité
+	Secours: { Dernier: number, Slot: number }, -- dernière copie de secours (os.time) et son emplacement
+	Securite: { Alertes: number, Notes: { string }, Exclu: boolean }, -- anti-triche
+}
+
+export type Achat = {
+	Cle: string,
+	Nom: string,
+	Date: number, -- os.time()
+	Robux: number,
+	Details: string,
 }
 
 local Donnees = {}
@@ -334,7 +346,10 @@ function Donnees.Nouvelle(): Partie
 			Debut = 0,
 			Cadeau = 0,
 			Idees = 0,
+			Journal = {},
 		},
+		Secours = { Dernier = 0, Slot = 0 },
+		Securite = { Alertes = 0, Notes = {}, Exclu = false },
 	}
 end
 
@@ -367,12 +382,19 @@ local function completer(brute: any): Partie
 end
 
 local store: DataStore? = nil
+local secours: DataStore? = nil
 do
 	local ok, resultat = pcall(function()
 		return DataStoreService:GetDataStore(Config.NomDataStore)
 	end)
 	if ok then
 		store = resultat
+		local ok2, res2 = pcall(function()
+			return DataStoreService:GetDataStore(Config.NomSecours)
+		end)
+		if ok2 then
+			secours = res2
+		end
 	else
 		warn("[Sauvegarde] DataStore indisponible, la partie ne sera pas sauvegardée :", resultat)
 	end
@@ -382,40 +404,203 @@ local function cle(userId: number): string
 	return "joueur_" .. tostring(userId)
 end
 
--- Renvoie la partie du joueur, et si elle peut être sauvegardée sans risque
-function Donnees.Charger(userId: number): (Partie, boolean)
-	if not store then
-		return Donnees.Nouvelle(), false
-	end
-	for essai = 1, 3 do
-		local ok, resultat = pcall(function()
-			return (store :: DataStore):GetAsync(cle(userId))
-		end)
-		if ok then
-			return completer(resultat), true
-		end
-		warn(`[Sauvegarde] Échec du chargement (essai {essai}) :`, resultat)
-		task.wait(1 + essai)
-	end
-	-- On ne sauvegarde pas pour ne pas écraser une vraie sauvegarde par une partie vide
-	return Donnees.Nouvelle(), false
+-- ---------------------------------------------------------------- verrou de session
+-- La sauvegarde porte un « verrou » : l'identifiant du serveur qui joue la partie, et l'heure.
+-- Un autre serveur n'ouvre pas la partie tant que le verrou est récent (le joueur revient trop vite,
+-- ou un vieux serveur n'a pas fini de sauvegarder). Comme ça, deux serveurs ne s'écrasent jamais.
+
+local VERROU_MAX = 5 * 60 -- un verrou plus vieux que ça est abandonné (serveur planté)
+
+local function monServeur(): string
+	return if game.JobId ~= "" then game.JobId else "studio"
 end
 
-function Donnees.Sauvegarder(userId: number, partie: Partie): boolean
-	if not store then
+local function verrouAilleurs(brute: any): boolean
+	if type(brute) ~= "table" or type(brute._Verrou) ~= "table" then
 		return false
 	end
-	for essai = 1, 3 do
+	local v = brute._Verrou
+	return v.Job ~= monServeur() and type(v.Temps) == "number" and os.time() - v.Temps < VERROU_MAX
+end
+
+export type Chargement = "ok" | "sans_sauvegarde" | "verrouille"
+
+-- Renvoie la partie du joueur, si elle peut être sauvegardée, et ce qui s'est passé.
+-- « verrouille » : la partie est encore ouverte sur un autre serveur (il faut faire patienter le joueur).
+function Donnees.Charger(userId: number): (Partie, boolean, Chargement)
+	if not store then
+		return Donnees.Nouvelle(), false, "sans_sauvegarde"
+	end
+	local bloque = false
+	for essai = 1, 6 do
+		local lue: any = nil
 		local ok, erreur = pcall(function()
-			(store :: DataStore):SetAsync(cle(userId), partie)
+			(store :: DataStore):UpdateAsync(cle(userId), function(ancien: any)
+				if verrouAilleurs(ancien) then
+					bloque = true
+					return nil -- on n'écrit rien
+				end
+				bloque = false
+				lue = ancien
+				local nouveau = if type(ancien) == "table" then ancien else {}
+				nouveau._Verrou = { Job = monServeur(), Temps = os.time() }
+				return nouveau
+			end)
+		end)
+		if ok and not bloque then
+			return completer(lue), true, "ok"
+		end
+		if not ok then
+			warn(`[Sauvegarde] Échec du chargement (essai {essai}) :`, erreur)
+		end
+		-- verrou d'un autre serveur : il sauvegarde sûrement en ce moment, on attend un peu
+		task.wait(if bloque then 5 else 1 + essai)
+	end
+	if bloque then
+		return Donnees.Nouvelle(), false, "verrouille"
+	end
+	-- On ne sauvegarde pas pour ne pas écraser une vraie sauvegarde par une partie vide
+	return Donnees.Nouvelle(), false, "sans_sauvegarde"
+end
+
+-- Sauvegarde. « liberer » enlève le verrou (le joueur part). Renvoie false et "verrou"
+-- si un autre serveur a pris la partie entre-temps : ce serveur ne doit plus rien écrire.
+function Donnees.Sauvegarder(userId: number, partie: Partie, liberer: boolean?): (boolean, string?)
+	if not store then
+		return false, "indisponible"
+	end
+	for essai = 1, 3 do
+		local perdu = false
+		local ok, erreur = pcall(function()
+			(store :: DataStore):UpdateAsync(cle(userId), function(ancien: any)
+				if verrouAilleurs(ancien) then
+					perdu = true
+					return nil
+				end
+				local copie: any = table.clone(partie :: any)
+				copie._Verrou = if liberer then nil else { Job = monServeur(), Temps = os.time() }
+				return copie
+			end)
 		end)
 		if ok then
+			if perdu then
+				warn("[Sauvegarde] La partie est ouverte sur un autre serveur : sauvegarde annulée.")
+				return false, "verrou"
+			end
 			return true
 		end
 		warn(`[Sauvegarde] Échec de la sauvegarde (essai {essai}) :`, erreur)
 		task.wait(1 + essai)
 	end
-	return false
+	return false, "erreur"
+end
+
+-- ---------------------------------------------------------------- copies de secours
+-- 3 copies tournantes par joueur (une par jour au plus), dans un DataStore à part.
+-- Chaque copie garde la date et un résumé pour choisir laquelle remettre.
+
+local SLOTS = 3
+local INTERVALLE = 20 * 3600
+
+export type Copie = { Slot: number, Date: number, Jour: number, Abonnes: number, Argent: number, Videos: number }
+
+local function cleSecours(userId: number, slot: number): string
+	return `joueur_{userId}_{slot}`
+end
+
+-- À appeler après un chargement réussi : copie la partie telle qu'elle était à l'arrivée
+function Donnees.Copier(userId: number, partie: Partie, force: boolean?): boolean
+	if not secours or partie.NombreVideos == 0 and partie.Abonnes == 0 then
+		return false
+	end
+	if not force and os.time() - partie.Secours.Dernier < INTERVALLE then
+		return false
+	end
+	local slot = partie.Secours.Slot % SLOTS + 1
+	local ok, erreur = pcall(function()
+		(secours :: DataStore):SetAsync(cleSecours(userId, slot), {
+			Date = os.time(),
+			Partie = partie,
+		})
+	end)
+	if not ok then
+		warn("[Secours] copie impossible :", erreur)
+		return false
+	end
+	partie.Secours = { Dernier = os.time(), Slot = slot }
+	return true
+end
+
+-- Liste les copies de secours d'un joueur (la plus récente d'abord)
+function Donnees.Copies(userId: number): { Copie }
+	local liste: { Copie } = {}
+	if not secours then
+		return liste
+	end
+	for slot = 1, SLOTS do
+		local ok, brute = pcall(function()
+			return (secours :: DataStore):GetAsync(cleSecours(userId, slot))
+		end)
+		if ok and type(brute) == "table" and type(brute.Partie) == "table" then
+			local pa = brute.Partie
+			table.insert(liste, {
+				Slot = slot,
+				Date = tonumber(brute.Date) or 0,
+				Jour = tonumber(pa.Jour) or 0,
+				Abonnes = tonumber(pa.Abonnes) or 0,
+				Argent = tonumber(pa.Argent) or 0,
+				Videos = tonumber(pa.NombreVideos) or 0,
+			})
+		end
+	end
+	table.sort(liste, function(a, b)
+		return a.Date > b.Date
+	end)
+	return liste
+end
+
+-- Relit une copie de secours (nil si elle n'existe pas)
+function Donnees.LireCopie(userId: number, slot: number): Partie?
+	if not secours then
+		return nil
+	end
+	local ok, brute = pcall(function()
+		return (secours :: DataStore):GetAsync(cleSecours(userId, slot))
+	end)
+	if ok and type(brute) == "table" and type(brute.Partie) == "table" then
+		return completer(brute.Partie)
+	end
+	return nil
+end
+
+-- Remet une copie à la place de la sauvegarde d'un joueur qui n'est PAS en jeu sur ce serveur.
+-- Refusé si sa partie est ouverte ailleurs.
+function Donnees.RestaurerHorsLigne(userId: number, slot: number): (boolean, string)
+	local copie = Donnees.LireCopie(userId, slot)
+	if not copie or not store then
+		return false, "copie introuvable"
+	end
+	local bloque = false
+	local ok, erreur = pcall(function()
+		(store :: DataStore):UpdateAsync(cle(userId), function(ancien: any)
+			if verrouAilleurs(ancien) then
+				bloque = true
+				return nil
+			end
+			return copie
+		end)
+	end)
+	if not ok then
+		return false, tostring(erreur)
+	end
+	if bloque then
+		return false, "le joueur est en jeu sur un autre serveur"
+	end
+	return true, "copie remise"
+end
+
+function Donnees.Completer(brute: any): Partie
+	return completer(brute)
 end
 
 return Donnees

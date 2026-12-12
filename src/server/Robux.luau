@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 
 local Produits = require(ReplicatedStorage.Shared.Produits)
 local Catalogue = require(ReplicatedStorage.Shared.Catalogue)
+local Securite = require(script.Parent.Securite)
 
 type Contexte = {
 	Partie: (Player) -> any,
@@ -119,6 +120,8 @@ function Robux.EtatClient(p: any): any
 			else 0,
 		Offres = Produits.OffresDuJour(jourUtc),
 		FinOffres = 86400 - os.time() % 86400,
+		Journal = p.Achats.Journal,
+		Depense = p.Achats.Robux,
 	}
 end
 
@@ -245,6 +248,14 @@ local function accorder(joueur: Player, p: any, d: Produits.Developpeur): string
 	return texte
 end
 
+-- Journal des achats : les 50 derniers, du plus récent au plus ancien
+local function noterAchat(p: any, cle: string, nom: string, robux: number, details: string)
+	table.insert(p.Achats.Journal, 1, { Cle = cle, Nom = nom, Date = os.time(), Robux = robux, Details = details })
+	while #p.Achats.Journal > 50 do
+		table.remove(p.Achats.Journal)
+	end
+end
+
 local function traiterRecu(recu: any): Enum.ProductPurchaseDecision
 	local joueur = Players:GetPlayerByUserId(recu.PlayerId)
 	local p = joueur and ctx.Partie(joueur)
@@ -262,6 +273,7 @@ local function traiterRecu(recu: any): Enum.ProductPurchaseDecision
 	end
 	local annuler = photo(p)
 	local recusAvant = table.clone(p.Achats.Recus)
+	local journalAvant = table.clone(p.Achats.Journal)
 	local ok, texte = pcall(accorder, joueur, p, d)
 	if not ok then
 		warn("[Boutique] erreur en accordant", d.Cle, texte)
@@ -273,15 +285,18 @@ local function traiterRecu(recu: any): Enum.ProductPurchaseDecision
 		table.remove(p.Achats.Recus, 1)
 	end
 	p.Achats.Robux += tonumber(recu.CurrencySpent) or 0
+	noterAchat(p, d.Cle, d.Nom, tonumber(recu.CurrencySpent) or d.Robux, texte)
 
 	local sauve = ctx.PeutSauver(joueur) and ctx.Sauver(joueur)
 	-- dans Studio sans sauvegarde, on accepte quand même (les achats de test sont gratuits)
 	if not sauve and not (RunService:IsStudio() and not ctx.PeutSauver(joueur)) then
 		annuler()
 		p.Achats.Recus = recusAvant
+		p.Achats.Journal = journalAvant
 		ctx.Notifier(joueur, "Achat reçu, mais la sauvegarde ne répond pas : il sera crédité très vite.", "erreur")
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
+	Securite.Recaler(joueur, p)
 	Merci:FireClient(joueur, "produit", d.Cle)
 	ctx.Notifier(joueur, `{texte} Merci pour ton soutien ❤`, "achat")
 	ctx.EnvoyerEtat(joueur)
@@ -315,6 +330,42 @@ function Robux.VerifierPass(joueur: Player, p: any)
 	appliquerPass(p)
 end
 
+-- Panneau de test : donne un produit ou un pass sans payer (noté « test » dans le journal)
+function Robux.Simuler(joueur: Player, cle: string): (boolean, string)
+	local p = ctx.Partie(joueur)
+	if not p then
+		return false, "pas de partie"
+	end
+	local d = Produits.ParCle(cle)
+	if d then
+		local ok, texte = pcall(accorder, joueur, p, d)
+		if not ok then
+			return false, tostring(texte)
+		end
+		noterAchat(p, d.Cle, d.Nom, 0, "TEST · " .. texte)
+		Securite.Recaler(joueur, p)
+		Merci:FireClient(joueur, "produit", d.Cle)
+		ctx.EnvoyerEtat(joueur)
+		return true, texte
+	end
+	local pass = Produits.PassParCle(cle)
+	if pass then
+		p.Achats.Passes[pass.Cle] = not p.Achats.Passes[pass.Cle] or nil
+		appliquerPass(p)
+		noterAchat(
+			p,
+			pass.Cle,
+			pass.Nom,
+			0,
+			if p.Achats.Passes[pass.Cle] then "TEST · pass activé" else "TEST · pass retiré"
+		)
+		ctx.Style(joueur)
+		ctx.EnvoyerEtat(joueur)
+		return true, `{pass.Nom} {if p.Achats.Passes[pass.Cle] then "activé" else "retiré"}`
+	end
+	return false, "clé inconnue"
+end
+
 function Robux.Initialiser(contexte: Contexte)
 	ctx = contexte
 	Merci = Instance.new("RemoteEvent")
@@ -331,6 +382,9 @@ function Robux.Initialiser(contexte: Contexte)
 		local p = ctx.Partie(joueur)
 		if not pass or not p then
 			return
+		end
+		if not p.Achats.Passes[pass.Cle] then
+			noterAchat(p, pass.Cle, pass.Nom, pass.Robux, "pass à vie")
 		end
 		p.Achats.Passes[pass.Cle] = true
 		appliquerPass(p)

@@ -24,6 +24,8 @@ local Grades = require(ReplicatedStorage.Shared.Grades)
 local Classement = require(script.Parent.Classement)
 local Titres = require(script.Parent.Titres)
 local Robux = require(script.Parent.Robux)
+local Securite = require(script.Parent.Securite)
+local Admin = require(script.Parent.Admin)
 
 type Partie = Donnees.Partie
 type Session = {
@@ -171,14 +173,24 @@ local function envoyerEtat(joueur: Player)
 	Monde.MettreAJourMagasin(p.Abonnes, p.Possedes, idsCommandes(p))
 end
 
-local function sauvegarder(joueur: Player)
+local function sauvegarder(joueur: Player, liberer: boolean?)
 	local session = sessions[joueur]
-	if session and session.PeutSauver then
-		Donnees.Sauvegarder(joueur.UserId, session.Partie)
+	if not session then
+		return
 	end
-	if session then
-		task.spawn(Classement.Publier, joueur, session.Partie)
+	Securite.Verifier(joueur, session.Partie)
+	if session.PeutSauver then
+		local ok, raison = Donnees.Sauvegarder(joueur.UserId, session.Partie, liberer)
+		if not ok and raison == "verrou" then
+			-- la partie a été ouverte sur un autre serveur : celui-ci ne doit plus rien écrire
+			session.PeutSauver = false
+			if joueur.Parent then
+				joueur:Kick("Ta partie Creator Life a été ouverte ailleurs. Relance le jeu pour continuer.")
+			end
+			return
+		end
 	end
+	task.spawn(Classement.Publier, joueur, session.Partie)
 end
 
 -- Livre tout de suite les commandes en attente (livraison express). Renvoie le nombre de colis.
@@ -497,11 +509,26 @@ local function joueurArrive(joueur: Player)
 		)
 		return
 	end
-	local partie, peutSauver = Donnees.Charger(joueur.UserId)
+	local partie, peutSauver, chargement = Donnees.Charger(joueur.UserId)
 	if not joueur.Parent then
+		if peutSauver then
+			-- parti pendant le chargement : on rend le verrou tout de suite
+			Donnees.Sauvegarder(joueur.UserId, partie, true)
+		end
+		return
+	end
+	if chargement == "verrouille" then
+		joueur:Kick(
+			"Ta partie est encore en train de se sauvegarder sur un autre serveur. Attends une minute et relance le jeu : rien n'est perdu."
+		)
 		return
 	end
 	sessions[joueur] = { Partie = partie, PeutSauver = peutSauver, Occupe = false }
+	Securite.Recaler(joueur, partie)
+	if peutSauver then
+		-- copie de secours de la partie telle qu'elle était à l'arrivée (une par jour au plus)
+		task.spawn(Donnees.Copier, joueur.UserId, partie)
+	end
 	Robux.VerifierPass(joueur, partie)
 	if partie.IntroVue then
 		local voiture = workspace:FindFirstChild("VoitureParents", true)
@@ -524,7 +551,7 @@ end
 
 local function joueurPart(joueur: Player)
 	Studio.Annuler(joueur)
-	sauvegarder(joueur)
+	sauvegarder(joueur, true) -- rend le verrou : le joueur peut relancer tout de suite
 	sessions[joueur] = nil
 end
 
@@ -567,6 +594,35 @@ function Partie.Demarrer()
 		end,
 		Banque = VieVille.Banque,
 		Style = Titres.Style,
+	})
+	-- panneau de test (F8)
+	Admin.Initialiser({
+		Partie = partieJoueur,
+		Remplacer = function(joueur, neuve)
+			local s = sessions[joueur]
+			if not s then
+				return
+			end
+			s.Partie = neuve
+			Securite.Recaler(joueur, neuve)
+			if s.PeutSauver then
+				Donnees.Sauvegarder(joueur.UserId, neuve, true)
+			end
+			s.PeutSauver = false -- plus rien n'écrit par-dessus avant la relance
+			task.delay(3, function()
+				if joueur.Parent then
+					joueur:Kick("Partie remplacée depuis le panneau de test. Relance le jeu pour la charger.")
+				end
+			end)
+		end,
+		Dormir = dormir,
+		EnvoyerEtat = envoyerEtat,
+		Notifier = notifier,
+		EnergieMax = energieMax,
+		Sauver = function(joueur)
+			local s = sessions[joueur]
+			return s ~= nil and s.PeutSauver and (Donnees.Sauvegarder(joueur.UserId, s.Partie))
+		end,
 	})
 
 	-- la création de vidéos (menu, tournage, montage, miniature, titre, séries, collabs)
@@ -667,13 +723,13 @@ function Partie.Demarrer()
 		end
 		return a.Index
 	end
-	ChoixRemote.OnServerEvent:Connect(function(joueur, jeton, index)
+	ChoixRemote.OnServerEvent:Connect(Securite.Garde("Choix", 6, function(joueur, jeton, index)
 		local a = attentesChoix[joueur]
 		if a and jeton == a.Jeton and type(index) == "number" then
 			a.Index = math.floor(index)
 			a.Fin:Fire()
 		end
-	end)
+	end))
 	local function partieDe(joueur: Player): Partie?
 		local s = sessions[joueur]
 		return s and s.Partie
@@ -845,7 +901,7 @@ function Partie.Demarrer()
 		end,
 	})
 	local ACTIONS_VILLE = { vehicule = true, manger = true, nourrir = true, jouer = true, caresser = true }
-	ActionTel.OnServerEvent:Connect(function(joueur, action, a, b)
+	ActionTel.OnServerEvent:Connect(Securite.Garde("ActionTel", 8, function(joueur, action, a, b)
 		if type(action) == "string" and ACTIONS_VILLE[action] then
 			VieVille.Action(joueur, action, a)
 		elseif type(action) == "string" and Progression.Actions[action] then
@@ -855,7 +911,7 @@ function Partie.Demarrer()
 		else
 			Communaute.Action(joueur, action, a, b)
 		end
-	end)
+	end))
 
 	Activites.Initialiser({
 		Partie = function(joueur)
@@ -919,21 +975,21 @@ function Partie.Demarrer()
 		Manger = VieVille.Manger,
 		ApresCompter = Gloire.Compter,
 	})
-	MiniJeu.OnServerEvent:Connect(function(joueur, jeton, score)
+	MiniJeu.OnServerEvent:Connect(Securite.Garde("MiniJeu", 4, function(joueur, jeton, score)
 		local s = sessions[joueur]
 		local attente = s and s.MiniJeu
 		if attente and jeton == attente.Jeton then
 			attente.Score = if type(score) == "number" and score == score then math.clamp(score, 0, 1) else 0
 			attente.Fin:Fire()
 		end
-	end)
-	Reveil.OnServerEvent:Connect(function(joueur)
+	end))
+	Reveil.OnServerEvent:Connect(Securite.Garde("Reveil", 4, function(joueur)
 		local session = sessions[joueur]
 		if session and session.AttendReveil then
 			session.AttendReveil:Fire()
 		end
-	end)
-	IntroFinie.OnServerEvent:Connect(function(joueur)
+	end))
+	IntroFinie.OnServerEvent:Connect(Securite.Garde("IntroFinie", 2, function(joueur)
 		local session = sessions[joueur]
 		if session and not session.Partie.IntroVue then
 			session.Partie.IntroVue = true
@@ -943,9 +999,9 @@ function Partie.Demarrer()
 			end
 			envoyerEtat(joueur)
 		end
-	end)
+	end))
 	-- Le client redemande l'état quand son interface est prête
-	Etat.OnServerEvent:Connect(envoyerEtat)
+	Etat.OnServerEvent:Connect(Securite.Garde("Etat", 3, envoyerEtat))
 
 	Players.PlayerAdded:Connect(joueurArrive)
 	for _, joueur in Players:GetPlayers() do
@@ -954,8 +1010,17 @@ function Partie.Demarrer()
 	Players.PlayerRemoving:Connect(joueurPart)
 
 	game:BindToClose(function()
+		local restants = 0
 		for joueur in sessions do
-			sauvegarder(joueur)
+			restants += 1
+			task.spawn(function()
+				sauvegarder(joueur, true)
+				restants -= 1
+			end)
+		end
+		local debut = os.clock()
+		while restants > 0 and os.clock() - debut < 25 do
+			task.wait(0.2)
 		end
 	end)
 
