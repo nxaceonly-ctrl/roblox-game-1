@@ -52,11 +52,25 @@ if mode == "saison" or mode == "halloween" then
 	end)
 	if not okv then print("ERREUR saison", errv) end
 end
+if mode == "fin" then
+	local okv, errv = pcall(function()
+		for _, nom in { "Ville", "Quartiers", "Districts" } do
+			H.req(H.SSS.Server.Monde[nom]).Construire(monde)
+		end
+		H.req(H.SSS.Server.Monde.Magasin).Construire(monde, { Acheter = function() end, Travailler = function() end })
+		H.req(H.SSS.Server.Classement).ConstruireHall(monde)
+		local DecorFin = H.req(H.RS.Shared.DecorFin)
+		local s = {}
+		for i = 1, 6 do s[i] = { Emoji = "📦", Titre = "Jour 1", Sous = "x" } end
+		DecorFin.Construire(monde, "Seven", s)
+	end)
+	if not okv then print("ERREUR fin", errv) end
+end
 -- installer les objets
 local Catalogue = H.req(H.RS.Shared.Catalogue)
 local Objets = H.req(H.RS.Shared.Objets)
 local objs = roblox.Instance.new("Folder"); objs.Name = "Objets"; objs.Parent = monde
-if mode == "plein" or mode == "ville" or mode == "maisons" or mode == "tout" then
+if mode == "plein" or mode == "ville" or mode == "maisons" or mode == "tout" or mode == "fin" then
 	local vus = {}
 	for _, o in Catalogue.Liste do
 		local cle = o.Categorie

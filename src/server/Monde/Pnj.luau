@@ -364,6 +364,41 @@ function Pnj.Installer(parent: Instance)
 			Cheveux = RGB(140, 140, 140),
 			Lunettes = true,
 		},
+		-- les amis du quartier, pour la fête de la fin
+		Ami1 = {
+			Peau = RGB(200, 150, 110),
+			Haut = RGB(240, 240, 240),
+			Bas = RGB(40, 50, 80),
+			Cheveux = RGB(30, 25, 20),
+		},
+		Ami2 = {
+			Peau = RGB(250, 215, 190),
+			Haut = RGB(150, 90, 200),
+			Bas = RGB(50, 50, 60),
+			Cheveux = RGB(230, 190, 90),
+			CheveuxLongs = true,
+		},
+		Ami3 = {
+			Peau = RGB(120, 80, 55),
+			Haut = RGB(40, 170, 140),
+			Bas = RGB(70, 60, 50),
+			Casquette = RGB(225, 35, 60),
+		},
+		Ami4 = {
+			Peau = RGB(235, 190, 150),
+			Haut = RGB(255, 170, 60),
+			Bas = RGB(30, 30, 35),
+			Cheveux = RGB(90, 40, 30),
+			CheveuxLongs = true,
+			Lunettes = true,
+		},
+		Ami5 = { Peau = RGB(180, 125, 90), Haut = RGB(30, 30, 35), Bas = RGB(90, 90, 100), Cheveux = RGB(20, 20, 20) },
+		Ami6 = {
+			Peau = RGB(245, 205, 175),
+			Haut = RGB(225, 35, 60),
+			Bas = RGB(240, 240, 240),
+			Cheveux = RGB(160, 100, 50),
+		},
 		Livreur = {
 			Peau = RGB(160, 115, 85),
 			Haut = RGB(250, 190, 40),

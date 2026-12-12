@@ -962,12 +962,16 @@ end
 
 -- ---------------------------------------------------------------- la fin cachée
 
+-- choix fait sur l'écran END (1 = retour à l'appart, 2 = rester sur la plage)
+local choixFin: { [Player]: number } = {}
+
 local function retrouvailles(joueur: Player, p: Partie)
 	if p.Fin.Vue or p.Fin.Etape < 1 then
 		return
 	end
 	ctx.SetOccupe(joueur, true)
-	ctx.Teleporter(joueur, CFrame.lookAt(Vector3.new(596, 3.5, 30), Vector3.new(640, 3.5, 30)))
+	choixFin[joueur] = nil
+	ctx.Teleporter(joueur, CFrame.lookAt(Vector3.new(520, 3.7, 30), Vector3.new(580, 3.7, 30)))
 	ctx.Scene(joueur, "Retrouvailles", {
 		Pseudo = joueur.DisplayName,
 		Jours = p.Jour,
@@ -977,14 +981,31 @@ local function retrouvailles(joueur: Player, p: Partie)
 		Succes = #p.Succes,
 		Pepites = stat(p, "pepites"),
 		Marque = if p.Merch.Cree then p.Merch.Nom else nil,
+		Villa = p.Logement == "villa" or table.find(p.Logements, "villa") ~= nil,
+		Sponsors = p.Sponsor.Remplis,
 	})
-	task.wait(62)
+	-- la scène + le générique + l'écran END durent environ 2 min 30 ; on attend le choix du joueur
+	local t0 = os.clock()
+	while choixFin[joueur] == nil and joueur.Parent and os.clock() - t0 < 420 do
+		task.wait(0.5)
+	end
+	local choix = choixFin[joueur] or 1
+	choixFin[joueur] = nil
+	if not joueur.Parent then
+		return
+	end
 	p.Fin.Vue = true
 	p.Fin.Etape = 2
 	ctx.Message(p, "Maman", "On est si fiers de toi. On rentre pour de bon. Le dimanche, c'est repas chez nous ! ❤")
 	ctx.Message(p, "Papa", "Et j'ai enfin compris comment s'abonner. 10 000 001. 😎")
 	if not table.find(p.Exclusifs, "statue") then
 		donnerExclusif(joueur, p, "statue")
+	end
+	if choix == 2 then
+		ctx.Teleporter(joueur, CFrame.lookAt(Vector3.new(586, 4.2, 30), Vector3.new(600, 4.2, 30)))
+	else
+		ctx.Teleporter(joueur, CFrame.new(Lieux.A(-3.5, 3, 10)))
+		ctx.Notifier(joueur, "🏠 De retour à l'appart. Ta chaîne continue : vise les 100 millions !", "info")
 	end
 	ctx.SetOccupe(joueur, false)
 	ctx.EnvoyerEtat(joueur)
@@ -1163,9 +1184,14 @@ Gloire.Actions = {
 	merch_commander = true,
 	merch_prix = true,
 	fin_plage = true,
+	fin_retour = true,
 }
 
 function Gloire.Action(joueur: Player, action: string, x: unknown, y: unknown)
+	if action == "fin_retour" then
+		choixFin[joueur] = if x == 2 then 2 else 1
+		return
+	end
 	local p = ctx.Partie(joueur)
 	if not p or ctx.Occupe(joueur) then
 		return

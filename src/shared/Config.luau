@@ -4,7 +4,20 @@
 
 local Config = {
 	NomDuJeu = "Creator Life",
-	Version = "1.8",
+	Version = "1.9",
+	-- Générique de fin : le nom affiché sur chaque rôle (change-le ici si besoin)
+	Credits = {
+		Nom = "Seven",
+		Roles = {
+			"Réalisation",
+			"Scénario",
+			"Game design",
+			"Direction artistique",
+			"Programmation",
+			"Mise en scène & caméras",
+			"Production exécutive",
+		},
+	},
 	-- Badges Roblox des succès : mets ici l'Id du badge créé sur le site (0 = pas de badge)
 	Badges = {} :: { [string]: number },
 

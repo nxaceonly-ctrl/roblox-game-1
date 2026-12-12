@@ -4,7 +4,7 @@ local luau = require("@lune/luau")
 local serde = require("@lune/serde")
 local process = require("@lune/process")
 
-local REPO = (process.env.REPO or "/home/user/roblox-game-1") .. "/"
+local REPO = "/home/user/roblox-game-1/"
 local Instance = roblox.Instance
 local CFrame, Vector3, Color3, Enum = roblox.CFrame, roblox.Vector3, roblox.Color3, roblox.Enum
 
@@ -150,6 +150,20 @@ env = {
 	FAUX = function() end,
 }
 for k, v in roblox do if env[k] == nil then env[k] = v end end
+-- CFrame.lookAt de Lune est transposé : on le remplace par une version juste
+local function lookAtJuste(p, t, up)
+	up = up or Vector3.new(0, 1, 0)
+	local look = (t - p)
+	if look.Magnitude < 1e-6 then return CFrame.new(p) end
+	look = look.Unit
+	local right = look:Cross(up)
+	if right.Magnitude < 1e-5 then right = Vector3.new(1, 0, 0) end
+	right = right.Unit
+	local u = right:Cross(look).Unit
+	local b = -look
+	return CFrame.new(p.X, p.Y, p.Z, right.X, u.X, b.X, right.Y, u.Y, b.Y, right.Z, u.Z, b.Z)
+end
+env.CFrame = setmetatable({ lookAt = lookAtJuste }, { __index = function(_, k) return (roblox.CFrame :: any)[k] end })
 
 local SSS = game:GetService("ServerScriptService")
 local RS = game:GetService("ReplicatedStorage")
